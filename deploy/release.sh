@@ -59,7 +59,7 @@ else
 fi
 
 # 2. The staged program is the build.
-got=$(run "sha256sum $rel/bean-courier" | cut -d' ' -f1)
+got=$(run "sha256sum $rel/bean-courier" | cut -d' ' -f1 || true)
 [ "$got" = "$want" ] || { echo "2. the staged program is not the build: nothing was switched"; exit 1; }
 echo "2. the staged program is the build"
 
@@ -69,10 +69,10 @@ run "set -eu; sudo -n mkdir -p $(dirname "$dropin")
 printf '%s\n' '[Service]' 'ExecStart=' 'ExecStart=$rel/bean-courier -listen \${COURIER_LISTEN} -public \${COURIER_PUBLIC} -secret-file %d/secret -state %S/$unit' 'BindReadOnlyPaths=$rel' | sudo -n tee $dropin >/dev/null
 sudo -n systemctl daemon-reload
 sudo -n systemctl restart $unit"
-listen=$(run "systemctl show -p Environment --value $unit" | tr ' ' '\n' | sed -n 's/^COURIER_LISTEN=//p')
+listen=$(run "systemctl show -p Environment --value $unit" | tr ' ' '\n' | sed -n 's/^COURIER_LISTEN=//p' || true)
 [ -n "$listen" ] || { echo "3. the unit has no COURIER_LISTEN: write 10-site.conf, then run this again"; exit 1; }
-code=$(run "curl -s --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null -w '%{http_code}' http://$listen/")
-[ "$code" = 403 ] || { echo "3. the loopback answers $code, not 403: run this script with ${live:-the release before} to go back"; exit 1; }
+code=$(run "curl -s --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null -w '%{http_code}' http://$listen/" || true)
+[ "$code" = 403 ] || { echo "3. the loopback answers ${code:-nothing}, not 403. See journalctl -u $unit, or run this script with ${live:-the release before} to go back"; exit 1; }
 echo "3. switched: the loopback answers 403"
 
 # 4. The public address, through the end of TLS.

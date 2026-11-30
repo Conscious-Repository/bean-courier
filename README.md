@@ -66,7 +66,7 @@ The secret is 26 letters and digits of base32 in lower case, 130 bits. This comm
 ( umask 077; python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode().lower()[:26])' > secret )
 ```
 
-Keep that file out of each backup and out of each repository. Never put the secret into a command line, a chat or a log of your own. The program refuses a secret file that others can read.
+Keep that file out of each backup and out of each repository. Never put the secret into a command line, a chat or a log of your own. The program refuses a secret file that every user can read.
 
 These two lines print the addresses to give a peer, by a way that both of you trust:
 

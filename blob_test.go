@@ -594,6 +594,11 @@ func TestG2SecretFile(t *testing.T) {
 	os.WriteFile(p, []byte(testSecret+"\n"), 0o644)
 	// No address can be listened on, so without the check run fails at once.
 	if err := run("256.0.0.1:1", "ws://127.0.0.1:1", p, stateDir(t)); err == nil || !strings.Contains(err.Error(), "chmod 600") {
-		t.Fatalf("a secret file that others can read: %v", err)
+		t.Fatalf("a secret file that every user can read: %v", err)
+	}
+	// systemd's credential is 0440: that is taken, and the listener fails.
+	os.Chmod(p, 0o440)
+	if err := run("256.0.0.1:1", "ws://127.0.0.1:1", p, stateDir(t)); err == nil || strings.Contains(err.Error(), "chmod 600") {
+		t.Fatalf("a secret file of mode 0440: %v", err)
 	}
 }

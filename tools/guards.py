@@ -186,7 +186,7 @@ GUARDS = [
     ("G1 no deadline on a failed upgrade", "TestG1RelayBody",
      [("relay.go", "		http.NewResponseController(w).SetReadDeadline(time.Now())\n", "		_ = time.Now\n")]),
     ("G2 the mode of the secret file", "TestG2SecretFile",
-     [("main.go", "fi.Mode().Perm()&0o077 != 0 {\n		return fmt.Errorf(\"the secret file", "fi == nil {\n		return fmt.Errorf(\"the secret file")]),
+     [("main.go", "fi.Mode().Perm()&0o007 != 0 {\n		return fmt.Errorf(\"the secret file", "fi == nil {\n		return fmt.Errorf(\"the secret file")]),
     ("the mode of the state folder", "TestStateFolder",
      [("store.go", "if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm()&0o077 != 0 {", "if _, err := os.Stat(dir); err != nil {")]),
     ("one program on a state folder", "TestStateFolder",
