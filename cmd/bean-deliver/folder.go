@@ -41,6 +41,8 @@ func readSmall(path string, max int64) ([]byte, error) {
 	return b, nil
 }
 
+var errNoEnd = errors.New("the last line has no end")
+
 // lines reads a file of lines, each with its end.
 func lines(path string, max int64) ([]string, error) {
 	b, err := readSmall(path, max)
@@ -49,7 +51,7 @@ func lines(path string, max int64) ([]string, error) {
 	}
 	s := string(b)
 	if !strings.HasSuffix(s, "\n") {
-		return nil, errors.New("the last line has no end")
+		return nil, errNoEnd
 	}
 	return strings.Split(strings.TrimSuffix(s, "\n"), "\n"), nil
 }

@@ -51,10 +51,12 @@ func writeHost(e *env, sk, pk string, a address) error {
 	return writeOver(e.path(hostFile), []byte(a.base+"\n"+s+"\n"))
 }
 
-// hostName is the clear line, for a prompt only. It is no truth.
+// hostName is the clear line, for a prompt only. It is no truth. Anyone
+// who can write the folder can write it, so it is shown only in the base
+// form of an address, and an escape never reaches the terminal.
 func hostName(e *env) string {
 	clear, _, err := twoLines(e.path(hostFile))
-	if err != nil || !strings.HasPrefix(clear, "https://") {
+	if err != nil || !baseForm.MatchString(clear) {
 		return ""
 	}
 	return clear + "/…"

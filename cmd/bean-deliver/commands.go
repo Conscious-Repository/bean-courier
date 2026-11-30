@@ -112,7 +112,8 @@ func cmdMe(e *env, args []string) error {
 }
 
 // cmdContact pins a peer, after the person types the identity words
-// (3.7). Lap two: a delivery key that is pinned already is refused.
+// (3.7). A delivery key that is pinned already, and the person's own, are
+// refused: receive names a sender by the one pin of its key.
 func cmdContact(e *env, args []string) error {
 	if len(args) != 3 || args[0] != "add" {
 		return useErr("contact add <name> <file>")
@@ -150,6 +151,18 @@ func cmdContact(e *env, args []string) error {
 	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
 	if err != nil {
 		return err
+	}
+	if c.delivery == pk {
+		return errors.New("nothing was pinned: that is your own delivery key")
+	}
+	pins, err := openPins(e, sk, pk)
+	if err != nil {
+		return err
+	}
+	for _, q := range pins {
+		if q.delivery == c.delivery {
+			return fmt.Errorf("nothing was pinned: that delivery key is pinned already, as %s. To pin it under a new name, remove %s first", q.name, e.path(contactsDir, q.name))
+		}
 	}
 	p := pin{name: name, delivery: c.delivery, address: c.address, at: e.now().Unix(), words: w}
 	if err := writePin(e, sk, pk, p); err != nil {

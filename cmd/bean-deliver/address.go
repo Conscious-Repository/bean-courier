@@ -9,8 +9,18 @@ import (
 
 // The host's address in its one form (3.9): wss or https, a name in lower
 // case, an optional port, and one segment of 26 characters of a to z and
-// 2 to 7. That segment is the host's own secretForm.
-var addressForm = regexp.MustCompile(`^(wss|https)://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)(:([1-9][0-9]{0,4}))?/([a-z2-7]{26})$`)
+// 2 to 7. That segment is the host's own secretForm. baseForm is the same
+// name and port after https://, with no path: the clear line of the host
+// file.
+const (
+	namePart = `([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)`
+	portPart = `(:([1-9][0-9]{0,4}))?`
+)
+
+var (
+	addressForm = regexp.MustCompile(`^(wss|https)://` + namePart + portPart + `/([a-z2-7]{26})$`)
+	baseForm    = regexp.MustCompile(`^https://` + namePart + portPart + `$`)
+)
 
 // address is the host's address. base is https://<name>[:port].
 type address struct {

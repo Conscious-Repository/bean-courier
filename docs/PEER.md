@@ -2,7 +2,7 @@
 
 You use this host to send and receive bean packages with someone you trust. The operator gave you two addresses: a relay (`wss://...`) and a blob host (`https://...`). Both hold the same secret segment of the path.
 
-The client of this repository, `bean-deliver`, has a README for you: [cmd/bean-deliver/README.md](../cmd/bean-deliver/README.md). Its first build is not for real packages yet.
+The client of this repository, `bean-deliver`, has a README for you: [cmd/bean-deliver/README.md](../cmd/bean-deliver/README.md). Its first build is not for real packages yet. The section "When something fails" below is about trial 1's script, which calls `nak`. `bean-deliver` prints its own words in place of those.
 
 ## Keep the address to yourself
 

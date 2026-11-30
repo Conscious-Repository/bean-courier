@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -19,9 +20,9 @@ import (
 // folder (R1), the words for a 403, a refused AUTH and a close (R3, R5,
 // R6), an answer of 1000 (R8), a count for each class of refusal (R30),
 // the list of shares seen before (R22), the line before the first fetch
-// (R23), the check for a file before the fetch (R28), and the end of a
-// line of seen-wraps. Lap one refuses what does not hold, and gives one
-// count for all.
+// (R23), and the check for a file before the fetch (R28). Lap one
+// refuses what does not hold, and gives one count for all. A torn line of
+// seen-wraps stops it before the prompt.
 func cmdReceive(e *env, args []string) error {
 	fs := flag.NewFlagSet("receive", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -33,6 +34,11 @@ func cmdReceive(e *env, args []string) error {
 		return useErr("%s is not a folder", *out)
 	}
 	if err := e.needKey(); err != nil {
+		return err
+	}
+	// Before the prompt, and before the relay is dialed.
+	seen, err := seenIDs(e)
+	if err != nil {
 		return err
 	}
 	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
@@ -52,7 +58,6 @@ func cmdReceive(e *env, args []string) error {
 	for _, p := range pins {
 		byKey[p.delivery] = p
 	}
-	seen := seenIDs(e)
 	now := e.now()
 	c := newClient(e.roots)
 	ctx := context.Background()
@@ -142,17 +147,24 @@ func writeLinked(f string, b []byte) error {
 	return os.Link(tmp.Name(), f)
 }
 
-// seenIDs reads the ids of seen-wraps.
-func seenIDs(e *env) map[string]bool {
+// seenIDs reads the ids of seen-wraps. A file that is not there is an
+// empty list. A file that does not read as whole lines is refused, not
+// guessed at: the next line would join a torn one.
+func seenIDs(e *env) (map[string]bool, error) {
 	m := map[string]bool{}
 	ls, err := lines(e.path(seenWraps), 16<<20)
-	if err != nil {
-		return m
+	switch {
+	case os.IsNotExist(err):
+		return m, nil
+	case errors.Is(err, errNoEnd):
+		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Remove that last line, or the file. Without the file, each notice still on the relay is fetched again. Nothing was fetched", e.path(seenWraps))
+	case err != nil:
+		return nil, fmt.Errorf("%s could not be read. Nothing was fetched", e.path(seenWraps))
 	}
 	for _, l := range ls {
 		if id, _, ok := strings.Cut(l, " "); ok {
 			m[id] = true
 		}
 	}
-	return m
+	return m, nil
 }

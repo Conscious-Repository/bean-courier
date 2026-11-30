@@ -64,9 +64,15 @@ func (p *person) must(answers []string, args ...string) {
 // refused runs a command that must end with exit 1 and say want.
 func (p *person) refused(want string, answers []string, args ...string) {
 	p.t.Helper()
+	p.ends(1, want, answers, args...)
+}
+
+// ends runs a command that must end with the code and say want.
+func (p *person) ends(code int, want string, answers []string, args ...string) {
+	p.t.Helper()
 	before := p.out.Len()
-	if code := p.run(answers, args...); code != 1 {
-		p.t.Fatalf("%v: exit %d, want 1\n%s", args, code, p.out.String()[before:])
+	if got := p.run(answers, args...); got != code {
+		p.t.Fatalf("%v: exit %d, want %d\n%s", args, got, code, p.out.String()[before:])
 	}
 	if got := p.out.String()[before:]; !strings.Contains(got, want) {
 		p.t.Fatalf("%v: the refusal does not say %q:\n%s", args, want, got)

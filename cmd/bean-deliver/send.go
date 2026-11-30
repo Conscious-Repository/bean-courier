@@ -16,12 +16,13 @@ import (
 // cmdSend uploads one package, reads it back by its hash, and sends one
 // notice (3.4).
 //
-// Lap two holds each row of 3.4 with its test: the share id's own words
-// (S2), no symbolic link (S3), an age file sealed to an address (S4, S5),
-// the record that goes on a failed upload (S11), the take-back after a
-// failure (S12, S13, S17), and a host's words with an escape (S16). Lap
-// one sends any file of 1 byte to 64 MiB, so that its test can send
-// random bytes.
+// The package must be a file, and an age file sealed to an address (S3,
+// S4, S5), before any prompt.
+//
+// Lap two holds the other rows of 3.4 with their tests: the share id's
+// own words (S2), the record that goes on a failed upload (S11), the
+// take-back after a failure (S12, S13, S17), and a host's words with an
+// escape (S16).
 func cmdSend(e *env, args []string) error {
 	if len(args) != 3 {
 		return useErr("send <name> <package> <share id>")
@@ -98,16 +99,44 @@ func cmdSend(e *env, args []string) error {
 	return nil
 }
 
-// readPackage reads a file of 1 byte to 64 MiB.
+// The start of a package of bean that is sealed to an address: an age
+// file whose first stanza is X25519. A key file with a passphrase, and a
+// package sealed with words, are scrypt.
+const (
+	ageHeader = "age-encryption.org/v1\n"
+	x25519    = "-> X25519 "
+)
+
+// readPackage reads a file of 1 byte to 64 MiB, and holds it to the start
+// of a sealed package (S3, S4, S5). It opens no symbolic link, and refuses
+// a file that changed between the look and the open.
 func readPackage(file string) ([]byte, error) {
+	notFile := useErr("%s is not a file: a folder, a link or a device is refused. Nothing was sent", file)
+	fi, err := os.Lstat(file)
+	if err != nil {
+		return nil, useErr("%s could not be read. Nothing was sent", file)
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, notFile
+	}
 	f, err := os.Open(file)
 	if err != nil {
 		return nil, useErr("%s could not be read. Nothing was sent", file)
 	}
 	defer f.Close()
+	open, err := f.Stat()
+	if err != nil || !os.SameFile(fi, open) {
+		return nil, notFile
+	}
 	b, err := io.ReadAll(io.LimitReader(f, maxBlob+1))
 	if err != nil {
 		return nil, useErr("%s could not be read. Nothing was sent", file)
+	}
+	if !bytes.HasPrefix(b, []byte(ageHeader)) {
+		return nil, useErr("%s is not a sealed package: it does not start as an age file does. Nothing was sent", file)
+	}
+	if !bytes.HasPrefix(b[len(ageHeader):], []byte(x25519)) {
+		return nil, useErr("%s is not sealed to an address: it may be a key file with a passphrase, or a package sealed with words. Nothing was sent", file)
 	}
 	return b, nil
 }

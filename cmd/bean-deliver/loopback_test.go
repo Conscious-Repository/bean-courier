@@ -31,7 +31,9 @@ import (
 // made-up secret and a scratch state folder, and puts a small end of TLS
 // before it, with a certificate that the test makes. Two made-up people
 // run init to receive through the client's own functions, one package
-// each way. The keys are made up, and each package is random bytes.
+// each way. A third, whom the reader has not pinned, sends one that is
+// not fetched. The keys are made up, and each package is random bytes
+// after an age header.
 func TestLoopback(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the host")
@@ -88,11 +90,26 @@ func TestLoopback(t *testing.T) {
 	deliver(t, alice, bob, "bob", aliceWords, 5000)
 	deliver(t, bob, alice, "alice", bobWords, 70000)
 
-	// A second run finds the wrap on seen-wraps, and fetches nothing.
+	// A third person, whom bob has not pinned, sends to bob (R19).
+	carol := newPerson(t)
+	carol.roots = roots
+	carol.must([]string{testPass, testPass}, "init")
+	carol.must([]string{"https://" + tlsAddr + "/" + secret, testPass}, "host")
+	carol.must([]string{bobWords, testPass}, "contact", "add", "bob", bobFile)
+	stray := filepath.Join(carol.dir, "package")
+	os.WriteFile(stray, sealedLike(3000), 0o600)
+	carol.must([]string{testPass}, "send", "bob", stray, "sha256:"+strings.Repeat("ab", 32))
+
+	// A second run finds alice's wrap on seen-wraps, and refuses carol's:
+	// it fetches nothing.
 	before := bob.out.Len()
-	bob.must([]string{testPass}, "receive", "-out", filepath.Join(bob.dir, "in"))
-	if got := bob.out.String()[before:]; !strings.Contains(got, "Packages received: 0. Seen before, and skipped: 1.") {
+	in := filepath.Join(bob.dir, "in")
+	bob.must([]string{testPass}, "receive", "-out", in)
+	if got := bob.out.String()[before:]; !strings.Contains(got, "Packages received: 0. Seen before, and skipped: 1. Refused or not fetched, and nothing of them is shown: 1.") {
 		t.Fatalf("a second receive:\n%s", got)
+	}
+	if ls, _ := os.ReadDir(in); len(ls) != 1 {
+		t.Fatalf("bob's folder holds %d files, want alice's alone", len(ls))
 	}
 
 	// No line of output, no prompt and no line of the host's log holds
@@ -100,6 +117,7 @@ func TestLoopback(t *testing.T) {
 	for who, s := range map[string]string{
 		"alice": alice.out.String() + strings.Join(alice.asked, "\n"),
 		"bob":   bob.out.String() + strings.Join(bob.asked, "\n"),
+		"carol": carol.out.String() + strings.Join(carol.asked, "\n"),
 		"host":  hostLog.String(),
 	} {
 		if strings.Contains(s, secret) {
@@ -110,12 +128,12 @@ func TestLoopback(t *testing.T) {
 	t.Logf("bob:\n%s", bob.out.String())
 }
 
-// deliver sends one package of n random bytes from one person to the
-// other, and checks the file that the reader's receive writes.
+// deliver sends one package of n bytes from one person to the other, and
+// checks the file that the reader's receive writes. The package has the
+// form of one sealed to an address, and random bytes after its stanza.
 func deliver(t *testing.T, from, to *person, toName, fromWords string, n int) {
 	t.Helper()
-	pkg := make([]byte, n)
-	rand.Read(pkg)
+	pkg := sealedLike(n)
 	file := filepath.Join(from.dir, "package")
 	if err := os.WriteFile(file, pkg, 0o600); err != nil {
 		t.Fatal(err)

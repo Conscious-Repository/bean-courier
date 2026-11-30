@@ -90,3 +90,49 @@ func openWith(t *testing.T, p *person) (string, string) {
 	}
 	return sk, pk
 }
+
+// TestHostNameEscape holds that the clear line of the host file, which
+// anyone who can write the folder can write, puts no escape into the
+// prompt or the output.
+func TestHostNameEscape(t *testing.T) {
+	p := newPerson(t)
+	p.must([]string{testPass, testPass}, "init")
+	os.WriteFile(p.dir+"/"+hostFile, []byte("https://evil\x1b]0;made-up title\x07\x1b[2J\nx\n"), 0o600)
+	p.refused("the sealed line of the host file does not open", []string{testPass}, "receive", "-out", t.TempDir())
+	for _, s := range append(p.asked, p.out.String()) {
+		for _, c := range []byte(s) {
+			if c < 0x20 && c != '\n' {
+				t.Fatalf("a byte 0x%02x reaches the terminal: %q", c, s)
+			}
+		}
+	}
+	if !strings.Contains(p.asked[len(p.asked)-1], "Host no host yet.") {
+		t.Fatalf("the prompt: %q", p.asked[len(p.asked)-1])
+	}
+	// The base form is still shown.
+	os.WriteFile(p.dir+"/"+hostFile, []byte("https://127.0.0.1:8443\nx\n"), 0o600)
+	if got := hostName(&env{dir: p.dir}); got != "https://127.0.0.1:8443/…" {
+		t.Fatalf("hostName of a base form: %q", got)
+	}
+}
+
+// TestPinTwice holds that one delivery key has one pin, and that a person
+// does not pin their own.
+func TestPinTwice(t *testing.T) {
+	p := newPerson(t)
+	p.must([]string{testPass, testPass}, "init")
+	_, peer := testKey()
+	c := contactFile{delivery: peer, address: "age1madeup"}
+	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
+	words := "one two three four five six seven eight"
+	p.must([]string{words, testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
+	p.refused("nothing was pinned: that delivery key is pinned already, as peer. To pin it under a new name, remove "+p.dir+"/"+contactsDir+"/peer first",
+		[]string{words, testPass}, "contact", "add", "friend", p.dir+"/peer.contact")
+	p.must(nil, "me", "-address", "age1madeupown", "-out", p.dir+"/own.contact")
+	p.refused("nothing was pinned: that is your own delivery key", []string{words, testPass}, "contact", "add", "self", p.dir+"/own.contact")
+	for _, name := range []string{"friend", "self"} {
+		if _, err := os.Lstat(p.dir + "/" + contactsDir + "/" + name); !os.IsNotExist(err) {
+			t.Errorf("%s was pinned", name)
+		}
+	}
+}

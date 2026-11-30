@@ -2,19 +2,19 @@
 
 The delivery client of bean, for a peer of a bean-courier host. It moves one sealed package through the host's blob store, and one encrypted notice through its relay. It never runs bean, and it opens no package.
 
-This is lap one of the first cut: the whole path, thin. Do not send a real package with it yet. Lap two brings each refusal with its own words and test, `take-back`, `list`, `help` and `init -plain`. The design is in bean's scope of the delivery client, and in entry 16 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
+This is lap one of the first cut: the whole path, thin. `send` refuses a file that is not an age file sealed to an address. Do not send a real package with it yet. There is no `take-back` yet, so a package stays on the host until its 7 days end. `receive` gives one count for every refusal, so it does not say why a notice was refused. Lap two brings each refusal with its own words and test, `take-back`, `list`, `help` and `init -plain`. The design is in bean's scope of the delivery client, and in entry 16 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Build
 
 In this folder, with Go 1.25 or later:
 
 ```bash
-go build -trimpath .
+CGO_ENABLED=0 go build -trimpath -buildvcs=false .
 ```
 
-The program is `bean-deliver`. In a clone of the repository, Go stamps the commit into the program. This folder is a Go module of its own, so the host's `go.mod` and its program do not change with it.
+The program is `bean-deliver`. With this line, the same commit, Go and system build the same bytes from any folder. With Go 1.27.4 on macOS, three folders gave one SHA-256. A plain `go build -trimpath .` stamps the state of the clone, so its bytes differ. This folder is a Go module of its own, so the host's `go.mod` and its program do not change with it.
 
-It builds for Linux, macOS and the BSDs. Elsewhere it builds, but it asks nothing, so no command that needs a terminal runs.
+It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it asks nothing, so no command that needs a terminal runs. It does not build for js/wasm.
 
 ## The commands of this lap
 
@@ -24,7 +24,7 @@ It builds for Linux, macOS and the BSDs. Elsewhere it builds, but it asks nothin
 | `host` | reads the host's address at a prompt with no echo, and stores it sealed | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
-| `send <name> <package> <share id>` | uploads the package, and sends one notice | yes |
+| `send <name> <package> <share id>` | uploads the package, and sends one notice. It refuses a link, and a file that is not an age file sealed to an address | yes |
 | `receive -out <folder>` | fetches each new package of a pinned contact | yes |
 
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it.
@@ -42,7 +42,7 @@ The share id comes from the sender by another way than the host. A fetched file 
 
 ## The client's folder
 
-One folder, mode 0700. Each file is plain text, mode 0600. A line is fields with one space between them. A time is whole seconds since 1970.
+One folder. `init` makes it with mode 0700, but it does not change the mode of a folder that is there already. Each file is plain text, mode 0600. A line is fields with one space between them. A time is whole seconds since 1970.
 
 | File | What it holds |
 |---|---|
@@ -50,7 +50,7 @@ One folder, mode 0700. Each file is plain text, mode 0600. A line is fields with
 | `delivery.pub` | its public half, 64 hex digits |
 | `host` | `https://<name>[:port]` in clear, then the whole address sealed |
 | `contacts/<name>` | `<delivery key> <address>` in clear, then the pin sealed |
-| `uploads` | a line for each upload: hash, share id, contact, the upload's key, time |
+| `uploads` | a line for each upload: hash, share id, contact, the upload's key in clear, time. Lap two's `take-back` signs with that key |
 | `seen-wraps` | a line for each wrap whose package was written: id, expiration, time added |
 | `seen-shares` | a line for each package written: contact, share id, hash, time |
 
@@ -58,7 +58,9 @@ One folder, mode 0700. Each file is plain text, mode 0600. A line is fields with
 - The sealed line of `host` is `https://<name>[:port]/<secret>`.
 - The sealed line of a pin is `<name> <delivery key> <address> <time of the pin> <eight words>`.
 - After the passphrase the client reads only the sealed lines. It refuses a file whose clear line says another thing, or a pin under another name.
-- To leave is to copy the folder. `nak key decrypt` reads the key, and `nak decrypt` reads each sealed line.
+- To leave is to copy the folder. `nak` reads it, as below. Each line was run with nak 0.22.3 on a made-up key.
+- `nak key decrypt "$(cat delivery.ncryptsec)" '<passphrase>'` prints the key in hex. It takes the passphrase as an argument, so the passphrase shows in the list of processes and in the shell's history.
+- `nak decrypt --sec <key in hex> -p "$(cat delivery.pub)" '<sealed line>'` prints a sealed line in clear.
 - A lost passphrase means a new delivery key, and a new contact file to each peer.
 - Do not run two commands at once in one folder. There is no lock.
 
@@ -118,4 +120,4 @@ A notice is three layers, built on NIP-44 by the client's own code.
 
 At the root of the repository, `make check` runs this folder's vet and its tests under the race detector. It checks that its `go.mod` is tidy, and runs `govulncheck` if it is installed. It also holds go-nostr and `coder/websocket` at one version in both `go.mod` files.
 
-The test of the path builds the host from the root, and starts it on loopback with a made-up secret. It puts a small end of TLS before it. Two made-up people then run `init` to `receive`, one package each way.
+The test of the path builds the host from the root, and starts it on loopback with a made-up secret. It puts a small end of TLS before it. Two made-up people then run `init` to `receive`, one package each way. A third, whom the reader has not pinned, sends one, and nothing of it is fetched.
