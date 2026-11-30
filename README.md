@@ -56,7 +56,7 @@ shasum -a 256 bean-courier
 
 The same commit, Go and system build the same bytes. That was seen twice on one machine, and not across machines.
 
-With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4, the toolchain of `go.mod`. Two builds of one commit gave the same bytes on one machine. CI builds twice too.
+With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4, the toolchain of `go.mod`. Two machines built the same bytes from commit 989a741: metis and a runner of GitHub. CI builds twice, and prints the hash in its log.
 
 ## Make the secret
 
