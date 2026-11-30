@@ -70,3 +70,9 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Step 3 starts in a session of its own. It writes the NixOS module, the example file of the virtual machine, the start script and a NixOS test.
    - Step 3 needs a machine with Nix to build and test.
    - The two choices of entry 4 (a) and (b) stay: a later AUTH replaces an earlier one, and a `CLOSE` gets no answer.
+
+10. **Where it lives (2026-11-29).** He was asked: "Put the program in Conscious-Repository, and your own deployment in aion?" He answered: "Yes, split it".
+   - This repository holds what another operator can reuse: the program, its tests and tools, and the generic part of step 3.
+   - The generic part of step 3 is the NixOS module, the example file of the virtual machine, the start script and a NixOS test. The example builds from this repository alone.
+   - His own deployment lives in aion: the pins, the tunnel, the public name and the paths of his host.
+   - Its home on GitHub is `Conscious-Repository/bean-delivery-host`, the module path already. He makes the repository and pushes. It stays private until he says otherwise.
