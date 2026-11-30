@@ -231,7 +231,7 @@ make guards
 make nak
 ```
 
-`make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
+`make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for the client in `cmd/bean-deliver`, a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
 
 ## Not here
 

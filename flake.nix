@@ -20,6 +20,9 @@
           # The NAR hash of the folder that `go mod vendor` writes. A
           # change of a module makes the build stop and print the new one.
           vendorHash = "sha256-qPWhXzlW8OHz0SK4XV/1ticVqF+65wL0MtKoJlcON9c=";
+          # The host only. cmd/bean-deliver is a module of its own, which
+          # this module cannot build. See docs/DECISIONS.md, entry 16.
+          subPackages = [ "." ];
           env.CGO_ENABLED = "0";
           env.GOTOOLCHAIN = "local";
           ldflags = [ "-s" "-w" ];

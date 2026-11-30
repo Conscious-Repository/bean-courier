@@ -1,0 +1,202 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"math/big"
+	"strconv"
+	"time"
+
+	"github.com/nbd-wtf/go-nostr"
+	"github.com/nbd-wtf/go-nostr/nip44"
+)
+
+// The three layers of a wrap, on nip44 (3.12). go-nostr's nip59 builds a
+// seal with no tags, takes its jitter from math/rand, and checks no id on
+// the way back, so the client does not use it.
+//
+//	rumor  kind 29945, five members, no tags, the notice as content
+//	seal   kind 13, the rumor sealed by the sender's delivery key to the
+//	       reader's, one expiration tag
+//	wrap   kind 1059, the seal sealed by a key made for this wrap alone,
+//	       one p tag and the same expiration tag
+const (
+	noticeKind = 29945
+	keep       = 7 * 24 * time.Hour
+	maxJitter  = 2 * 24 * 60 * 60 // seconds into the past, as run.sh
+	maxBlob    = 64 << 20
+	maxEvent   = 64 << 10 // one message on the socket, and one layer
+)
+
+// expiration is 7 days ahead, rounded up to a whole hour (S14), so that it
+// does not give the time of the send.
+func expiration(now time.Time) int64 {
+	t := now.Add(keep).Unix()
+	return (t + 3599) / 3600 * 3600
+}
+
+// past is a time up to two days back, from crypto/rand.
+func past(now time.Time) (nostr.Timestamp, error) {
+	j, err := rand.Int(rand.Reader, big.NewInt(maxJitter))
+	if err != nil {
+		return 0, err
+	}
+	return nostr.Timestamp(now.Unix() - j.Int64()), nil
+}
+
+// rumorJSON writes the rumor's five members in their order.
+func rumorJSON(pk string, at int64, content []byte) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	err := enc.Encode(struct {
+		PubKey    string     `json:"pubkey"`
+		CreatedAt int64      `json:"created_at"`
+		Kind      int        `json:"kind"`
+		Tags      [][]string `json:"tags"`
+		Content   string     `json:"content"`
+	}{pk, at, noticeKind, [][]string{}, string(content)})
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), err
+}
+
+// buildWrap builds and signs the three layers. It fails before any upload
+// when the reader's key is no point of the curve (S9).
+func buildWrap(sk, pk, reader string, n notice, exp int64, now time.Time) (nostr.Event, error) {
+	var w nostr.Event
+	if !nostr.IsValidPublicKey(reader) || !n.valid() {
+		return w, errors.New("the reader's delivery key is no key, or the notice is not of its form")
+	}
+	rumor, err := rumorJSON(pk, now.Unix(), n.bytes())
+	if err != nil {
+		return w, err
+	}
+	ck, err := nip44.GenerateConversationKey(reader, sk)
+	if err != nil {
+		return w, err
+	}
+	sealed, err := nip44.Encrypt(string(rumor), ck)
+	if err != nil {
+		return w, err
+	}
+	expTag := strconv.FormatInt(exp, 10)
+	at, err := past(now)
+	if err != nil {
+		return w, err
+	}
+	s := nostr.Event{Kind: nostr.KindSeal, CreatedAt: at, Tags: nostr.Tags{{"expiration", expTag}}, Content: sealed}
+	if err := s.Sign(sk); err != nil {
+		return w, err
+	}
+	sealJSON, err := s.MarshalJSON()
+	if err != nil {
+		return w, err
+	}
+	one := nostr.GeneratePrivateKey() // made for this wrap, and dropped
+	ck, err = nip44.GenerateConversationKey(reader, one)
+	if err != nil {
+		return w, err
+	}
+	wrapped, err := nip44.Encrypt(string(sealJSON), ck)
+	if err != nil {
+		return w, err
+	}
+	if at, err = past(now); err != nil {
+		return w, err
+	}
+	w = nostr.Event{Kind: nostr.KindGiftWrap, CreatedAt: at, Tags: nostr.Tags{{"p", reader}, {"expiration", expTag}}, Content: wrapped}
+	return w, w.Sign(one)
+}
+
+// opened is what a wrap gives when each layer holds.
+type opened struct {
+	id     string // the wrap's
+	exp    int64
+	sender string // the seal's key, which is the rumor's
+	n      notice
+}
+
+// openWrap reads a wrap from the relay through its three layers (R9 to
+// R21). Lap one gives one refusal for all. Lap two gives each class its
+// count and its test.
+func openWrap(raw []byte, sk, me string, now int64) (opened, error) {
+	var o opened
+	if len(raw) > maxEvent {
+		return o, errForm
+	}
+	w, err := readEvent(raw, true)
+	if err != nil || w.Kind != nostr.KindGiftWrap {
+		return o, errForm
+	}
+	p, exp, ok := twoTags(w.Tags)
+	if !ok || p != me {
+		return o, errForm
+	}
+	if exp <= now {
+		return o, errors.New("expired")
+	}
+	if !w.CheckID() {
+		return o, errForm
+	}
+	if ok, _ := w.CheckSignature(); !ok {
+		return o, errForm
+	}
+	sealJSON, err := open44(w.Content, sk, w.PubKey)
+	if err != nil {
+		return o, err
+	}
+	s, err := readEvent([]byte(sealJSON), true)
+	if err != nil || s.Kind != nostr.KindSeal || len(s.Tags) != 1 || len(s.Tags[0]) != 2 ||
+		s.Tags[0][0] != "expiration" || s.Tags[0][1] != strconv.FormatInt(exp, 10) || !s.CheckID() {
+		return o, errForm
+	}
+	if ok, _ := s.CheckSignature(); !ok {
+		return o, errForm
+	}
+	rumorText, err := open44(s.Content, sk, s.PubKey)
+	if err != nil {
+		return o, err
+	}
+	r, err := readEvent([]byte(rumorText), false)
+	if err != nil || r.Kind != noticeKind || len(r.Tags) != 0 || r.PubKey != s.PubKey {
+		return o, errForm
+	}
+	n, err := readNotice([]byte(r.Content))
+	if err != nil {
+		return o, err
+	}
+	return opened{id: w.ID, exp: exp, sender: s.PubKey, n: n}, nil
+}
+
+// twoTags reads exactly one p tag and one expiration tag of a wrap.
+func twoTags(tags nostr.Tags) (p string, exp int64, ok bool) {
+	if len(tags) != 2 {
+		return "", 0, false
+	}
+	for _, t := range tags {
+		switch {
+		case len(t) != 2:
+			return "", 0, false
+		case t[0] == "p" && p == "" && hex64.MatchString(t[1]):
+			p = t[1]
+		case t[0] == "expiration" && exp == 0 && wholeForm.MatchString(t[1]):
+			exp, _ = strconv.ParseInt(t[1], 10, 64)
+		default:
+			return "", 0, false
+		}
+	}
+	return p, exp, p != "" && exp > 0
+}
+
+func open44(content, sk, from string) (string, error) {
+	ck, err := nip44.GenerateConversationKey(from, sk)
+	if err != nil {
+		return "", errForm
+	}
+	s, err := nip44.Decrypt(content, ck)
+	if err != nil || len(s) > maxEvent {
+		return "", errForm
+	}
+	return s, nil
+}
