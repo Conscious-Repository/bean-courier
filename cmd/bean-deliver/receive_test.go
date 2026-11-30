@@ -145,8 +145,11 @@ func TestTornSeenWraps(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	out := t.TempDir()
-	// No seen-wraps, and no host: the prompt comes, then the host's words.
-	p.refused("there is no host on record", []string{testPass}, "receive", "-out", out)
+	// No seen-wraps, and no host: the host's words, before any prompt.
+	p.refused("there is no host on record in "+p.dir+". Run bean-deliver host. Nothing was fetched", nil, "receive", "-out", out)
+	if len(p.asked) != 2 {
+		t.Fatal("the client asked for the passphrase with no host on record")
+	}
 	torn := filepath.Join(p.dir, seenWraps)
 	os.WriteFile(torn, []byte(goodHash+" 1700000000 1700000000\n"+goodHash[:20]), 0o600)
 	asked := len(p.asked)
@@ -162,9 +165,9 @@ func TestTornSeenWraps(t *testing.T) {
 func TestOutName(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
-	for _, name := range []string{"o;x", "-x", "a b", "in$(touch X)", `in"; echo hi; "`} {
+	for _, name := range []string{"o;x", "-x", "a b", "in$(touch X)", `in"; echo hi; "`, "a/../-x", "-x/.."} {
 		asked := len(p.asked)
-		p.ends(2, "name the out folder with letters, digits and . _ / + @ - only, and not with - first, so that the printed command is safe to copy. Nothing was fetched",
+		p.ends(2, "name the out folder with letters, digits and . _ / + @ - only, and not with - first, so that the printed command is safe to copy. Or go into the folder, and name it as a dot. Nothing was fetched",
 			nil, "receive", "-out", name)
 		if len(p.asked) != asked {
 			t.Fatalf("%q: the client asked for the passphrase", name)

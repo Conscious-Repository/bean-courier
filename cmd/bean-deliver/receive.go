@@ -28,16 +28,19 @@ import (
 func cmdReceive(e *env, args []string) error {
 	fs := flag.NewFlagSet("receive", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	out := fs.String("out", "", "")
-	if fs.Parse(args) != nil || fs.NArg() != 0 || *out == "" {
+	flagOut := fs.String("out", "", "")
+	if fs.Parse(args) != nil || fs.NArg() != 0 || *flagOut == "" {
 		return useErr("receive -out <folder>")
 	}
-	// R1: the name goes into the command that the person pastes.
-	if !outForm.MatchString(*out) {
-		return useErr("name the out folder with letters, digits and . _ / + @ - only, and not with - first, so that the printed command is safe to copy. Nothing was fetched")
+	// R1: the name goes into the command that the person pastes. The
+	// name as given and the name cleaned both hold to the rule, and the
+	// cleaned one is used from here on.
+	out := filepath.Clean(*flagOut)
+	if !outForm.MatchString(*flagOut) || !outForm.MatchString(out) {
+		return useErr("name the out folder with letters, digits and . _ / + @ - only, and not with - first, so that the printed command is safe to copy. Or go into the folder, and name it as a dot. Nothing was fetched")
 	}
-	if fi, err := os.Stat(*out); err != nil || !fi.IsDir() {
-		return useErr("%s is not a folder", *out)
+	if fi, err := os.Stat(out); err != nil || !fi.IsDir() {
+		return useErr("%s is not a folder. Nothing was fetched", out)
 	}
 	if err := e.needKey(); err != nil {
 		return err
@@ -45,6 +48,9 @@ func cmdReceive(e *env, args []string) error {
 	// Before the prompt, and before the relay is dialed.
 	seen, err := seenIDs(e)
 	if err != nil {
+		return err
+	}
+	if err := e.needHost("fetched"); err != nil {
 		return err
 	}
 	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
@@ -88,7 +94,7 @@ func cmdReceive(e *env, args []string) error {
 			refused++
 			continue
 		}
-		f, err := e.take(ctx, c, a, o, p.name, *out)
+		f, err := e.take(ctx, c, a, o, p.name, out)
 		if err != nil {
 			refused++
 			continue

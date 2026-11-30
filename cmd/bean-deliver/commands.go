@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -58,13 +59,17 @@ func cmdInit(e *env, args []string) error {
 }
 
 // cmdHost reads the host's address at a prompt with no echo, and stores
-// it sealed (3.9). It replaces an address on record.
+// it sealed (3.9). Like every command of this client, it writes over no
+// file: a host on record is refused before any prompt.
 func cmdHost(e *env, args []string) error {
 	if len(args) != 0 {
 		return useErr("host takes no argument: it asks for the address at the terminal")
 	}
 	if err := e.needKey(); err != nil {
 		return err
+	}
+	if _, err := os.Lstat(e.path(hostFile)); err == nil {
+		return fmt.Errorf("there is a host on record in %s. To replace it, move that file away, then run bean-deliver host again. Nothing was changed", e.path(hostFile))
 	}
 	line, err := e.askFor("Paste the host's address, the wss:// line or the https:// line that the operator gave, then Enter. Nothing shows as you paste:", true)
 	if err != nil {
@@ -79,14 +84,10 @@ func cmdHost(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	_, had := os.Lstat(e.path(hostFile))
 	if err := writeHost(e, sk, pk, a); err != nil {
 		return errors.New("the host file could not be written")
 	}
 	e.p.line("host: %s, sealed to the delivery key in %s", a.shown(), e.path(hostFile))
-	if had == nil {
-		e.p.line("host: this replaced the address that was on record")
-	}
 	return nil
 }
 
@@ -136,7 +137,7 @@ func cmdContact(e *env, args []string) error {
 	if err != nil {
 		return fmt.Errorf("%s could not be read as a contact file", file)
 	}
-	b = []byte(strings.TrimSuffix(string(b), "\n"))
+	b = bytes.TrimRight(b, "\r\n") // a file saved with CRLF, or with blank lines after it
 	c, err := readContact(b)
 	if err != nil {
 		return fmt.Errorf("%s is not a contact file: three members, v, delivery and address, and a delivery key that is a point of the curve", file)

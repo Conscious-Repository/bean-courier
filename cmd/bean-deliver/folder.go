@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -75,19 +76,12 @@ func writeNew(path string, b []byte) error {
 	return f.Close()
 }
 
-// writeOver puts a whole new file in place of the old one: a temporary
-// file in the same folder, synced, then renamed.
-func writeOver(path string, b []byte) error {
-	tmp := path + ".new"
-	os.Remove(tmp)
-	if err := writeNew(tmp, b); err != nil {
-		return err
+// needHost checks that a host is on record, before any prompt.
+func (e *env) needHost(verb string) error {
+	if _, err := os.Lstat(e.path(hostFile)); err != nil {
+		return fmt.Errorf("there is no host on record in %s. Run bean-deliver host. Nothing was %s", e.dir, verb)
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return syncDir(filepath.Dir(path))
+	return nil
 }
 
 // appendLine adds one line to a file, and syncs it before it returns.
@@ -105,15 +99,6 @@ func appendLine(path, line string) error {
 		return err
 	}
 	return f.Close()
-}
-
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer d.Close()
-	return d.Sync()
 }
 
 // needKey checks that init has run, and holds the key file to its form,

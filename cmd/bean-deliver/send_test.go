@@ -4,14 +4,18 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/coder/websocket"
 )
 
 // sealedLike is n bytes of the form of a package sealed to an address:
@@ -66,6 +70,12 @@ func TestSendRefusesWhatIsNotSealed(t *testing.T) {
 			t.Fatalf("%s: uploads was written", c.file)
 		}
 	}
+	// A good package with no host on record: the words, before any prompt.
+	asked := len(p.asked)
+	p.refused("there is no host on record in "+p.dir+". Run bean-deliver host. Nothing was sent", nil, "send", "peer", good, share)
+	if len(p.asked) != asked {
+		t.Fatal("the client asked for the passphrase with no host on record")
+	}
 }
 
 // TestNameEscape holds that a name of a file brings no escape, no new
@@ -77,6 +87,7 @@ func TestNameEscape(t *testing.T) {
 	c := contactFile{delivery: peer, address: "age1madeup"}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
+	p.must([]string{"https://delivery.example.org/" + madeUpSecret, testPass}, "host")
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
 	file := filepath.Join(t.TempDir(), "x\x1b[2J\nFAKE LINE‮x")
 	if err := os.WriteFile(file, []byte("made-up readings\n"), 0o600); err != nil {
@@ -157,5 +168,63 @@ func TestReadBack(t *testing.T) {
 	ups, _ := os.ReadFile(filepath.Join(p.dir, uploadsFile))
 	if !strings.HasPrefix(string(ups), hashOf(pkg)+" "+share+" peer ") {
 		t.Fatalf("uploads: %q", ups)
+	}
+}
+
+// TestRelayRefuses holds that an OK false from the relay is a failure:
+// send ends with exit 1, and says no sent line. One made-up host takes
+// the upload, serves it back, and answers the notice as a relay.
+func TestRelayRefuses(t *testing.T) {
+	var mu sync.Mutex
+	var stored []byte
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Header.Get("Upgrade") != "":
+			ws, err := websocket.Accept(w, r, nil)
+			if err != nil {
+				return
+			}
+			defer ws.CloseNow()
+			_, b, err := ws.Read(r.Context())
+			if err != nil {
+				return
+			}
+			var m []json.RawMessage
+			var ev struct {
+				ID string `json:"id"`
+			}
+			if json.Unmarshal(b, &m) != nil || len(m) != 2 || json.Unmarshal(m[1], &ev) != nil {
+				return
+			}
+			ok, _ := json.Marshal([]any{"OK", ev.ID, false, "blocked"})
+			ws.Write(r.Context(), websocket.MessageText, ok)
+			ws.Read(r.Context()) // until the client closes
+		case r.Method == http.MethodPut:
+			b, _ := io.ReadAll(r.Body)
+			mu.Lock()
+			stored = b
+			mu.Unlock()
+		default:
+			mu.Lock()
+			w.Write(stored)
+			mu.Unlock()
+		}
+	}))
+	defer s.Close()
+	p := newPerson(t)
+	p.roots = x509.NewCertPool()
+	p.roots.AddCert(s.Certificate())
+	p.must([]string{testPass, testPass}, "init")
+	p.must([]string{s.URL + "/" + madeUpSecret, testPass}, "host")
+	_, peer := testKey()
+	c := contactFile{delivery: peer, address: "age1madeup"}
+	contact := filepath.Join(p.dir, "peer.contact")
+	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
+	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
+	file := filepath.Join(t.TempDir(), "package")
+	os.WriteFile(file, sealedLike(5000), 0o600)
+	p.refused("the relay did not take the notice (it said: blocked)", []string{testPass}, "send", "peer", file, "sha256:"+goodHash)
+	if strings.Contains(p.out.String(), "sent:") {
+		t.Fatalf("send says sent:\n%s", p.out.String())
 	}
 }

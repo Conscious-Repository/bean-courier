@@ -47,6 +47,9 @@ func cmdSend(e *env, args []string) error {
 	if !n.valid() {
 		return useErr("the notice would not be of its form: a share id is sha256: and 64 hex digits in lower case, and a package is 1 byte to 64 MiB. Nothing was sent")
 	}
+	if err := e.needHost("sent"); err != nil {
+		return err
+	}
 	// S7: what goes where, before the prompt.
 	shown := hostName(e)
 	e.p.line("to send: %s", file)
@@ -81,7 +84,7 @@ func cmdSend(e *env, args []string) error {
 	c := newClient(e.roots)
 	ctx := context.Background()
 	if err := upload(ctx, c, a, body, n.sha256, up, now); err != nil {
-		return fmt.Errorf("the host did not take the package: %s. The key of the upload stays in %s", err, e.path(uploadsFile))
+		return fmt.Errorf("the host did not take the package: %s. No notice was sent. The key of the upload stays in %s", err, e.path(uploadsFile))
 	}
 	// S12: read it back by its hash, with the reader's own path.
 	back, _, err := fetch(ctx, c, a, n.sha256, n.size)

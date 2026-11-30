@@ -4,6 +4,20 @@ This build is a test of the path between two peers: do not send a real package w
 
 The delivery client of bean, for a peer of a bean-courier host. It moves one sealed package through the host's blob store, and one encrypted notice through its relay. It never runs bean, and it opens no package.
 
+## The order
+
+You run each `bean` command yourself, at your own terminal. An assistant does not run them.
+
+1. `bean-deliver init`, and choose a passphrase.
+2. `bean-deliver host`, and paste the address that the operator gave.
+3. `bean-deliver me -address <your age1 address> -out me.contact`. The age1 address is your address of bean. If you have none, `bean address -out <key file>` makes one.
+4. Send `me.contact` to your peer in any message, and take theirs. In a call, each reads out their eight identity words, which `bean whoami` shows.
+5. `bean-deliver contact add <name> <the peer's file>`, and type the words that you heard in the call.
+6. To send, `bean share -for <the peer's address> -out <file>` makes the package. It prints a line `share record <id>`.
+7. `bean-deliver send <name> <file> <id>`. Then tell your peer the share id by another way than the host.
+8. To receive, `bean-deliver receive -out <folder>`.
+9. Run the `bean check-bundle` line that `receive` prints, with the share id from the sender. A fetched file is only bytes until bean says `bundle ok`.
+
 This is lap one of the first cut: the whole path, thin. `send` takes only a file that starts as an age file sealed to an address does. It reads the first two lines for that, and not the rest. `receive` does not say why a notice was refused. Lap two brings each refusal with its own words and test, `take-back`, `list`, `help` and `init -plain`. The design is in bean's scope of the delivery client, and in entry 16 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Build
@@ -14,7 +28,7 @@ In this folder, with Go 1.25 or later:
 CGO_ENABLED=0 go build -trimpath -buildvcs=false .
 ```
 
-The program is `bean-deliver`. With this line, the same commit, Go and system build the same bytes from any folder. With Go 1.27.4 on macOS, three folders gave one SHA-256. A plain `go build -trimpath .` stamps the state of the clone, so its bytes differ. This folder is a Go module of its own, so the host's `go.mod` and its program do not change with it.
+The program is `bean-deliver`. With this line, the same commit, Go and system build the same bytes from any folder. The version of Go is written into the program, so the same bytes come only from the same Go. With Go 1.27.4 on macOS, three folders gave one SHA-256. A plain `go build -trimpath .` stamps the state of the clone, so its bytes differ. This folder is a Go module of its own, so the host's `go.mod` and its program do not change with it.
 
 It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it asks nothing, so no command that needs a terminal runs. It does not build for js/wasm.
 
@@ -23,11 +37,11 @@ It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it
 | Command | What it does | Terminal |
 |---|---|---|
 | `init` | makes the delivery key, and asks twice for its passphrase | yes |
-| `host` | reads the host's address at a prompt with no echo, and stores it sealed. A second run replaces the first, and says so | yes |
+| `host` | reads the host's address at a prompt with no echo, and stores it sealed. It writes over no host on record: to replace one, move the file `host` away first | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
 | `send <name> <package> <share id>` | uploads the package, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes |
-| `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first, since the printed command holds it | yes |
+| `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first, since the printed command holds it. Or go into the folder, and name it as a dot | yes |
 
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it.
 - A passphrase, the address and the words come from the terminal only. No flag, variable or file gives one.

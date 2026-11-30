@@ -87,8 +87,8 @@ func TestLoopback(t *testing.T) {
 	bob.must([]string{aliceWords, testPass}, "contact", "add", "alice", aliceFile)
 
 	// One package each way.
-	deliver(t, alice, bob, "bob", aliceWords, 5000)
-	deliver(t, bob, alice, "alice", bobWords, 70000)
+	deliver(t, alice, bob, "bob", aliceWords, 5000, false)
+	deliver(t, bob, alice, "alice", bobWords, 70000, true)
 
 	// A third person, whom bob has not pinned, sends to bob (R19).
 	carol := newPerson(t)
@@ -131,7 +131,8 @@ func TestLoopback(t *testing.T) {
 // deliver sends one package of n bytes from one person to the other, and
 // checks the file that the reader's receive writes. The package has the
 // form of one sealed to an address, and random bytes after its stanza.
-func deliver(t *testing.T, from, to *person, toName, fromWords string, n int) {
+// With dot, the reader goes into the out folder and names it as a dot.
+func deliver(t *testing.T, from, to *person, toName, fromWords string, n int, dot bool) {
 	t.Helper()
 	pkg := sealedLike(n)
 	file := filepath.Join(from.dir, "package")
@@ -157,8 +158,23 @@ func deliver(t *testing.T, from, to *person, toName, fromWords string, n int) {
 	in := filepath.Join(to.dir, "in")
 	os.MkdirAll(in, 0o700)
 	before := to.out.Len()
-	to.must([]string{testPass}, "receive", "-out", in)
+	if dot {
+		t.Chdir(in)
+		to.must([]string{testPass}, "receive", "-out", ".")
+	} else {
+		to.must([]string{testPass}, "receive", "-out", in)
+	}
 	said := to.out.String()[before:]
+	// The path in the printed command is safe to copy (R1).
+	var path string
+	for _, l := range strings.Split(said, "\n") {
+		if strings.Contains(l, "bean check-bundle") {
+			path = l[strings.LastIndex(l[:len(l)-1], `"`)+1 : len(l)-1]
+		}
+	}
+	if !outForm.MatchString(path) || !strings.HasSuffix(path, hash+".bean") || (dot && path != hash+".bean") {
+		t.Fatalf("the path in the printed command: %q", path)
+	}
 	got, err := os.ReadFile(filepath.Join(in, hash+".bean"))
 	if err != nil {
 		t.Fatalf("no file %s.bean:\n%s", hash, said)

@@ -164,3 +164,20 @@ func TestOpenWrap(t *testing.T) {
 func pad(b []byte, n int) []byte {
 	return append([]byte("{"+strings.Repeat(" ", n)), bytes.TrimPrefix(b, []byte("{"))...)
 }
+
+// TestExpiration holds that a notice's expiration is a whole hour, at
+// least 7 days ahead and less than 7 days and one hour ahead (S14).
+func TestExpiration(t *testing.T) {
+	const hour = 1700002800 // a whole hour
+	for _, at := range []int64{hour, hour + 1, hour + 1800, hour + 3599} {
+		now := time.Unix(at, 0)
+		exp := expiration(now)
+		week := at + int64(keep/time.Second)
+		if exp%3600 != 0 || exp < week || exp >= week+3600 {
+			t.Errorf("at %d: %d", at, exp)
+		}
+	}
+	if exp := expiration(time.Unix(hour, 0)); exp != hour+int64(keep/time.Second) {
+		t.Errorf("on the hour: %d", exp)
+	}
+}

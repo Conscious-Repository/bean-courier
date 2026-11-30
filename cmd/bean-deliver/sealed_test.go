@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"os"
 	"strings"
 	"testing"
@@ -142,19 +143,21 @@ func TestPinTwice(t *testing.T) {
 	}
 }
 
-// TestHostReplaced holds that a second host says that it replaced the
-// first.
-func TestHostReplaced(t *testing.T) {
+// TestHostOnce holds that host writes over no host on record: a second
+// run asks nothing, and leaves the file as it was.
+func TestHostOnce(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	p.must([]string{"https://delivery.example.org/" + madeUpSecret, testPass}, "host")
-	if strings.Contains(p.out.String(), "replaced") {
-		t.Fatalf("the first host says that it replaced one:\n%s", p.out.String())
+	file := p.dir + "/" + hostFile
+	was, _ := os.ReadFile(file)
+	asked := len(p.asked)
+	p.refused("there is a host on record in "+file+". To replace it, move that file away, then run bean-deliver host again. Nothing was changed", nil, "host")
+	if len(p.asked) != asked {
+		t.Fatal("a second host asked")
 	}
-	before := p.out.Len()
-	p.must([]string{"https://other.example.org/" + madeUpSecret, testPass}, "host")
-	if !strings.Contains(p.out.String()[before:], "host: this replaced the address that was on record") {
-		t.Fatalf("the second host:\n%s", p.out.String()[before:])
+	if now, _ := os.ReadFile(file); string(now) != string(was) {
+		t.Fatal("a second host changed the file")
 	}
 }
 
@@ -175,4 +178,66 @@ func TestContactWords(t *testing.T) {
 	os.WriteFile(p.dir+"/"+contactsDir, []byte("made-up\n"), 0o600)
 	p.refused("the folder "+p.dir+"/"+contactsDir+" could not be read as a folder of pins",
 		[]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
+}
+
+// TestContactLineEnds holds that a contact file saved with CRLF, or with
+// blank lines after it, is still a contact file.
+func TestContactLineEnds(t *testing.T) {
+	for name, end := range map[string]string{"CRLF": "\r\n", "blank lines": "\n\n\r\n\n"} {
+		p := newPerson(t)
+		p.must([]string{testPass, testPass}, "init")
+		_, peer := testKey()
+		c := contactFile{delivery: peer, address: "age1madeup"}
+		os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), end...), 0o600)
+		if code := p.run([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact"); code != 0 {
+			t.Fatalf("%s: exit %d\n%s", name, code, p.out.String())
+		}
+	}
+}
+
+// TestPinsSkipOtherNames holds that a file in contacts whose name is not
+// of the form of a name is skipped, and receive goes on past the pins.
+func TestPinsSkipOtherNames(t *testing.T) {
+	p := newPerson(t)
+	p.must([]string{testPass, testPass}, "init")
+	_, peer := testKey()
+	c := contactFile{delivery: peer, address: "age1madeup"}
+	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
+	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
+	os.WriteFile(p.dir+"/"+contactsDir+"/.DS_Store", []byte("made-up\n"), 0o600)
+	// A host on loopback where nothing listens: receive ends at the dial,
+	// which comes after the pins.
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+	p.must([]string{"https://" + addr + "/" + madeUpSecret, testPass}, "host")
+	p.refused("nothing answered at the host's name. Nothing was fetched", []string{testPass}, "receive", "-out", t.TempDir())
+}
+
+// TestMeAddress holds that an address with a quote is refused, and no
+// file is written.
+func TestMeAddress(t *testing.T) {
+	p := newPerson(t)
+	p.must([]string{testPass, testPass}, "init")
+	out := p.dir + "/me.contact"
+	p.ends(2, "the address is not an age1 address of bean", nil, "me", "-address", `age1madeup","x":"y`, "-out", out)
+	if _, err := os.Lstat(out); !os.IsNotExist(err) {
+		t.Fatal("a contact file was written")
+	}
+}
+
+// TestClean holds that the secret never shows: a line and a prompt that
+// hold it show … in its place.
+func TestClean(t *testing.T) {
+	var out strings.Builder
+	var prompt string
+	e := &env{p: &printer{w: &out, secret: madeUpSecret}, ask: func(s string, _ bool) (string, error) { prompt = s; return "", nil }}
+	e.p.line("the address %s", "https://delivery.example.org/"+madeUpSecret)
+	e.askFor("Host https://delivery.example.org/"+madeUpSecret+". Type it:", true)
+	if strings.Contains(out.String()+prompt, madeUpSecret) || !strings.Contains(out.String(), "example.org/…") || !strings.Contains(prompt, "example.org/…") {
+		t.Fatalf("the line %q, the prompt %q", out.String(), prompt)
+	}
 }

@@ -48,7 +48,7 @@ func writeHost(e *env, sk, pk string, a address) error {
 	if err != nil {
 		return err
 	}
-	return writeOver(e.path(hostFile), []byte(a.base+"\n"+s+"\n"))
+	return writeNew(e.path(hostFile), []byte(a.base+"\n"+s+"\n"))
 }
 
 // hostName is the clear line, for a prompt only. It is no truth. Anyone
@@ -69,11 +69,11 @@ func openHost(e *env, sk, pk string) (address, error) {
 	}
 	plain, err := unseal(sk, pk, sealed)
 	if err != nil {
-		return address{}, errors.New("the sealed line of the host file does not open with the delivery key. Run bean-deliver host again")
+		return address{}, fmt.Errorf("the sealed line of the host file does not open with the delivery key. Move %s away, then run bean-deliver host again", e.path(hostFile))
 	}
 	a, err := parseAddress(plain)
 	if err != nil || a.base != clear {
-		return address{}, errors.New("the clear line of the host file says another thing than its sealed line. Run bean-deliver host again")
+		return address{}, fmt.Errorf("the clear line of the host file says another thing than its sealed line. Move %s away, then run bean-deliver host again", e.path(hostFile))
 	}
 	return a, nil
 }
