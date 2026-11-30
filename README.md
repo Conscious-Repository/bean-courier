@@ -14,7 +14,8 @@ This README is for an operator. A peer reads [docs/PEER.md](docs/PEER.md). The r
 - A wrap of kind 1059 with one `p` tag and one `expiration` tag. The expiration is at most 7 days, one hour and 5 minutes ahead.
 - A wrap goes to the key in its `p` tag only, after AUTH. A third key gets `CLOSED: restricted`.
 - A blob of at most 64 MiB, under the SHA-256 of its bytes. Any key may upload. Only a key that uploaded it may delete it.
-- A blob dies 7 days after its last upload, rounded up to the hour, fetched or not. A wrap dies at its expiration.
+- Each key's upload of a blob lives 7 days, rounded up to the hour, fetched or not. A second upload by the same key changes nothing. The blob dies with the last upload on record.
+- A wrap dies at its expiration.
 - No list, no mirror, no media, no count, no live subscription.
 
 ## The limits
@@ -24,6 +25,7 @@ This README is for an operator. A peer reads [docs/PEER.md](docs/PEER.md). The r
 | A blob | 64 MiB |
 | All blobs, with uploads in flight | 4 GiB |
 | Wraps held | 10 000 |
+| Uploads on record | 10 000 |
 | Wraps in one answer | 1000 |
 | Sockets at once | 64 |
 | Uploads at once | 4 |
@@ -35,13 +37,24 @@ This README is for an operator. A peer reads [docs/PEER.md](docs/PEER.md). The r
 | A clock that is ahead | 5 minutes |
 | The sweep | at the start and every 10 minutes |
 
-The values are in `DefaultLimits` in `host.go`.
+The values are in `DefaultLimits` in `host.go`. To change one, edit it there and build again.
 
 ## Build
 
 ```bash
 CGO_ENABLED=0 go build -trimpath -o bean-delivery-host .
 ```
+
+`go.mod` names Go 1.27.4 as the toolchain. An older Go fetches that one from the network, unless `GOTOOLCHAIN=local` is set. Then it stops.
+
+The public statement names what runs. These two commands give the commit and the hash of the build:
+
+```bash
+git rev-parse HEAD
+shasum -a 256 bean-delivery-host
+```
+
+The same commit, Go and system build the same bytes. That was seen twice on one machine, and not across machines.
 
 With Nix, `nix build` uses `flake.nix`. That file was written on a machine without Nix and was never built. See entry 7 of the decisions.
 
@@ -50,10 +63,17 @@ With Nix, `nix build` uses `flake.nix`. That file was written on a machine witho
 The secret is 26 letters and digits of base32 in lower case, 130 bits. This command makes one into a file that only you can read:
 
 ```bash
-umask 077; python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode().lower()[:26])' > secret
+( umask 077; python3 -c 'import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode().lower()[:26])' > secret )
 ```
 
-Keep that file out of each backup. Never put the secret into a command line, a chat or a log of your own.
+Keep that file out of each backup and out of each repository. Never put the secret into a command line, a chat or a log of your own. The program refuses a secret file that others can read.
+
+These two lines print the addresses to give a peer, by a way that both of you trust:
+
+```bash
+printf 'wss://delivery.example.org/%s\n' "$(cat secret)"
+printf 'https://delivery.example.org/%s\n' "$(cat secret)"
+```
 
 ## Run
 
@@ -62,26 +82,41 @@ bean-delivery-host -listen 127.0.0.1:8080 -public wss://delivery.example.org -se
 ```
 
 - `-public` is the address that peers use, with no path. The relay's address is then `wss://delivery.example.org/<secret>`. The blob store's address is `https://delivery.example.org/<secret>`.
-- AUTH holds a client to the relay's address exactly: scheme, name with port, and path.
+- AUTH holds a client to the relay's address: scheme, name with port, and path. The library compares them in lower case, and drops one final slash.
 - A `server` tag in an authorization must name the host of `-public`.
 - `SIGTERM` closes each socket with the code for a restart, then stops.
+- The state folder must be for its owner only. The program holds a lock on it, so a second program on the same folder refuses to start.
 
 ## The end of TLS
 
-The program has no TLS. Put any end of TLS before it: a tunnel, a reverse proxy, or a service of a private network. It must do five things.
+The program has no TLS. Put any end of TLS before it: a tunnel, a reverse proxy, or a service of a private network. It must do six things.
 
 1. Pass a websocket upgrade on the relay's path.
 2. Take a body of 64 MiB and a little more, and keep a request open for 30 minutes.
 3. Keep an idle socket open for at least 2 minutes.
 4. Cache nothing. A blob is served with `Cache-Control: no-store`.
 5. Log as little as it can. Each path holds the secret.
+6. Pass the `Content-Length` of an upload. A body sent in chunks gets 411.
 
 Each request reaches the program from the end of TLS. So the program reads no client address, and has no limit of rate by address.
 
 ## Check that it works
 
-- `curl -s -o /dev/null -w '%{http_code}' https://delivery.example.org/` gives 403. Anything else means that the end of TLS or the program is down.
-- `curl -s -o /dev/null -w '%{http_code}' https://delivery.example.org/<secret>/<64 zeros>` gives 404.
+`curl -K -` reads the address from standard input, so the secret stays off the command line.
+
+- `curl -s -o /dev/null -w '%{http_code}\n' https://delivery.example.org/` gives 403. Anything else means that the end of TLS or the program is down.
+- This gives 404, for a blob that the host does not hold:
+
+  ```bash
+  printf 'url = "https://delivery.example.org/%s/%064d"\n' "$(cat secret)" 0 | curl -K - -s -o /dev/null -w '%{http_code}\n'
+  ```
+
+- This gives 101, so the end of TLS passes a websocket upgrade:
+
+  ```bash
+  printf 'url = "https://delivery.example.org/%s"\n' "$(cat secret)" | curl -K - -s -o /dev/null -w '%{http_code}\n' --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=='
+  ```
+
 - bean's `examples/delivery/run.sh -real-host -relay wss://... -host https://...` runs the whole path with made-up data. Run it at your own terminal.
 - In this repository, `make nak` plays bean's client against the program on loopback.
 
@@ -96,6 +131,7 @@ sweep: removed 3 wraps and 1 blobs, holds 12 wraps, 4 blobs, 1048576 bytes
 ## The state folder
 
 ```text
+lock
 wraps/<p>/<expiration>-<id>.json
 blobs/<hash>
 uploads/<hash>/<hour of death>-<key>
@@ -113,7 +149,7 @@ tmp/
 1. Make a new secret into the file.
 2. Restart the program.
 3. Tell each peer the new addresses, by a way that both of you trust.
-4. Check that the old address gives 403.
+4. Check that the old address gives 403. Use `curl -K -`, as above, with the old secret from its file.
 
 What waits on the host stays. Only the new address reaches it. A take-back then needs the new address.
 
@@ -123,7 +159,7 @@ Publish one, and keep it true. It says these things.
 
 1. Who runs the host. The whole commit id and the hash of the build. What runs is the operator's word.
 2. What it takes: kind 1059 with an expiration, and sealed blobs of at most 64 MiB.
-3. A notice dies at its expiration. A blob dies 7 days after its last upload, fetched or not, by the host's clock. That clock stops while the machine sleeps.
+3. A notice dies at its expiration. Each key's upload of a blob dies 7 days after it came, fetched or not, by the host's clock. The blob dies with the last. That clock stops while the machine sleeps.
 4. Each rule of the host is the operator's word. A probe shows only how the host treats the probe. The seal is what protects a package.
 5. No backup. Deleted means unlinked, not wiped.
 6. What it holds until it dies: hashes, sizes, the hour of a blob's death, upload keys, and readers' delivery keys with their notices.
@@ -133,7 +169,8 @@ Publish one, and keep it true. It says these things.
 10. A take-back removes that sender's upload. Whoever holds the secret and the bytes can put them back.
 11. A tool that uses one key for every upload makes a list of its own uploads.
 12. A write needs the address with its secret. The operator changes it at need, and tells each peer.
-13. The limits above.
+13. A holder of the secret can fill the host up to its caps. It can also hold the sockets and the uploads at once, so others wait.
+14. The limits above.
 
 ## Check the code
 
@@ -143,7 +180,7 @@ make guards
 make nak
 ```
 
-`make check` runs gofmt, vet, the tests under the race detector, and the check of the prose. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl` and bean beside this folder.
+`make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
 
 ## Not here yet
 

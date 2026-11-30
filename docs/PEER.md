@@ -11,12 +11,12 @@ You use this host to send and receive bean packages with someone you trust. The 
 ## When something fails
 
 - "Failed to connect" or "did not serve", three runs in a row, can mean that the address changed. Ask the operator for the current one.
-- An old address gets 403 with these words: "not this address, ask the operator for the current one".
+- An old address gets 403. `nak` prints "status 403", and a take-back says "answers 403". The host's words are "not this address, ask the operator for the current one".
 - A take-back that says "NOT taken back" left the package on the host. The line says what the host answered. Try again with the current address.
 
 ## What the host keeps, and for how long
 
-- A package dies 7 days after its upload, fetched or not. A reader who was away for longer gets nothing, and is not told.
+- A package dies 7 days after its upload, fetched or not. A second upload with the same key does not move that time. A reader who was away for longer gets nothing, and is not told.
 - A notice dies at its expiration.
 - The host knows your delivery key, since it routes your notices by it. It sees your network address, and the times and sizes of what you send and fetch.
 - The operator of the end of TLS sees the same, and the secret. It cannot open a sealed package.

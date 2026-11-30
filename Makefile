@@ -10,6 +10,7 @@ check: fmt vet test prose
 
 fmt:
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt:"; echo "$$out"; exit 1; fi
+	go mod tidy -diff
 
 vet:
 	go vet ./...

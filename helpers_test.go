@@ -78,7 +78,7 @@ func start(t *testing.T, lim Limits, public string) *fixture {
 	if public == "" {
 		public = "ws://" + addr
 	}
-	f := &fixture{t: t, srv: srv, clk: &clock{t: time.Now().Truncate(time.Second)}, dir: t.TempDir(), log: &safeBuf{}, addr: addr}
+	f := &fixture{t: t, srv: srv, clk: &clock{t: time.Now().Truncate(time.Second)}, dir: stateDir(t), log: &safeBuf{}, addr: addr}
 	h, err := New(public, testSecret, f.dir, lim, f.clk.now, log.New(f.log, "", 0))
 	if err != nil {
 		t.Fatal(err)
@@ -93,6 +93,9 @@ func start(t *testing.T, lim Limits, public string) *fixture {
 }
 
 func (f *fixture) keyOf(sk string) string { pk, _ := nostr.GetPublicKey(sk); return pk }
+
+// stateDir is a state folder that New makes, inside one of the test.
+func stateDir(t *testing.T) string { return filepath.Join(t.TempDir(), "state") }
 
 func newKey() (sk, pk string) {
 	sk = nostr.GeneratePrivateKey()

@@ -8,8 +8,9 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
-	"strconv"
+	"os"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
@@ -37,6 +38,10 @@ func (h *Host) serveRelay(w http.ResponseWriter, r *http.Request) {
 	}
 	ws, err := websocket.Accept(w, r, nil)
 	if err != nil {
+		// Not an upgrade: a body that never comes cannot hold the
+		// connection. An upgrade keeps no deadline, since the socket
+		// reads under its own context.
+		http.NewResponseController(w).SetReadDeadline(time.Now())
 		return
 	}
 	defer ws.CloseNow()
@@ -105,6 +110,8 @@ func (c *conn) handle(msg string) {
 		var id string
 		if len(arr) > 1 && json.Unmarshal(arr[1], &id) == nil {
 			c.send("CLOSED", id, "unsupported: this relay does not count")
+		} else {
+			c.send("NOTICE", "this relay does not count")
 		}
 	case "CLOSE":
 		// Nothing is open after EOSE, so a CLOSE asks for nothing.
@@ -131,7 +138,7 @@ func (h *Host) takeWrap(e *nostr.Event) (bool, string) {
 		return false, "invalid: the expiration is past or too far ahead"
 	}
 	if int64(e.CreatedAt) > now+skew {
-		return false, "invalid: the time of the wrap is ahead of the clock of the host"
+		return false, "invalid: the time of the wrap is ahead of the clock of the host, check the clock of your machine"
 	}
 	if !e.CheckID() {
 		return false, "invalid: the id is not the hash of the event"
@@ -155,8 +162,8 @@ func wrapTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 			return "", 0, false
 		case t[0] == "p" && p == "" && hex64.MatchString(t[1]):
 			p = t[1]
-		case t[0] == "expiration" && exp == 0 && digits.MatchString(t[1]):
-			exp, _ = strconv.ParseInt(t[1], 10, 64)
+		case t[0] == "expiration" && exp == 0 && digits.MatchString(t[1]) && atoi(t[1]) > 0:
+			exp = atoi(t[1])
 		default:
 			return "", 0, false
 		}
@@ -206,8 +213,10 @@ func (c *conn) req(args []json.RawMessage) {
 		c.send("CLOSED", id, "restricted: ask for kind 1059 by the p tag of your own key after AUTH")
 		return
 	}
-	for _, raw := range c.h.store.Wraps(c.who, since, until, limit) {
-		c.send("EVENT", id, json.RawMessage(raw))
+	for _, path := range c.h.store.Wraps(c.who, since, until, limit) {
+		if raw, err := os.ReadFile(path); err == nil { // the sweep may have taken it
+			c.send("EVENT", id, json.RawMessage(raw))
+		}
 	}
 	c.send("EOSE", id)
 }

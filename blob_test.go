@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -183,6 +184,7 @@ func TestB6Delete(t *testing.T) {
 		t.Fatal("the second uploader")
 	}
 	refused(t, f.do("GET", "/"+x, "", nil), 404)
+	refused(t, del(two, x), 404)
 	if n := len(f.files("blobs")) + len(f.files("uploads")); n != 0 || f.h.store.bytes != 0 {
 		t.Fatalf("%d files and %d bytes stay", n, f.h.store.bytes)
 	}
@@ -269,7 +271,7 @@ func TestB8Sweep(t *testing.T) {
 		got = append(got, strings.TrimPrefix(p, f.dir))
 		return nil
 	})
-	want := []string{"", "/blobs", "/blobs/" + hashOf(keep), "/tmp", "/tmp/new", "/uploads", "/uploads/" + hashOf(keep),
+	want := []string{"", "/blobs", "/blobs/" + hashOf(keep), "/lock", "/tmp", "/tmp/new", "/uploads", "/uploads/" + hashOf(keep),
 		"/uploads/" + hashOf(keep) + "/" + strings.TrimPrefix(f.files("uploads")[0], "uploads/"+hashOf(keep)+"/"), "/wraps"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("after the sweep:\n%v\nwant\n%v", got, want)
@@ -482,4 +484,103 @@ func TestB4EarlyEnd(t *testing.T) {
 	c.(*net.TCPConn).CloseWrite()
 	refused(t, answer(t, c), 408)
 	f.noFile()
+}
+
+// B5: a fetch that takes no bytes ends, so it holds no file for ever.
+func TestB5SlowFetch(t *testing.T) {
+	lim := testLimits()
+	lim.UpIdle = 300 * time.Millisecond
+	f := start(t, lim, "")
+	sk, _ := newKey()
+	b := random(8 << 20)
+	f.put(sk, b)
+	c, err := net.Dial("tcp", f.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.(*net.TCPConn).SetReadBuffer(4096)
+	fmt.Fprintf(c, "GET /%s/%s HTTP/1.1\r\nHost: x\r\n\r\n", testSecret, hashOf(b))
+	time.Sleep(2 * time.Second)
+	c.SetReadDeadline(time.Now().Add(5 * time.Second))
+	n, _ := io.Copy(io.Discard, c)
+	if n >= int64(len(b)) {
+		t.Fatalf("a fetch that read nothing for 2 seconds got all %d bytes", n)
+	}
+}
+
+// The state folder is for its owner only, and for one program at a time.
+func TestStateFolder(t *testing.T) {
+	dir := stateDir(t)
+	h, err := New("ws://127.0.0.1:1", testSecret, dir, testLimits(), time.Now, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New("ws://127.0.0.1:1", testSecret, dir, testLimits(), time.Now, log.New(io.Discard, "", 0)); err == nil {
+		t.Fatal("a second program took the same state folder")
+	}
+	h.Close()
+	if _, err := New("ws://127.0.0.1:1", testSecret, dir, testLimits(), time.Now, log.New(io.Discard, "", 0)); err != nil {
+		t.Fatalf("after Close: %v", err)
+	}
+	open := filepath.Join(t.TempDir(), "open")
+	os.Mkdir(open, 0o755)
+	if _, err := New("ws://127.0.0.1:1", testSecret, open, testLimits(), time.Now, log.New(io.Discard, "", 0)); err == nil {
+		t.Fatal("a state folder that others can read was taken")
+	}
+}
+
+// B9: the uploads on record have a cap too, so tiny blobs or many keys
+// cannot fill the disk with files.
+func TestB9Records(t *testing.T) {
+	lim := testLimits()
+	lim.Records = 2
+	f := start(t, lim, "")
+	b := random(1)
+	var keys []string
+	for range 2 {
+		sk, _ := newKey()
+		keys = append(keys, sk)
+		if resp := f.put(sk, b); resp.StatusCode != 200 {
+			t.Fatalf("an upload under the cap: %d", resp.StatusCode)
+		}
+	}
+	sk, _ := newKey()
+	refused(t, f.put(sk, b), 507)
+	refused(t, f.put(sk, random(2)), 507)
+	f.do("DELETE", "/"+hashOf(b), authorization(t, keys[0], "delete", hashOf(b), f.clk.unix()+60), nil)
+	if resp := f.put(sk, b); resp.StatusCode != 200 {
+		t.Fatalf("after a delete: %d", resp.StatusCode)
+	}
+	f.h.store.Sweep(false)
+	if f.h.store.records != 2 {
+		t.Fatalf("the sweep counts %d uploads", f.h.store.records)
+	}
+}
+
+// G1: a request to the relay's path that is not an upgrade, and whose
+// body never comes, does not hold the connection.
+func TestG1RelayBody(t *testing.T) {
+	f := start(t, testLimits(), "")
+	c, err := net.Dial("tcp", f.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	fmt.Fprintf(c, "POST /%s HTTP/1.1\r\nHost: x\r\nContent-Length: 100000\r\n\r\n", testSecret)
+	answer(t, c)
+	c.SetReadDeadline(time.Now().Add(3 * time.Second))
+	if _, err := io.Copy(io.Discard, c); err != nil {
+		t.Fatalf("the connection stays: %v", err)
+	}
+}
+
+// G2: the secret file is for its owner only.
+func TestG2SecretFile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "secret")
+	os.WriteFile(p, []byte(testSecret+"\n"), 0o644)
+	// No address can be listened on, so without the check run fails at once.
+	if err := run("256.0.0.1:1", "ws://127.0.0.1:1", p, stateDir(t)); err == nil || !strings.Contains(err.Error(), "chmod 600") {
+		t.Fatalf("a secret file that others can read: %v", err)
+	}
 }

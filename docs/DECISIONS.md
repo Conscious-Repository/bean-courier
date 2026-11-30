@@ -24,13 +24,13 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - (m) A blob of zero bytes is taken. Nothing in the scope refuses it, and `run.sh` sends none.
    - (n) The state folder is made with mode 0700, and each file with 0600.
 
-5. **Each guard out once (2026-11-29).** `tools/guards.py` holds 81 guards, each with the edit that takes it out and the test that must then fail. It applies the edit, runs that test, and puts the file back. `make guards` runs it, and CI too.
+5. **Each guard out once (2026-11-29).** `tools/guards.py` holds 92 guards after the audit of entry 8, each with the edit that takes it out and the test that must then fail. It applies the edit, runs that test, and puts the file back. `make guards` runs it, and CI too.
    - The table of section 11 names each guard of G1 to G2, R1 to R12 and B1 to B11. Each is in the file under its rule, with more than the table names.
    - The tests of an absence are R13, B3, B13, L1 and the first half of R4. They have no guard to take out.
    - The first run found 5 guards whose tests passed without them. The test of R6 had no filter of kinds `[1]`. The test of R7 asked for no limit past the cap. The test of B1 made base64 that was the same in each alphabet. The test of B7 had no dead upload beside a live one. The test of B10 did not time the end of an upload with no progress. Each test is put right.
    - It found 2 checks that guarded nothing: a count of a wrap's tags, and the form of a name in the sweep of blobs. Both are cut.
    - It found a fault: a refused upload whose body never came held its connection for ever. 4 (h) holds the fix, with its test.
-   - The last run: each of the 81 tests fails without its guard.
+   - The last run: each of the 92 tests fails without its guard.
 
 6. **Bean's client against the host (2026-11-29).** `tools/nak.sh` takes the functions of `examples/delivery/run.sh` from bean as they are, and runs them against the program on loopback with `nak` 0.22.3. It uses made-up keys and random bytes. What it showed:
    - `send` uploads, reads back, wraps and publishes. The descriptor of the upload is one that `nak` reads (B12).
@@ -43,3 +43,13 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A wrap that expires 7 days ahead, rounded up to the hour, is taken.
 
 7. **The Nix flake is not built (2026-11-29).** Nix is not on the machine that wrote `flake.nix`. Its `vendorHash` is the NAR hash of the folder that `go mod vendor` wrote with Go 1.27.4. A script of the author computed it, without Nix. Nix's Go may write `vendor/modules.txt` another way, and then the first build prints the right hash. The flake has no `flake.lock` yet. The first `nix flake lock` writes it, and pins nixpkgs and so its Go. Until then the flake pins nothing, and the build is the command of the README.
+
+8. **The audit of step 1 (2026-11-29).** Three new reviewers on `sonnet`, one for each paragon, read the whole first commit. Each attacked a build of its own on loopback ports of its own. All three said merge with changes. The author checked each finding against the code or by a test before acting on it.
+   - **Linus.** Must-fix: R2 took a third tag. An expiration of `0` did not fill the slot, so `0` and a second expiration both passed. Should-fix: a fetch had no write deadline, and `go.mod` was not tidy.
+   - **Satoshi.** Must-fix: uploads on record had no cap, so a holder of the secret could fill the disk with files of tiny blobs. Must-fix: a request read every wrap of its reader into memory before the limit. At the cap of wraps, 64 sockets could take gigabytes. Should-fix: R2, as Linus. A request to the relay's path that was not an upgrade, with a body that never came, held its connection.
+   - **buildtall.** No must-fix. The README's checks put the secret on a command line, against its own rule. The end of TLS must pass `Content-Length`. The command that made the secret left `umask` set, and the file could be committed. The lifetime of a blob was said wrong. A second program could take the same state folder, and the folder could be open to others.
+   - What changed. An expiration is more than 0. A fetch ends after 30 seconds with no bytes taken, and 30 minutes in all, as an upload does. At most 10 000 uploads are on record. A request reads only the times of its reader's wraps, then reads and sends each wrap that it answers, with no lock. A failed upgrade sets a read deadline of now. The program locks its state folder, and refuses one that others can read. It refuses a secret file that others can read. A second delete gets 404. A `COUNT` with no id gets a `NOTICE`. Each change has its test and its guard in `tools/guards.py`.
+   - The docs. The checks read the address through `curl -K -`. The README names a sixth duty of the end of TLS, and a check for the upgrade. It names the toolchain, and how to get the commit and the hash. It says what a holder of the secret can hold. The peer's README says what `nak` and a take-back print for an old address.
+   - The new number, 10 000 uploads on record, is the author's. It matches the cap of wraps. The owner may overrule it.
+   - Known and left. The AUTH check of the library reads the real clock, not the injected one, with 10 minutes each way. An authorization of kind 24242 may have any expiration ahead. The tunnel's operator can replay one until then, which 11.7 item 8 covers already. A holder of the secret can hold the 64 sockets with a message a minute, and the 4 uploads. Limits that are used once stay in the struct, so a test can shorten them.
+   - The count of `relay.go` and `store.go` is now 545 lines, under the stop of 550.

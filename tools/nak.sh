@@ -15,6 +15,8 @@ RUN=${BEAN_RUN:-$HERE/../bean/examples/delivery/run.sh}
 [ -f "$RUN" ] || { echo "nak.sh: set BEAN_RUN to bean's examples/delivery/run.sh"; exit 2; }
 for tool in nak curl go python3; do command -v "$tool" >/dev/null || { echo "nak.sh: needs $tool"; exit 2; }; done
 
+# The secret file and the state folder are for their owner only.
+umask 077
 T=$(mktemp -d)
 HOSTPID=
 cleanup() { [ -n "$HOSTPID" ] && kill "$HOSTPID" 2>/dev/null; rm -rf "$T"; }
@@ -47,6 +49,7 @@ mkdir -p "$T/state"
 "$T/host" -listen "127.0.0.1:$PORT" -public "ws://127.0.0.1:$PORT" -secret-file "$T/secret" -state "$T/state" 2>"$T/host.log" &
 HOSTPID=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(status "http://127.0.0.1:$PORT/")" = 403 ] && break; sleep 0.2; done
+[ "$(status "http://127.0.0.1:$PORT/")" = 403 ] || { echo "nak.sh: the program did not start:"; cat "$T/host.log"; exit 1; }
 RELAY=ws://127.0.0.1:$PORT/$SEC HOST=http://127.0.0.1:$PORT/$SEC
 OLD=bcdefghijklmnopqrstuvwxyz2
 OLDRELAY=ws://127.0.0.1:$PORT/$OLD OLDHOST=http://127.0.0.1:$PORT/$OLD

@@ -52,12 +52,12 @@ func TestG1Gate(t *testing.T) {
 // for a restart.
 func TestG2SecretAndRestart(t *testing.T) {
 	for _, s := range []string{"", "abc", strings.ToUpper(testSecret), testSecret + "a", "abcdefghijklmnopqrstuvwxy1", "abcdefghijklmnopqrstuvwxy/"} {
-		if _, err := New("ws://127.0.0.1:1", s, t.TempDir(), testLimits(), time.Now, nil); err == nil {
+		if _, err := New("ws://127.0.0.1:1", s, stateDir(t), testLimits(), time.Now, nil); err == nil {
 			t.Errorf("the secret %q was taken", s)
 		}
 	}
 	for _, p := range []string{"http://x", "ws://x/path", "ws://", "wss://x?q=1"} {
-		if _, err := New(p, testSecret, t.TempDir(), testLimits(), time.Now, nil); err == nil {
+		if _, err := New(p, testSecret, stateDir(t), testLimits(), time.Now, nil); err == nil {
 			t.Errorf("the public address %q was taken", p)
 		}
 	}
@@ -142,6 +142,8 @@ func TestR2Tags(t *testing.T) {
 		{{"p", strings.ToUpper(p)}, {"expiration", exp}},
 		{{"p", p}, {"expiration", "+" + exp}},
 		{{"p", p}, {"expiration", exp}, {"expiration", exp}},
+		{{"expiration", "0"}, {"expiration", exp}, {"p", p}},
+		{{"expiration", "00"}, {"p", p}, {"expiration", exp}},
 	} {
 		e := wrap(t, p, 0, f.clk.unix(), func(e *nostr.Event) { e.Tags = tags })
 		if ok, why := c.publish(e); ok {
@@ -449,7 +451,7 @@ func TestR13OtherMessages(t *testing.T) {
 	if m := c.read(); m[0] != "CLOSED" || m[1] != "c" || !strings.HasPrefix(m[2].(string), "unsupported:") {
 		t.Fatalf("COUNT: %v", m)
 	}
-	for _, msg := range []string{`["NEG-OPEN","x",{},""]`, `["EOSE","x"]`, `{}`, `not json`, `[]`, `["EVENT",{"kind":"x"}]`} {
+	for _, msg := range []string{`["COUNT",5,{}]`, `["NEG-OPEN","x",{},""]`, `["EOSE","x"]`, `{}`, `not json`, `[]`, `["EVENT",{"kind":"x"}]`} {
 		c.sendRaw([]byte(msg))
 		if m := c.read(); m == nil || m[0] != "NOTICE" {
 			t.Errorf("%s: %v", msg, m)

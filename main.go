@@ -31,6 +31,9 @@ func run(listen, public, secretFile, state string) error {
 	if public == "" || secretFile == "" || state == "" {
 		return fmt.Errorf("-public, -secret-file and -state are each needed")
 	}
+	if fi, err := os.Stat(secretFile); err != nil || fi.Mode().Perm()&0o077 != 0 {
+		return fmt.Errorf("the secret file must be readable by its owner only: chmod 600 it")
+	}
 	b, err := os.ReadFile(secretFile)
 	if err != nil {
 		return fmt.Errorf("the secret file could not be read")

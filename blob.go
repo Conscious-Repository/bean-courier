@@ -52,10 +52,12 @@ func (h *Host) authorize(r *http.Request, verb string) (key, x, why string) {
 		return "", "", "the authorization is not for " + verb
 	case len(xs) != 1 || !hex64.MatchString(xs[0]):
 		return "", "", "the authorization needs one x tag of 64 hex digits in lower case"
-	case len(exps) != 1 || !digits.MatchString(exps[0]) || atoi(exps[0]) <= now:
-		return "", "", "the authorization has expired"
+	case len(exps) != 1 || !digits.MatchString(exps[0]):
+		return "", "", "the authorization needs one expiration in digits"
+	case atoi(exps[0]) <= now:
+		return "", "", "the authorization has expired, check the clock of your machine"
 	case int64(e.CreatedAt) > now+int64(h.lim.Skew.Seconds()):
-		return "", "", "the time of the authorization is ahead of the clock of the host"
+		return "", "", "the time of the authorization is ahead of the clock of the host, check the clock of your machine"
 	case len(servers) > 0 && !contains(servers, h.name):
 		return "", "", "the authorization names another host"
 	case !e.CheckID():
@@ -156,12 +158,28 @@ type paced struct {
 }
 
 func (p *paced) Read(b []byte) (int, error) {
-	d := time.Now().Add(p.idle)
-	if d.After(p.end) {
-		d = p.end
-	}
-	p.rc.SetReadDeadline(d)
+	p.rc.SetReadDeadline(deadline(p.idle, p.end))
 	return p.r.Read(b)
+}
+
+// pacedW ends a fetch that takes no bytes for idle, and at end in all.
+type pacedW struct {
+	w    io.Writer
+	rc   *http.ResponseController
+	idle time.Duration
+	end  time.Time
+}
+
+func (p *pacedW) Write(b []byte) (int, error) {
+	p.rc.SetWriteDeadline(deadline(p.idle, p.end))
+	return p.w.Write(b)
+}
+
+func deadline(idle time.Duration, end time.Time) time.Time {
+	if d := time.Now().Add(idle); d.Before(end) {
+		return d
+	}
+	return end
 }
 
 // get serves GET and HEAD /<hash> with no authorization (B5, B7).
@@ -180,7 +198,7 @@ func (h *Host) get(w http.ResponseWriter, r *http.Request, hash string) {
 	hd.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodGet {
-		io.Copy(w, f)
+		io.Copy(&pacedW{w: w, rc: http.NewResponseController(w), idle: h.lim.UpIdle, end: time.Now().Add(h.lim.UpTotal)}, f)
 	}
 }
 
@@ -194,7 +212,11 @@ func (h *Host) delete(w http.ResponseWriter, r *http.Request, hash string) {
 		refuse(w, http.StatusUnauthorized, why)
 		return
 	}
-	if !h.store.Delete(hash, key) {
+	switch mine, any := h.store.Delete(hash, key); {
+	case !any:
+		refuse(w, http.StatusNotFound, "the host has no blob under this hash")
+		return
+	case !mine:
 		refuse(w, http.StatusForbidden, "only a key that uploaded this blob can delete it")
 		return
 	}

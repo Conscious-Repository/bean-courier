@@ -24,6 +24,7 @@ type Limits struct {
 	Blob     int64         // one blob
 	Store    int64         // all blobs, with uploads in flight
 	Wraps    int           // wraps held
+	Records  int           // uploads on record
 	Answer   int           // wraps in one answer
 	Sockets  int           // sockets at once
 	Uploads  int           // uploads at once
@@ -43,7 +44,7 @@ type Limits struct {
 func DefaultLimits() Limits {
 	return Limits{
 		Keep: 7 * 24 * time.Hour, Round: time.Hour, Skew: 5 * time.Minute,
-		Blob: 64 << 20, Store: 4 << 30, Wraps: 10000, Answer: 1000,
+		Blob: 64 << 20, Store: 4 << 30, Wraps: 10000, Records: 10000, Answer: 1000,
 		Sockets: 64, Uploads: 4, Message: 16 << 10, Headers: 8 << 10,
 		Header: 10 * time.Second, Write: 10 * time.Second, Idle: 2 * time.Minute,
 		UpIdle: 30 * time.Second, UpTotal: 30 * time.Minute,
@@ -179,6 +180,7 @@ func (h *Host) Close() {
 	}
 	h.mu.Unlock()
 	wg.Wait()
+	h.store.lock.Close()
 }
 
 // track adds or removes a socket. It is false after Close.
