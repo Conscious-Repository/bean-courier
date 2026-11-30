@@ -53,3 +53,20 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The new number, 10 000 uploads on record, is the author's. It matches the cap of wraps. The owner may overrule it.
    - Known and left. The AUTH check of the library reads the real clock, not the injected one, with 10 minutes each way. An authorization of kind 24242 may have any expiration ahead. The tunnel's operator can replay one until then, which 11.7 item 8 covers already. A holder of the secret can hold the 64 sockets with a message a minute, and the 4 uploads. Limits that are used once stay in the struct, so a test can shorten them.
    - The count of `relay.go` and `store.go` is now 545 lines, under the stop of 550.
+
+9. **The owner's answers after step 1 (2026-11-29).** He was given six decisions, each with one recommendation. His words, in order:
+   - On the cap of uploads on record: "what do paragons think?"
+   - On the repository: "if this is infra others can reuse almost turnkey i'll put there." Then: "but if this is specific to this host, i'm doing it in aion".
+   - On the public name: a name under the lab's domain, with a question mark.
+   - On an entry in bean's DECISIONS: "defer to paragons".
+   - On step 3: "yes".
+   - On the two choices of entry 4 (a) and (b): "go with God".
+
+   What follows from them.
+   - The cap of 10 000 uploads on record stays until he answers what the paragons think.
+   - Where the repository lives waits for his answer. The program reads no path or name of his own servers.
+   - As in bean, the public name stays out of this repository's text until the public statement.
+   - An entry in bean's DECISIONS goes to the paragons. Their rule is that each decision is written down, with its reason. bean's pull request 97 writes entry 367, and its merge is his.
+   - Step 3 starts in a session of its own. It writes the NixOS module, the example file of the virtual machine, the start script and a NixOS test.
+   - Step 3 needs a machine with Nix to build and test.
+   - The two choices of entry 4 (a) and (b) stay: a later AUTH replaces an earlier one, and a `CLOSE` gets no answer.
