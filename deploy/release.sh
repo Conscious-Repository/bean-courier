@@ -59,6 +59,7 @@ echo "live release:  ${live:-none}"
 echo "new release:   $commit"
 back=${live:+run this script with $live to go back}
 back=${back:-no release was live before}
+[ "$live" != "$commit" ] || back="restart it, or release another commit"
 
 # 1. Stage into a folder of its own, and move it into place last. So a
 # folder under its name is whole, or was put there by hand.
