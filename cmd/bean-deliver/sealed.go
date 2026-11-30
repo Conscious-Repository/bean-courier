@@ -15,6 +15,22 @@ import (
 // (3.2). After the passphrase the client reads only the sealed lines, and
 // refuses a file whose clear line says another thing.
 
+// After init -plain no line is sealed (3.8): the second line holds the
+// same text in clear.
+func (e *env) seal(sk, pk, text string) (string, error) {
+	if e.plain {
+		return text, nil
+	}
+	return seal(sk, pk, text)
+}
+
+func (e *env) unseal(sk, pk, line string) (string, error) {
+	if e.plain {
+		return line, nil
+	}
+	return unseal(sk, pk, line)
+}
+
 func seal(sk, pk, plain string) (string, error) {
 	ck, err := nip44.GenerateConversationKey(pk, sk)
 	if err != nil {
@@ -44,7 +60,7 @@ func twoLines(path string) (clear, sealed string, err error) {
 // sealed (3.9). The client dials the name inside the sealed line.
 
 func writeHost(e *env, sk, pk string, a address) error {
-	s, err := seal(sk, pk, a.blob())
+	s, err := e.seal(sk, pk, a.blob())
 	if err != nil {
 		return err
 	}
@@ -67,7 +83,7 @@ func openHost(e *env, sk, pk string) (address, error) {
 	if err != nil {
 		return address{}, fmt.Errorf("there is no host on record in %s. Run bean-deliver host", e.dir)
 	}
-	plain, err := unseal(sk, pk, sealed)
+	plain, err := e.unseal(sk, pk, sealed)
 	if err != nil {
 		return address{}, fmt.Errorf("the sealed line of the host file does not open with the delivery key. Move %s away, then run bean-deliver host again", e.path(hostFile))
 	}
@@ -100,7 +116,7 @@ func (p pin) sealedText() string {
 }
 
 func writePin(e *env, sk, pk string, p pin) error {
-	s, err := seal(sk, pk, p.sealedText())
+	s, err := e.seal(sk, pk, p.sealedText())
 	if err != nil {
 		return err
 	}
@@ -116,7 +132,7 @@ func openPin(e *env, sk, pk, name string) (pin, error) {
 	if err != nil {
 		return pin{}, refused
 	}
-	plain, err := unseal(sk, pk, sealed)
+	plain, err := e.unseal(sk, pk, sealed)
 	if err != nil {
 		return pin{}, refused
 	}

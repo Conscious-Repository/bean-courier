@@ -304,3 +304,12 @@ func readContact(b []byte) (contactFile, error) {
 	}
 	return contactFile{delivery: d, address: a}, nil
 }
+
+// parseWhole reads a whole number of the client's own files.
+func parseWhole(s string) (int64, bool) {
+	if !wholeForm.MatchString(s) {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil
+}

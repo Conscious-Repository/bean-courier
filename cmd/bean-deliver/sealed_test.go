@@ -176,8 +176,7 @@ func TestContactWords(t *testing.T) {
 		}
 	}
 	os.WriteFile(p.dir+"/"+contactsDir, []byte("made-up\n"), 0o600)
-	p.refused("the folder "+p.dir+"/"+contactsDir+" could not be read as a folder of pins",
-		[]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
+	p.refused("the folder "+p.dir+"/"+contactsDir+" could not be read as a folder of pins", nil, "contact", "add", "peer", p.dir+"/peer.contact")
 }
 
 // TestContactLineEnds holds that a contact file saved with CRLF, or with

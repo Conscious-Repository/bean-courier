@@ -26,6 +26,7 @@ type hand struct {
 	wrapTags   nostr.Tags
 	wrap       func(*nostr.Event) // after the wrap is signed
 	raw        func([]byte) []byte
+	sealTo     string // the key that the seal is sealed to, if not the reader's
 }
 
 // build seals a good notice from the sender to the reader through the
@@ -62,8 +63,12 @@ func (h hand) build(t *testing.T, sender, reader string) []byte {
 		t.Fatal(err)
 	}
 	one := nostr.GeneratePrivateKey()
+	to := rpk
+	if h.sealTo != "" {
+		to = h.sealTo
+	}
 	w := nostr.Event{Kind: h.wrapKind, CreatedAt: nostr.Timestamp(time.Now().Unix() - 50), Tags: h.wrapTags,
-		Content: encrypt(t, string(sealJSON), rpk, one)}
+		Content: encrypt(t, string(sealJSON), to, one)}
 	if err := w.Sign(one); err != nil {
 		t.Fatal(err)
 	}
@@ -139,6 +144,8 @@ func TestOpenWrap(t *testing.T) {
 		"a rumor of another kind":        func(h *hand) { h.rumorKind = noticeKind + 1 },
 		"a wrap to another key":          func(h *hand) { h.wrapTags = nostr.Tags{{"p", opk}, {"expiration", e}} },
 		"a wrap with a third tag":        func(h *hand) { h.wrapTags = append(h.wrapTags, nostr.Tag{"t", "x"}) },
+		"a p tag of three members":       func(h *hand) { h.wrapTags = nostr.Tags{{"p", rpk, "x"}, {"expiration", e}} },
+		"two p tags":                     func(h *hand) { h.wrapTags = nostr.Tags{{"p", rpk}, {"p", rpk}} },
 		"a wrap past 64 KiB":             func(h *hand) { h.raw = func(b []byte) []byte { return pad(b, maxEvent) } },
 		"a wrap of 64 KiB and one again": func(h *hand) { h.raw = func(b []byte) []byte { return pad(b, maxEvent+1-len(b)) } },
 	}

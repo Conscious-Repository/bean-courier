@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/x509"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -18,8 +19,30 @@ type person struct {
 	dir     string
 	answers []string
 	asked   []string
+	atAsk   []int // the length of the output at each prompt
 	out     bytes.Buffer
 	roots   *x509.CertPool
+	clock   func() time.Time
+	wait    *timeouts
+	secrets []string // no output holds one (S18, R31)
+	mu      sync.Mutex
+}
+
+// locked is the output of a person, which a stand-in may measure while
+// the client writes.
+type locked struct{ p *person }
+
+func (l locked) Write(b []byte) (int, error) {
+	l.p.mu.Lock()
+	defer l.p.mu.Unlock()
+	return l.p.out.Write(b)
+}
+
+// len is the length of the output so far.
+func (p *person) len() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.out.Len()
 }
 
 func newPerson(t *testing.T) *person {
@@ -32,9 +55,10 @@ func (p *person) run(answers []string, args ...string) int {
 	p.t.Helper()
 	p.answers = answers
 	e := &env{
-		out: &p.out,
+		out: locked{p},
 		ask: func(prompt string, hidden bool) (string, error) {
 			p.asked = append(p.asked, prompt)
+			p.atAsk = append(p.atAsk, p.len())
 			if len(p.answers) == 0 {
 				p.t.Fatalf("the client asked with no answer left: %q", prompt)
 			}
@@ -42,13 +66,23 @@ func (p *person) run(answers []string, args ...string) int {
 			p.answers = p.answers[1:]
 			return a, nil
 		},
-		now:    time.Now,
+		now:    p.clock,
 		roots:  p.roots,
 		factor: cheap,
+		wait:   p.wait,
+	}
+	if e.now == nil {
+		e.now = time.Now
 	}
 	code := run(e, append([]string{"-dir", p.dir}, args...))
 	if len(p.answers) != 0 {
 		p.t.Fatalf("%v: %d answers were not asked for", args, len(p.answers))
+	}
+	all := p.out.String() + strings.Join(p.asked, "\n")
+	for _, s := range append(p.secrets, madeUpSecret) {
+		if strings.Contains(all, s) {
+			p.t.Fatalf("%v: the output or a prompt holds the secret:\n%s", args, all)
+		}
 	}
 	return code
 }

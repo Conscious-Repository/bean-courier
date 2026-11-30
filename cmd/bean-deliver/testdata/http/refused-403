@@ -1,0 +1,5 @@
+403
+X-Reason: only a key that uploaded this blob can delete it
+Content-Type: text/plain; charset=utf-8
+
+only a key that uploaded this blob can delete it

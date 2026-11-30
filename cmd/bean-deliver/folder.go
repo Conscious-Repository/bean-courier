@@ -13,6 +13,7 @@ import (
 // in a folder of mode 0700. Lines are fields with one space between them.
 const (
 	keyFile     = "delivery.ncryptsec" // the delivery key in NIP-49, one line
+	plainFile   = "delivery.nsec"      // or, after init -plain, in NIP-19 with no passphrase
 	pubFile     = "delivery.pub"       // its public half, 64 hex digits
 	hostFile    = "host"               // a clear line, and the address sealed
 	contactsDir = "contacts"           // contacts/<name>: a clear line, and the pin sealed
@@ -37,7 +38,7 @@ func readSmall(path string, max int64) ([]byte, error) {
 		return nil, err
 	}
 	if int64(len(b)) > max {
-		return nil, errors.New("the file is too long")
+		return nil, errTooLong
 	}
 	return b, nil
 }
@@ -106,4 +107,97 @@ func appendLine(path, line string) error {
 func (e *env) needKey() error {
 	_, err := e.keyString()
 	return err
+}
+
+// maxList is the most that a list of the folder holds: uploads,
+// seen-wraps and seen-shares. No run of the client writes so much.
+const maxList = 16 << 20
+
+var errTooLong = errors.New("the file is too long")
+
+// readLines reads one list of the folder. A file that is not there is an
+// empty list. A torn last line, a file past 16 MiB and a file that does
+// not read stop the command, with words that say what to do, before any
+// prompt.
+func (e *env) readLines(name, verb string) ([]string, error) {
+	path := e.path(name)
+	ls, err := lines(path, maxList)
+	switch {
+	case os.IsNotExist(err):
+		return nil, nil
+	case errors.Is(err, errNoEnd):
+		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Remove that last line. Nothing was %s", path, verb)
+	case errors.Is(err, errTooLong):
+		return nil, fmt.Errorf("%s is past 16 MiB, which no run of this client writes. Move it away, and run the command again. Nothing was %s", path, verb)
+	case err != nil:
+		return nil, fmt.Errorf("%s could not be read. Nothing was %s", path, verb)
+	}
+	return ls, nil
+}
+
+// writeLines writes a list of the folder again, whole: a new file in the
+// folder, synced, then renamed over the old one.
+func writeLines(path string, ls []string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".write-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	var b strings.Builder
+	for _, l := range ls {
+		b.WriteString(l + "\n")
+	}
+	if _, err := f.WriteString(b.String()); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+// dropLines writes a list again without each of the lines named.
+func dropLines(path string, drop []string) error {
+	ls, err := lines(path, maxList)
+	if err != nil {
+		return err
+	}
+	gone := map[string]bool{}
+	for _, l := range drop {
+		gone[l] = true
+	}
+	var keep []string
+	for _, l := range ls {
+		if !gone[l] {
+			keep = append(keep, l)
+		}
+	}
+	return writeLines(path, keep)
+}
+
+func dropLine(path, line string) error { return dropLines(path, []string{line}) }
+
+// pinNames gives the names of the pins as they are written in the
+// folder. On a disk that folds case, a stat of contacts/Bob finds
+// contacts/bob: this does not.
+func (e *env) pinNames() (map[string]bool, error) {
+	ds, err := os.ReadDir(e.path(contactsDir))
+	if os.IsNotExist(err) {
+		return map[string]bool{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the folder %s could not be read as a folder of pins", e.path(contactsDir))
+	}
+	m := map[string]bool{}
+	for _, d := range ds {
+		if nameForm.MatchString(d.Name()) {
+			m[d.Name()] = true
+		}
+	}
+	return m, nil
 }

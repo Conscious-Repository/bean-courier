@@ -1,0 +1,7 @@
+# A wrap under another subscription is not of this answer.
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+send ["EVENT","another",{wrap-a}]
+send ["EOSE","{sub}"]

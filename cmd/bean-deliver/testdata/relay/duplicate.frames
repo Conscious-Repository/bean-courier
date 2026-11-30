@@ -1,0 +1,4 @@
+# OK true with duplicate: the relay holds the wrap already.
+send ["AUTH","a recorded challenge"]
+expect EVENT
+send ["OK","{id}",true,"duplicate: the host holds this wrap"]

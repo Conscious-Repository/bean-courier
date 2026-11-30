@@ -76,19 +76,24 @@ func makeKey(pass string, factor byte) (enc, sk, pk string, err error) {
 
 // openKey reads the delivery key: the form and the factor first, then
 // the passphrase, then the library. The public half must be the one in
-// delivery.pub. One try for each run.
+// delivery.pub. One try for each run. A key of init -plain asks nothing.
 func (e *env) openKey(prompt string) (sk, pk string, err error) {
 	s, err := e.keyString()
 	if err != nil {
 		return "", "", err
 	}
-	pass, err := e.askFor(prompt, true)
-	if err != nil {
-		return "", "", err
-	}
-	raw, err := nip49.DecryptToBytes(s, pass)
-	if err != nil || len(raw) != 32 {
-		return "", "", errors.New("the passphrase does not open the delivery key. Nothing was sent or fetched")
+	var raw []byte
+	if e.plain {
+		raw, _ = plainKey(s)
+	} else {
+		pass, err := e.askFor(prompt, true)
+		if err != nil {
+			return "", "", err
+		}
+		raw, err = nip49.DecryptToBytes(s, pass)
+		if err != nil || len(raw) != 32 {
+			return "", "", errors.New("the passphrase does not open the delivery key. Nothing was sent or fetched")
+		}
 	}
 	sk = hex.EncodeToString(raw)
 	pk, _ = nostr.GetPublicKey(sk)
@@ -97,6 +102,36 @@ func (e *env) openKey(prompt string) (sk, pk string, err error) {
 		return "", "", fmt.Errorf("the delivery key does not match %s. Nothing was sent or fetched", pubFile)
 	}
 	return sk, pk, nil
+}
+
+// plainKey reads the key of init -plain: an nsec of NIP-19, 32 bytes.
+func plainKey(s string) ([]byte, error) {
+	bad := errors.New("the delivery key file is not an nsec of NIP-19")
+	if !strings.HasPrefix(s, "nsec1") || len(s) != 63 {
+		return nil, bad
+	}
+	hrp, five, err := bech32.Decode(s)
+	if err != nil || hrp != "nsec" {
+		return nil, bad
+	}
+	data, err := bech32.ConvertBits(five, 5, 8, false)
+	if err != nil || len(data) != 32 {
+		return nil, bad
+	}
+	return data, nil
+}
+
+// nsec writes a key for init -plain.
+func nsec(sk string) (string, error) {
+	raw, err := hex.DecodeString(sk)
+	if err != nil {
+		return "", err
+	}
+	five, err := bech32.ConvertBits(raw, 8, 5, true)
+	if err != nil {
+		return "", err
+	}
+	return bech32.Encode("nsec", five)
 }
 
 // readPub reads delivery.pub: 64 hex digits, a point of the curve.
@@ -112,9 +147,20 @@ func (e *env) readPub() (string, error) {
 	return pk, nil
 }
 
-// keyString reads the key file, and holds it to its form.
+// keyString reads the key file, and holds it to its form. A folder holds
+// one key: with a passphrase, or from init -plain with none.
 func (e *env) keyString() (string, error) {
-	b, err := readSmall(e.path(keyFile), 400)
+	_, err1 := os.Lstat(e.path(keyFile))
+	_, err2 := os.Lstat(e.path(plainFile))
+	if err1 == nil && err2 == nil {
+		return "", fmt.Errorf("there are two delivery keys in %s, %s and %s. Nothing of this client writes both. Move the one that you did not make away", e.dir, keyFile, plainFile)
+	}
+	name, max := keyFile, int64(400)
+	e.plain = err2 == nil
+	if e.plain {
+		name, max = plainFile, 100
+	}
+	b, err := readSmall(e.path(name), max)
 	if os.IsNotExist(err) {
 		return "", fmt.Errorf("there is no delivery key in %s. Run bean-deliver init first", e.dir)
 	}
@@ -122,7 +168,12 @@ func (e *env) keyString() (string, error) {
 		return "", errors.New("the delivery key file could not be read")
 	}
 	s := strings.TrimSuffix(string(b), "\n")
-	if _, err := keyForm(s); err != nil {
+	if e.plain {
+		_, err = plainKey(s)
+	} else {
+		_, err = keyForm(s)
+	}
+	if err != nil {
 		return "", err
 	}
 	return s, nil

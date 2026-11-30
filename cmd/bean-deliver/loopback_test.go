@@ -72,6 +72,7 @@ func TestLoopback(t *testing.T) {
 
 	alice, bob := newPerson(t), newPerson(t)
 	alice.roots, bob.roots = roots, roots
+	alice.secrets, bob.secrets = []string{secret}, []string{secret}
 	aliceWords := "able baker charlie delta echo foxtrot golf hotel"
 	bobWords := "india juliet kilo lima mike november oscar papa"
 
@@ -93,6 +94,7 @@ func TestLoopback(t *testing.T) {
 	// A third person, whom bob has not pinned, sends to bob (R19).
 	carol := newPerson(t)
 	carol.roots = roots
+	carol.secrets = []string{secret}
 	carol.must([]string{testPass, testPass}, "init")
 	carol.must([]string{"https://" + tlsAddr + "/" + secret, testPass}, "host")
 	carol.must([]string{bobWords, testPass}, "contact", "add", "bob", bobFile)
@@ -101,16 +103,29 @@ func TestLoopback(t *testing.T) {
 	carol.must([]string{testPass}, "send", "bob", stray, "sha256:"+strings.Repeat("ab", 32))
 
 	// A second run finds alice's wrap on seen-wraps, and refuses carol's:
-	// it fetches nothing.
+	// it fetches nothing, and exits 1, since one notice was refused.
 	before := bob.out.Len()
 	in := filepath.Join(bob.dir, "in")
-	bob.must([]string{testPass}, "receive", "-out", in)
-	if got := bob.out.String()[before:]; !strings.Contains(got, "Packages received: 0. Seen before, and skipped: 1. Refused or not fetched, and nothing of them is shown: 1.") {
+	bob.refused("receive: 1 of 2 notices were refused or not fetched", []string{testPass}, "receive", "-out", in)
+	if got := bob.out.String()[before:]; !strings.Contains(got, "Packages received: 0. Seen before, and skipped: 1. In the folder already: 0.") ||
+		!strings.Contains(got, "  1 from a key that is not pinned, and the next run looks again\n") {
 		t.Fatalf("a second receive:\n%s", got)
 	}
 	if ls, _ := os.ReadDir(in); len(ls) != 1 {
 		t.Fatalf("bob's folder holds %d files, want alice's alone", len(ls))
 	}
+
+	// carol takes her package back: the host answers 404, and her line
+	// in uploads goes (T3, T4, T5).
+	carol.must([]string{testPass}, "take-back", hashOf(sealedFile(t, stray)))
+	if !strings.Contains(carol.out.String(), "taken back: the host answers 404 for "+hashOf(sealedFile(t, stray))) {
+		t.Fatalf("take-back:\n%s", carol.out.String())
+	}
+	if b, _ := os.ReadFile(filepath.Join(carol.dir, uploadsFile)); len(b) != 0 {
+		t.Fatalf("uploads after take-back: %q", b)
+	}
+	// list asks nothing, and shows no secret.
+	bob.must(nil, "list")
 
 	// No line of output, no prompt and no line of the host's log holds
 	// the secret (S18, R31).
@@ -193,6 +208,14 @@ func deliver(t *testing.T, from, to *person, toName, fromWords string, n int, do
 	if !strings.Contains(string(seen), shareID+" "+hash) {
 		t.Fatalf("seen-shares holds no line for the share: %q", seen)
 	}
+}
+
+func sealedFile(t *testing.T, f string) []byte {
+	b, err := os.ReadFile(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // testCert makes a certificate for 127.0.0.1, and gives it as a root.

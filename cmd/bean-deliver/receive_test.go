@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -44,6 +45,16 @@ func at(s *httptest.Server) address {
 	return address{base: s.URL, host: "127.0.0.1", secret: madeUpSecret}
 }
 
+// linkTo is the one transport to a stand-in, with the given roots.
+func linkTo(s *httptest.Server, roots *x509.CertPool) *link {
+	return &link{c: newClient(roots, standard), a: at(s), t: standard}
+}
+
+// newReading is one run of receive with no relay, for take alone.
+func newReading(t *testing.T, out string) *reading {
+	return &reading{e: &env{dir: t.TempDir(), now: time.Now, p: &printer{w: io.Discard}}, out: out, shares: map[string]shareLine{}, count: map[refusal]int{}}
+}
+
 // TestTake holds the checks of a fetched package (R26): bytes of
 // another hash, fewer bytes or more bytes than the notice says are
 // refused, and no file is written.
@@ -63,20 +74,21 @@ func TestTake(t *testing.T) {
 		s, _ := blobHost(t, true, serve(c.serve))
 		roots := x509.NewCertPool()
 		roots.AddCert(s.Certificate())
-		e := &env{dir: t.TempDir(), now: time.Now}
 		out := t.TempDir()
+		r := newReading(t, out)
 		hash := hashOf(body)
 		if name == "fewer bytes than the size" {
 			hash = hashOf(c.serve)
 		}
 		o := opened{id: goodHash, exp: 1, n: notice{sha256: hash, size: c.size, share: "sha256:" + goodHash}}
-		if _, err := e.take(context.Background(), newClient(roots), at(s), o, "peer", out); err == nil {
-			t.Errorf("%s: taken", name)
+		r.take(context.Background(), linkTo(s, roots), o, pin{name: "peer"})
+		if r.got != 0 || r.count[rOtherBytes] != 1 {
+			t.Errorf("%s: got %d, counts %v", name, r.got, r.count)
 		}
 		if ls, _ := os.ReadDir(out); len(ls) != 0 {
 			t.Errorf("%s: a file was written", name)
 		}
-		if _, err := os.Stat(filepath.Join(e.dir, seenWraps)); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(r.e.dir, seenWraps)); !os.IsNotExist(err) {
 			t.Errorf("%s: seen-wraps was written", name)
 		}
 	}
@@ -88,23 +100,22 @@ func TestFetch(t *testing.T) {
 	big, _ := blobHost(t, true, serve(make([]byte, 1<<20)))
 	second, hits := blobHost(t, true, serve([]byte("x")))
 	first, _ := blobHost(t, true, func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, second.URL+"/"+madeUpSecret+"/"+goodHash, http.StatusFound)
+		http.Redirect(w, r, second.URL+"/"+madeUpSecret+"/"+goodHash, http.StatusTemporaryRedirect)
 	})
 	plain, plainHits := blobHost(t, false, serve([]byte("x")))
 	roots := x509.NewCertPool()
 	for _, s := range []*httptest.Server{big, first, second} {
 		roots.AddCert(s.Certificate())
 	}
-	c := newClient(roots)
 	ctx := context.Background()
 
 	// The read stops at the size and one byte.
-	b, _, err := fetch(ctx, c, at(big), goodHash, 5000)
+	b, _, err := linkTo(big, roots).fetch(ctx, goodHash, 5000)
 	if err != nil || len(b) != 5001 {
 		t.Errorf("a long answer: read %d bytes, %v", len(b), err)
 	}
 	// A redirect is not followed.
-	if _, st, err := fetch(ctx, c, at(first), goodHash, 1); err == nil || st != http.StatusFound {
+	if _, st, err := linkTo(first, roots).fetch(ctx, goodHash, 1); err == nil || st != http.StatusTemporaryRedirect {
 		t.Errorf("a redirect: status %d, %v", st, err)
 	}
 	if hits.Load() != 0 {
@@ -114,7 +125,7 @@ func TestFetch(t *testing.T) {
 	if !strings.HasPrefix(plain.URL, "http://") {
 		t.Fatal(plain.URL)
 	}
-	if _, _, err := fetch(ctx, c, at(plain), goodHash, 1); err == nil {
+	if _, _, err := linkTo(plain, roots).fetch(ctx, goodHash, 1); err == nil {
 		t.Error("http://: taken")
 	}
 	if plainHits.Load() != 0 {

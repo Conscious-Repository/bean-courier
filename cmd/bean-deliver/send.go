@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -14,16 +15,9 @@ import (
 )
 
 // cmdSend uploads one package, reads it back by its hash, and sends one
-// notice (3.4).
-//
-// The package must be a file that starts as an age file sealed to an
-// address does (S3, S4, S5), before any prompt. Only its first two lines
-// are read for that: the rest is not checked.
-//
-// Lap two holds the other rows of 3.4 with their tests: the share id's
-// own words (S2), the record that goes on a failed upload (S11), the
-// take-back after a failure (S12, S13, S17), and a host's words with an
-// escape (S16).
+// notice (3.4). Each refusal of S1 to S6 comes before any prompt and
+// before a line in uploads. After that line, every way that a send fails
+// either takes that upload back, or prints the take-back command (S17).
 func cmdSend(e *env, args []string) error {
 	if len(args) != 3 {
 		return useErr("send <name> <package> <share id>")
@@ -35,8 +29,16 @@ func cmdSend(e *env, args []string) error {
 	if err := e.needKey(); err != nil {
 		return err
 	}
-	if _, err := os.Stat(e.path(contactsDir, name)); err != nil {
-		return fmt.Errorf("no contact is pinned as %s. Nothing was sent", name)
+	// S1: the name of a pin as it is written, also on a disk that folds
+	// case.
+	if pinned, err := e.pinNames(); err != nil {
+		return err
+	} else if !pinned[name] {
+		return fmt.Errorf("no contact is pinned as %s, written so. bean-deliver list shows the names that are. Nothing was sent", name)
+	}
+	// S2
+	if !shareForm.MatchString(share) {
+		return useErr("a share id is sha256: and 64 hex digits in lower case, as bean prints it after share record. Nothing was sent")
 	}
 	body, err := readPackage(file)
 	if err != nil {
@@ -44,9 +46,6 @@ func cmdSend(e *env, args []string) error {
 	}
 	sum := sha256.Sum256(body)
 	n := notice{sha256: hex.EncodeToString(sum[:]), size: int64(len(body)), share: share}
-	if !n.valid() {
-		return useErr("the notice would not be of its form: a share id is sha256: and 64 hex digits in lower case, and a package is 1 byte to 64 MiB. Nothing was sent")
-	}
 	if err := e.needHost("sent"); err != nil {
 		return err
 	}
@@ -78,29 +77,96 @@ func cmdSend(e *env, args []string) error {
 	}
 	// S10: the upload's own key goes on record, synced, before the upload.
 	up := nostr.GeneratePrivateKey()
-	if err := appendLine(e.path(uploadsFile), fmt.Sprintf("%s %s %s %s %d", n.sha256, n.share, name, up, now.Unix())); err != nil {
+	line := fmt.Sprintf("%s %s %s %s %d", n.sha256, n.share, name, up, now.Unix())
+	if err := appendLine(e.path(uploadsFile), line); err != nil {
 		return fmt.Errorf("%s could not be written. Nothing was sent", e.path(uploadsFile))
 	}
-	c := newClient(e.roots)
+	l := e.link(a)
 	ctx := context.Background()
-	if err := upload(ctx, c, a, body, n.sha256, up, now); err != nil {
-		return fmt.Errorf("the host did not take the package: %s. No notice was sent. The key of the upload stays in %s", err, e.path(uploadsFile))
+	if st, err := l.upload(ctx, body, n.sha256, up, now); err != nil {
+		return e.failedUpload(ctx, l, n, line, st, err)
 	}
 	// S12: read it back by its hash, with the reader's own path.
-	back, _, err := fetch(ctx, c, a, n.sha256, n.size)
+	back, _, err := l.fetch(ctx, n.sha256, n.size)
 	if err != nil || !bytes.Equal(back, body) {
-		return fmt.Errorf("the host does not serve back the bytes that were sent. Nothing was sent to the relay. The key of the upload stays in %s", e.path(uploadsFile))
+		return e.undo(ctx, l, n.sha256, line, "the host does not serve back the bytes that were sent. Nothing was sent to the relay")
 	}
-	if err := publish(ctx, c, a.relay(), w); err != nil {
-		return fmt.Errorf("%s. The package is on the host, and the key of the upload stays in %s", err, e.path(uploadsFile))
+	if err := l.publish(ctx, w); err != nil {
+		var u errUnknown
+		if errors.As(err, &u) {
+			return more{fmt.Errorf("the notice went out, and then: %s. Whether the relay holds it is not known", err), []string{
+				"The package is on the host, and the key of its upload stays in " + e.path(uploadsFile) + ".",
+				"If your contact gets nothing, this takes the package back:",
+				"bean-deliver take-back " + n.sha256,
+			}}
+		}
+		// S13
+		return e.undo(ctx, l, n.sha256, line, err.Error())
 	}
 	e.p.line("sent: %d bytes to %s, SHA-256 %s", n.size, a.shown(), n.sha256)
 	e.p.line("  the relay took a notice for the key pinned as %s", name)
 	e.p.line("  the host says that it deletes the package 7 days after the upload: about %s", stamp(now.Add(keep)))
 	e.p.line("  the notice expires at %s", stamp(time.Unix(exp, 0)))
-	e.p.line("  The key of this upload is kept in %s.", e.path(uploadsFile))
+	e.p.line("  The key of this upload is kept in %s. This takes the package back:", e.path(uploadsFile))
+	e.p.line("  bean-deliver take-back %s", n.sha256)
 	e.p.line("  Tell %s the share id by another way than the host.", name)
 	return nil
+}
+
+// failedUpload is S11. A request that never went out leaves nothing on
+// the host, so its line goes. Else the host is asked for the hash: if it
+// serves it, the line stays; if it answers no, the line goes; with no
+// answer, what the host holds is not known, and the line stays.
+func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, st int, err error) error {
+	gone := func(why string) error {
+		if dropLine(e.path(uploadsFile), line) != nil {
+			return more{fmt.Errorf("the host did not take the package: %s. Nothing was sent", why), []string{
+				"Its line in " + e.path(uploadsFile) + " could not be removed. This tries to take it back: bean-deliver take-back " + n.sha256,
+			}}
+		}
+		return fmt.Errorf("the host did not take the package: %s. Nothing was sent", why)
+	}
+	if st == noRequest {
+		return gone(err.Error())
+	}
+	_, got, _ := l.fetch(ctx, n.sha256, n.size)
+	switch got {
+	case 200:
+		return more{fmt.Errorf("the upload did not end well (%s), and the host serves %s, perhaps from an earlier upload. Nothing was sent to the relay", err, n.sha256), []string{
+			"The key of the upload stays in " + e.path(uploadsFile) + ". This takes the package back:",
+			"bean-deliver take-back " + n.sha256,
+		}}
+	case noAnswer, noRequest:
+		return more{fmt.Errorf("the upload did not end well (%s), and the host did not answer a fetch, so what it holds is not known. Nothing was sent to the relay", err), []string{
+			"The key of the upload stays in " + e.path(uploadsFile) + ". Once the host answers, this takes the package back:",
+			"bean-deliver take-back " + n.sha256,
+		}}
+	}
+	return gone(err.Error())
+}
+
+// undo takes back the one upload that send just made, with its own key
+// only (S12, S13). An earlier upload of the same file stays.
+func (e *env) undo(ctx context.Context, l *link, hash, line, why string) error {
+	key := fields(line)[3]
+	l.remove(ctx, hash, key, e.now())
+	_, st, _ := l.fetch(ctx, hash, 1)
+	if st == 404 && dropLine(e.path(uploadsFile), line) == nil {
+		return more{errors.New(why), []string{"This upload was taken back: the host answers 404 for " + hash + "."}}
+	}
+	return more{errors.New(why), []string{
+		fmt.Sprintf("This upload was not taken back: the host answers %s for %s. The key of the upload stays in %s.", answered(st), hash, e.path(uploadsFile)),
+		"The host may also serve it for an earlier upload of the same file. This takes back each upload of it:",
+		"bean-deliver take-back " + hash,
+	}}
+}
+
+// answered names a status for a line.
+func answered(st int) string {
+	if st <= 0 {
+		return "nothing"
+	}
+	return fmt.Sprint(st)
 }
 
 // The start of a package of bean that is sealed to an address: an age
@@ -111,10 +177,10 @@ const (
 	x25519    = "-> X25519 "
 )
 
-// readPackage reads a file of 1 byte to 64 MiB, and holds its first two
-// lines to the start of a package sealed to an address (S3, S4, S5). The
-// rest is not checked. It opens no symbolic link, and refuses a file that
-// changed between the look and the open.
+// readPackage reads a file of 1 byte to 64 MiB (S6), and holds its first
+// two lines to the start of a package sealed to an address (S3, S4, S5).
+// The rest is not checked. It opens no symbolic link, and refuses a file
+// that changed between the look and the open.
 func readPackage(file string) ([]byte, error) {
 	notFile := useErr("%s is not a file: a folder, a link or a device is refused. Name the file itself. Nothing was sent", file)
 	fi, err := os.Lstat(file)
@@ -123,6 +189,9 @@ func readPackage(file string) ([]byte, error) {
 	}
 	if !fi.Mode().IsRegular() {
 		return nil, notFile
+	}
+	if fi.Size() == 0 || fi.Size() > maxBlob {
+		return nil, useErr("%s is empty, or larger than 64 MiB, the most that the host takes. Nothing was sent", file)
 	}
 	f, err := os.Open(file)
 	if err != nil {
@@ -137,6 +206,8 @@ func readPackage(file string) ([]byte, error) {
 	if err != nil {
 		return nil, useErr("%s could not be read. Nothing was sent", file)
 	}
+	// A file that grew past 64 MiB since the look makes a notice of no
+	// form, which buildWrap refuses before the upload.
 	if !bytes.HasPrefix(b, []byte(ageHeader)) {
 		return nil, useErr("%s is not a sealed package: it does not start as an age file does. Nothing was sent", file)
 	}

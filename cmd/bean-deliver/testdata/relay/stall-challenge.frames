@@ -1,0 +1,3 @@
+# A relay that sends its challenge, and then nothing (N5).
+send ["AUTH","a recorded challenge"]
+stall

@@ -1,0 +1,4 @@
+# A relay that takes the EVENT, and never answers it (N5).
+send ["AUTH","a recorded challenge"]
+expect EVENT
+stall

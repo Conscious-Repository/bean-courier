@@ -1,0 +1,8 @@
+# Two notices of two packages (R23).
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+wrap wrap-a
+wrap wrap-b
+send ["EOSE","{sub}"]
