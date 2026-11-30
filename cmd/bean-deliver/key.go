@@ -1,0 +1,138 @@
+package main
+
+import (
+	"bytes"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/btcsuite/btcd/btcutil/bech32"
+	"github.com/nbd-wtf/go-nostr"
+	"github.com/nbd-wtf/go-nostr/nip49"
+)
+
+// The delivery key at rest (3.8): NIP-49, work factor 18 to write, and a
+// ceiling of 20 on read. 20 is a limit of this reader, and no rule of the
+// format.
+const (
+	writeFactor = 18
+	maxFactor   = 20
+	keyBytes    = 91 // version, factor, salt, nonce, one byte, and the key sealed
+)
+
+// keyForm holds an ncryptsec string to its form before the library reads
+// it, and gives its work factor. The library panics on a cut string, and
+// starts scrypt with no ceiling.
+func keyForm(s string) (byte, error) {
+	bad := errors.New("the delivery key file is not an ncryptsec of NIP-49 version 2")
+	if !strings.HasPrefix(s, "ncryptsec1") {
+		return 0, bad
+	}
+	hrp, five, err := bech32.DecodeNoLimit(s)
+	if err != nil || hrp != "ncryptsec" {
+		return 0, bad
+	}
+	data, err := bech32.ConvertBits(five, 5, 8, false)
+	if err != nil || len(data) != keyBytes || data[0] != 0x02 {
+		return 0, bad
+	}
+	if data[1] > maxFactor {
+		return 0, fmt.Errorf("the delivery key file asks for work factor %d, which takes %s of memory to open. This client opens at most %d, which takes 1 GiB", data[1], memory(data[1]), maxFactor)
+	}
+	return data[1], nil
+}
+
+// memory is what scrypt takes at r 8 for a work factor: 1 KiB times 2^n.
+func memory(n byte) string {
+	if n >= 20 {
+		return fmt.Sprintf("%d GiB", 1<<(n-20))
+	}
+	return fmt.Sprintf("%d MiB", 1<<max(int(n)-10, 0))
+}
+
+// makeKey makes a delivery key from the system's random source, and seals
+// it with the passphrase. It opens the string again before it gives it.
+func makeKey(pass string, factor byte) (enc, sk, pk string, err error) {
+	sk = nostr.GeneratePrivateKey()
+	if len(sk) != 64 {
+		return "", "", "", errors.New("no key was made: the random source failed")
+	}
+	enc, err = nip49.Encrypt(sk, pass, factor, nip49.NotKnownToHaveBeenHandledInsecurely)
+	if err != nil {
+		return "", "", "", errors.New("no key was made: the key could not be sealed")
+	}
+	back, err := nip49.DecryptToBytes(enc, pass)
+	if err != nil || hex.EncodeToString(back) != sk {
+		return "", "", "", errors.New("no key was made: the sealed key did not open again")
+	}
+	pk, err = nostr.GetPublicKey(sk)
+	if err != nil {
+		return "", "", "", errors.New("no key was made")
+	}
+	return enc, sk, pk, nil
+}
+
+// openKey reads the delivery key: the form and the factor first, then
+// the passphrase, then the library. The public half must be the one in
+// delivery.pub. One try for each run.
+func (e *env) openKey(prompt string) (sk, pk string, err error) {
+	s, err := e.keyString()
+	if err != nil {
+		return "", "", err
+	}
+	pass, err := e.askFor(prompt, true)
+	if err != nil {
+		return "", "", err
+	}
+	raw, err := nip49.DecryptToBytes(s, pass)
+	if err != nil || len(raw) != 32 {
+		return "", "", errors.New("the passphrase does not open the delivery key. Nothing was sent or fetched")
+	}
+	sk = hex.EncodeToString(raw)
+	pk, _ = nostr.GetPublicKey(sk)
+	want, err := e.readPub()
+	if err != nil || pk != want {
+		return "", "", fmt.Errorf("the delivery key does not match %s. Nothing was sent or fetched", pubFile)
+	}
+	return sk, pk, nil
+}
+
+// readPub reads delivery.pub: 64 hex digits, a point of the curve.
+func (e *env) readPub() (string, error) {
+	b, err := readSmall(e.path(pubFile), 100)
+	if err != nil {
+		return "", fmt.Errorf("%s could not be read", pubFile)
+	}
+	pk := string(bytes.TrimSuffix(b, []byte("\n")))
+	if !nostr.IsValidPublicKey(pk) {
+		return "", fmt.Errorf("%s is not a public key", pubFile)
+	}
+	return pk, nil
+}
+
+// keyString reads the key file, and holds it to its form.
+func (e *env) keyString() (string, error) {
+	b, err := readSmall(e.path(keyFile), 400)
+	if os.IsNotExist(err) {
+		return "", fmt.Errorf("there is no delivery key in %s. Run bean-deliver init first", e.dir)
+	}
+	if err != nil {
+		return "", errors.New("the delivery key file could not be read")
+	}
+	s := strings.TrimSuffix(string(b), "\n")
+	if _, err := keyForm(s); err != nil {
+		return "", err
+	}
+	return s, nil
+}
+
+// passPrompt is what the client says before it reads the passphrase. It
+// names the host first (3.3).
+func (e *env) passPrompt(host string) string {
+	if host == "" {
+		host = "no host yet"
+	}
+	return fmt.Sprintf("Host %s. Type the passphrase of the delivery key in %s, then Enter. Type it only at a terminal that no assistant reads, never in a chat:", host, e.dir)
+}

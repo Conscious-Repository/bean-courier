@@ -1,0 +1,150 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/nbd-wtf/go-nostr/nip44"
+)
+
+// A sealed line is NIP-44 from the delivery key to its own public half
+// (3.2). After the passphrase the client reads only the sealed lines, and
+// refuses a file whose clear line says another thing.
+
+func seal(sk, pk, plain string) (string, error) {
+	ck, err := nip44.GenerateConversationKey(pk, sk)
+	if err != nil {
+		return "", err
+	}
+	return nip44.Encrypt(plain, ck)
+}
+
+func unseal(sk, pk, sealed string) (string, error) {
+	ck, err := nip44.GenerateConversationKey(pk, sk)
+	if err != nil {
+		return "", err
+	}
+	return nip44.Decrypt(sealed, ck)
+}
+
+// twoLines reads a file of a clear line and a sealed line.
+func twoLines(path string) (clear, sealed string, err error) {
+	ls, err := lines(path, 4096)
+	if err != nil || len(ls) != 2 {
+		return "", "", errors.New("not two lines")
+	}
+	return ls[0], ls[1], nil
+}
+
+// The host file: https://<name>[:port] in clear, and the whole address
+// sealed (3.9). The client dials the name inside the sealed line.
+
+func writeHost(e *env, sk, pk string, a address) error {
+	s, err := seal(sk, pk, a.blob())
+	if err != nil {
+		return err
+	}
+	return writeOver(e.path(hostFile), []byte(a.base+"\n"+s+"\n"))
+}
+
+// hostName is the clear line, for a prompt only. It is no truth.
+func hostName(e *env) string {
+	clear, _, err := twoLines(e.path(hostFile))
+	if err != nil || !strings.HasPrefix(clear, "https://") {
+		return ""
+	}
+	return clear + "/…"
+}
+
+func openHost(e *env, sk, pk string) (address, error) {
+	clear, sealed, err := twoLines(e.path(hostFile))
+	if err != nil {
+		return address{}, fmt.Errorf("there is no host on record in %s. Run bean-deliver host", e.dir)
+	}
+	plain, err := unseal(sk, pk, sealed)
+	if err != nil {
+		return address{}, errors.New("the sealed line of the host file does not open with the delivery key. Run bean-deliver host again")
+	}
+	a, err := parseAddress(plain)
+	if err != nil || a.base != clear {
+		return address{}, errors.New("the clear line of the host file says another thing than its sealed line. Run bean-deliver host again")
+	}
+	return a, nil
+}
+
+// A pin (3.7): contacts/<name> holds the delivery key and the address in
+// clear, for list. The sealed line holds the name, both again, the time of
+// the pin and the eight identity words.
+
+var (
+	nameForm  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+	wordsForm = regexp.MustCompile(`^[a-z]+( [a-z]+){7}$`)
+)
+
+type pin struct {
+	name     string
+	delivery string
+	address  string
+	at       int64
+	words    string
+}
+
+func (p pin) sealedText() string {
+	return fmt.Sprintf("%s %s %s %d %s", p.name, p.delivery, p.address, p.at, p.words)
+}
+
+func writePin(e *env, sk, pk string, p pin) error {
+	s, err := seal(sk, pk, p.sealedText())
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(e.path(contactsDir), 0o700); err != nil {
+		return err
+	}
+	return writeNew(e.path(contactsDir, p.name), []byte(p.delivery+" "+p.address+"\n"+s+"\n"))
+}
+
+func openPin(e *env, sk, pk, name string) (pin, error) {
+	refused := fmt.Errorf("the pin %s does not hold: its sealed line does not open, or its clear line says another thing. Remove that file, and add the contact again", e.path(contactsDir, name))
+	clear, sealed, err := twoLines(e.path(contactsDir, name))
+	if err != nil {
+		return pin{}, refused
+	}
+	plain, err := unseal(sk, pk, sealed)
+	if err != nil {
+		return pin{}, refused
+	}
+	f := strings.SplitN(plain, " ", 5)
+	if len(f) != 5 || f[0] != name || clear != f[1]+" "+f[2] || !wordsForm.MatchString(f[4]) {
+		return pin{}, refused
+	}
+	at, err := strconv.ParseInt(f[3], 10, 64)
+	if err != nil {
+		return pin{}, refused
+	}
+	return pin{name: f[0], delivery: f[1], address: f[2], at: at, words: f[4]}, nil
+}
+
+// openPins opens every pin. One that does not hold stops the command.
+func openPins(e *env, sk, pk string) ([]pin, error) {
+	ds, err := os.ReadDir(e.path(contactsDir))
+	if err != nil {
+		return nil, nil
+	}
+	var out []pin
+	for _, d := range ds {
+		if !nameForm.MatchString(d.Name()) {
+			continue
+		}
+		p, err := openPin(e, sk, pk, d.Name())
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}

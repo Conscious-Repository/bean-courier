@@ -2,11 +2,12 @@
 # calls of bean's delivery client against the program on loopback (needs
 # nak and curl). make guards takes each guard out and sees its test fail.
 PY ?= python3
-DOCS = README.md docs/PEER.md docs/DECISIONS.md
+CLIENT = cmd/bean-deliver
+DOCS = README.md docs/PEER.md docs/DECISIONS.md $(CLIENT)/README.md
 
-.PHONY: check fmt vet lines test prose build nak guards
+.PHONY: check fmt vet lines test client same prose build nak guards
 
-check: fmt vet lines test prose
+check: fmt vet lines test client same prose
 
 # The relay and the file store stay small: at most 560 lines with no
 # blank line and no comment (DECISIONS 3 and 14).
@@ -22,6 +23,24 @@ vet:
 
 test:
 	go test -race -count=1 ./...
+
+# The client is a module of its own, which the steps above do not see
+# (DECISIONS 16). Its test of the path builds the host, and runs it on
+# loopback.
+client:
+	cd $(CLIENT) && go vet ./...
+	cd $(CLIENT) && go test -race -count=1 ./...
+	cd $(CLIENT) && go mod tidy -diff
+	@if command -v govulncheck >/dev/null; then cd $(CLIENT) && govulncheck ./...; else echo "govulncheck is not installed: the client's scan is skipped"; fi
+
+# go-nostr and coder/websocket stand at one version in both go.mod files.
+same:
+	@for m in github.com/nbd-wtf/go-nostr github.com/coder/websocket; do \
+	  a=$$(awk -v m=$$m '$$1 == m { print $$2 }' go.mod); \
+	  b=$$(awk -v m=$$m '$$1 == m { print $$2 }' $(CLIENT)/go.mod); \
+	  [ -n "$$a" ] && [ "$$a" = "$$b" ] || { echo "$$m: $$a at the root, $$b in the client"; exit 1; }; \
+	  echo "$$m: $$a in both"; \
+	done
 
 prose:
 	$(PY) -I tools/checkprose.py $(DOCS)
