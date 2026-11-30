@@ -2,7 +2,7 @@
 
 Each choice where the scope was silent, and each decision of the owner, numbered in order. The scope is bean's `.claude/research/delivery-host-scope.md`, section 11. bean's `docs/DECISIONS.md` entries 365 and 366 hold the reasons for the host.
 
-1. **The repository and step 1 (2026-11-29).** The owner took the ten decisions of scope section 9.6 with the words "go with god". So the repository is `bean-delivery-host`, beside bean. It has no relay framework. One secret segment of the path gates both parts. It has one setup behind a tunnel, no nginx, and plain files, not SQLite. A second upload of the same bytes by a new key starts its own 7 days. The caps are those of section 11.1. Step 1 is this repository and the whole program on loopback, each rule with its test. The module path is `github.com/Conscious-Repository/bean-delivery-host`. No repository exists on GitHub. Its creation is the owner's.
+1. *Narrowed by 11 (the name is `bean-courier`).* **The repository and step 1 (2026-11-29).** The owner took the ten decisions of scope section 9.6 with the words "go with god". So the repository is `bean-delivery-host`, beside bean. It has no relay framework. One secret segment of the path gates both parts. It has one setup behind a tunnel, no nginx, and plain files, not SQLite. A second upload of the same bytes by a new key starts its own 7 days. The caps are those of section 11.1. Step 1 is this repository and the whole program on loopback, each rule with its test. The module path is `github.com/Conscious-Repository/bean-delivery-host`. No repository exists on GitHub. Its creation is the owner's.
 
 2. **The library for events (2026-11-29).** He was asked: "Which library gives the events: go-nostr 0.52.3, or the module that nak uses?" He wrote: "go-nostr 0.52.3". So the host uses `github.com/nbd-wtf/go-nostr` v0.52.3 for the parse of an event, `CheckID`, `CheckSignature` and the AUTH check of NIP-42. The socket is `github.com/coder/websocket` v1.8.15, the author's choice. The library's `CheckSignature` does not look at the `id` member. So each event passes `CheckID` first.
 
@@ -71,8 +71,10 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Step 3 needs a machine with Nix to build and test.
    - The two choices of entry 4 (a) and (b) stay: a later AUTH replaces an earlier one, and a `CLOSE` gets no answer.
 
-10. **Where it lives (2026-11-29).** He was asked: "Put the program in Conscious-Repository, and your own deployment in aion?" He answered: "Yes, split it".
+10. *Narrowed by 11 (the name is `bean-courier`).* **Where it lives (2026-11-29).** He was asked: "Put the program in Conscious-Repository, and your own deployment in aion?" He answered: "Yes, split it".
    - This repository holds what another operator can reuse: the program, its tests and tools, and the generic part of step 3.
    - The generic part of step 3 is the NixOS module, the example file of the virtual machine, the start script and a NixOS test. The example builds from this repository alone.
    - His own deployment lives in aion: the pins, the tunnel, the public name and the paths of his host.
    - Its home on GitHub is `Conscious-Repository/bean-delivery-host`, the module path already. He makes the repository and pushes. It stays private until he says otherwise.
+
+11. **The name is `bean-courier` (2026-11-29).** He wrote: "rename bean-courier". So the repository, the folder, the module path, the program and the flake take that name. The module path is `github.com/Conscious-Repository/bean-courier`, and so is its home on GitHub. Entries 1 to 10 keep the old name, `bean-delivery-host`, as history.

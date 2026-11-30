@@ -1,4 +1,4 @@
-// Command bean-delivery-host is one program for bean's delivery: a relay
+// Command bean-courier is one program for bean's delivery: a relay
 // for notices of kind 1059 and a blob store for sealed packages, behind
 // one secret segment of the path. Its state is plain files in one folder.
 package main
@@ -22,7 +22,7 @@ func main() {
 	state := flag.String("state", "", "the folder of the state")
 	flag.Parse()
 	if err := run(*listen, *public, *secretFile, *state); err != nil {
-		fmt.Fprintln(os.Stderr, "bean-delivery-host:", err)
+		fmt.Fprintln(os.Stderr, "bean-courier:", err)
 		os.Exit(1)
 	}
 }

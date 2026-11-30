@@ -1,4 +1,4 @@
-# bean-delivery-host
+# bean-courier
 
 One program for the delivery of [bean](https://github.com/Conscious-Repository/bean) packages between two people. It holds two parts behind one secret segment of the path:
 
@@ -42,7 +42,7 @@ The values are in `DefaultLimits` in `host.go`. To change one, edit it there and
 ## Build
 
 ```bash
-CGO_ENABLED=0 go build -trimpath -o bean-delivery-host .
+CGO_ENABLED=0 go build -trimpath -o bean-courier .
 ```
 
 `go.mod` names Go 1.27.4 as the toolchain. An older Go fetches that one from the network, unless `GOTOOLCHAIN=local` is set. Then it stops.
@@ -51,7 +51,7 @@ The public statement names what runs. These two commands give the commit and the
 
 ```bash
 git rev-parse HEAD
-shasum -a 256 bean-delivery-host
+shasum -a 256 bean-courier
 ```
 
 The same commit, Go and system build the same bytes. That was seen twice on one machine, and not across machines.
@@ -78,7 +78,7 @@ printf 'https://delivery.example.org/%s\n' "$(cat secret)"
 ## Run
 
 ```bash
-bean-delivery-host -listen 127.0.0.1:8080 -public wss://delivery.example.org -secret-file secret -state /var/lib/bean-delivery-host
+bean-courier -listen 127.0.0.1:8080 -public wss://delivery.example.org -secret-file secret -state /var/lib/bean-courier
 ```
 
 - `-public` is the address that peers use, with no path. The relay's address is then `wss://delivery.example.org/<secret>`. The blob store's address is `https://delivery.example.org/<secret>`.

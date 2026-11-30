@@ -22,7 +22,7 @@ prose:
 	$(PY) -I tools/checkprose.py $(DOCS)
 
 build:
-	CGO_ENABLED=0 go build -trimpath -o bean-delivery-host .
+	CGO_ENABLED=0 go build -trimpath -o bean-courier .
 
 nak:
 	tools/nak.sh

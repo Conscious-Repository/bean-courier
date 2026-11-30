@@ -1,4 +1,4 @@
-module github.com/Conscious-Repository/bean-delivery-host
+module github.com/Conscious-Repository/bean-courier
 
 go 1.25.0
 

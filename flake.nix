@@ -2,7 +2,7 @@
   # Not built yet: Nix was not on the machine that wrote this file. See
   # docs/DECISIONS.md, entry 7. The first build with Nix checks vendorHash
   # and writes flake.lock, which pins nixpkgs and so the Go toolchain.
-  description = "bean-delivery-host: a relay and a blob store for bean's delivery, behind one secret path";
+  description = "bean-courier: a relay and a blob store for bean's delivery, behind one secret path";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
 
@@ -14,7 +14,7 @@
     {
       packages = each (pkgs: {
         default = pkgs.buildGoModule {
-          pname = "bean-delivery-host";
+          pname = "bean-courier";
           version = self.shortRev or "dirty";
           src = self;
           # The NAR hash of the folder that `go mod vendor` writes, with
@@ -28,7 +28,7 @@
           # make check runs them.
           doCheck = false;
           meta.license = pkgs.lib.licenses.asl20;
-          meta.mainProgram = "bean-delivery-host";
+          meta.mainProgram = "bean-courier";
         };
       });
     };
