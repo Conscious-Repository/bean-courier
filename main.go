@@ -7,9 +7,11 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -18,8 +20,13 @@ import (
 func main() {
 	listen := flag.String("listen", "127.0.0.1:8080", "the address to listen on")
 	public := flag.String("public", "", "the public address, ws:// or wss://, a name, an optional port, and no path")
-	secretFile := flag.String("secret-file", "", "the file that holds the secret")
-	state := flag.String("state", "", "the folder of the state")
+	// Under systemd, the credential and the state folder are the defaults.
+	secret := ""
+	if d := os.Getenv("CREDENTIALS_DIRECTORY"); d != "" {
+		secret = d + "/secret"
+	}
+	secretFile := flag.String("secret-file", secret, "the file that holds the secret")
+	state := flag.String("state", os.Getenv("STATE_DIRECTORY"), "the folder of the state")
 	flag.Parse()
 	if err := run(*listen, *public, *secretFile, *state); err != nil {
 		fmt.Fprintln(os.Stderr, "bean-courier:", err)
@@ -31,10 +38,19 @@ func run(listen, public, secretFile, state string) error {
 	if public == "" || secretFile == "" || state == "" {
 		return fmt.Errorf("-public, -secret-file and -state are each needed")
 	}
-	// A file that every user can read is refused. systemd's credential is
-	// 0440, owned by root, with an ACL for the service's own user.
-	if fi, err := os.Stat(secretFile); err != nil || fi.Mode().Perm()&0o007 != 0 {
-		return fmt.Errorf("the secret file can be read by every user: chmod 600 it")
+	// A secret file is for its owner only. systemd's credential is 0440,
+	// owned by root, with an ACL for the service's own user: in the folder
+	// of credentials, a group may read.
+	fi, err := os.Stat(secretFile)
+	if err != nil {
+		return fmt.Errorf("the secret file is not there: %s", secretFile)
+	}
+	mask := fs.FileMode(0o077)
+	if d := os.Getenv("CREDENTIALS_DIRECTORY"); d != "" && filepath.Dir(secretFile) == filepath.Clean(d) {
+		mask = 0o007
+	}
+	if fi.Mode().Perm()&mask != 0 {
+		return fmt.Errorf("others can read the secret file: chmod 600 it")
 	}
 	b, err := os.ReadFile(secretFile)
 	if err != nil {

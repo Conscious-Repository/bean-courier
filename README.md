@@ -56,7 +56,7 @@ shasum -a 256 bean-courier
 
 The same commit, Go and system build the same bytes. That was seen twice on one machine, and not across machines.
 
-With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4, the toolchain of `go.mod`. Two builds of one commit give the same bytes.
+With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4, the toolchain of `go.mod`. Two builds of one commit gave the same bytes on one machine. CI builds twice too.
 
 ## Make the secret
 
@@ -91,7 +91,7 @@ bean-courier -listen 127.0.0.1:8080 -public wss://delivery.example.org -secret-f
 
 `deploy/` holds a systemd unit and a release script, in the pattern of AION's stele. A release is a read-only folder per commit, under `/srv/bean-courier/releases/`. A drop-in names the live one.
 
-Once, on the server:
+Once, on the server, from a checkout of this repository there. The port and the address are examples: choose yours.
 
 ```bash
 sudo cp deploy/bean-courier.service /etc/systemd/system/
@@ -103,24 +103,40 @@ sudo systemctl daemon-reload
 sudo systemctl enable bean-courier
 ```
 
-For each release, on a machine with Nix and this repository:
+On a server, the secret is in `/etc/bean-courier/secret`, which only root can read. So the commands of this README that read `secret` need `sudo cat /etc/bean-courier/secret` there.
+
+For each release, on a machine with this repository:
 
 ```bash
 COURIER_HOST=<the server, as ssh names it> COURIER_HTTPS=https://delivery.example.org deploy/release.sh <commit>
 ```
 
+That machine needs Nix with flakes on, `sha256sum`, and ssh to the server with a key or an agent. Nix must build for the server's system, `x86_64-linux` unless `COURIER_SYSTEM` says otherwise. A Mac needs a Linux builder for that. The server needs sudo with no password, `curl` and `sha256sum`. The script checks each of these first. Its header names its other settings.
+
 - It builds the commit with Nix, stages the program, and checks its hash on the server.
 - Only then does it switch the drop-in, restart the service, and check for 403 at the loopback and at the public address.
 - It prints the hash for the public statement.
-- To go back, run it with the commit before.
+- To go back, run it with the commit before. Its folder is used again, after a check of its hash. Nix builds that commit again for the check, so it must still build.
+- A commit that is live already is checked again, not switched.
+- Each old drop-in is kept in `/srv/bean-courier/operator/`.
+
+To see it run, and to read its counts:
+
+```bash
+systemctl status bean-courier
+journalctl -u bean-courier
+```
+
+A new secret takes effect with `sudo systemctl restart bean-courier`.
 
 Notes on the unit:
 
-- The service runs as a user that systemd makes for it, with no capabilities and a read-only system. `systemd-analyze security` rates it 1.3.
-- Its state folder is `/var/lib/private/bean-courier`, mode 0700.
-- The secret reaches it as a credential. The program refuses a secret file that every user can read.
+- The service runs as a user that systemd makes for it, with no capabilities and a read-only system. `systemd-analyze security` rated it 1.3, on systemd 255.
+- Its state folder is `/var/lib/private/bean-courier`, mode 0700. systemd gives each file there to the service's user at each start.
+- The secret reaches it as a credential, and the state folder by its environment. The program refuses a secret file that every user can read.
 - `/srv` must allow programs to run. `/run` does not on Ubuntu.
 - On Linux the program reads each file with `O_NOATIME`, so a fetch leaves no time of access. Elsewhere, mount the state folder with `noatime`.
+- `InaccessiblePaths=-/shared` hides AION's shared folder. Where there is none, it does nothing.
 
 ## The end of TLS
 

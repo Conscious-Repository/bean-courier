@@ -2,7 +2,8 @@
 # /etc/systemd/system. Two drop-ins complete it:
 #   10-site.conf     the operator's: COURIER_LISTEN and COURIER_PUBLIC
 #   20-release.conf  the release script's: the live release
-# The secret is a credential, from a file that only root can read.
+# The secret is a credential, from a file that only root can read. The
+# program takes it, and the state folder, from its environment.
 [Unit]
 Description=bean-courier: a relay and a blob store for bean's delivery
 After=network-online.target
@@ -24,6 +25,7 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
+# AION's shared folder. Where there is none, this does nothing.
 InaccessiblePaths=-/shared
 ProtectKernelTunables=yes
 ProtectKernelModules=yes

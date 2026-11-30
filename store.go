@@ -113,7 +113,8 @@ func (s *Store) put(final string, data []byte) error {
 	return err
 }
 
-// readFile reads a wrap with no change of its time of access.
+// readFile reads a wrap, and readDir a folder, with no change of the
+// time of access. So a fetch leaves no time on the disk (section 11.1).
 func readFile(path string) ([]byte, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|noatime, 0)
 	if err != nil {
@@ -121,6 +122,16 @@ func readFile(path string) ([]byte, error) {
 	}
 	defer f.Close()
 	return io.ReadAll(f)
+}
+
+func readDir(path string) []os.DirEntry {
+	f, err := os.OpenFile(path, os.O_RDONLY|noatime, 0)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	ents, _ := f.ReadDir(-1)
+	return ents
 }
 
 func syncDir(dir string) {
@@ -154,9 +165,9 @@ func (s *Store) AddWrap(p, id string, exp int64, raw []byte) (bool, string) {
 // newest first (R7, R8). p is the key of an AUTH, so it has the form of
 // hex64. A wrap is renamed into place whole, so it is read with no lock,
 // and the caller reads each file that it sends.
-func (s *Store) Wraps(p string, since, until int64, limit int) []string {
+func (s *Store) Wraps(p string, since, until int64, limit int) []stored {
 	now := s.now().Unix()
-	ents, _ := os.ReadDir(s.path("wraps", p))
+	ents := readDir(s.path("wraps", p))
 	var got []stored
 	for _, e := range ents {
 		if dated(wrapName, e.Name()) <= now {
@@ -178,11 +189,7 @@ func (s *Store) Wraps(p string, since, until int64, limit int) []string {
 		}
 		return got[i].path < got[j].path
 	})
-	var out []string
-	for i := 0; i < len(got) && i < limit; i++ {
-		out = append(out, got[i].path)
-	}
-	return out
+	return got[:min(limit, len(got))]
 }
 
 // Reserve holds room for an upload of n bytes (B9).
@@ -243,7 +250,7 @@ func dated(re *regexp.Regexp, name string) int64 {
 
 // records reads the uploads of a hash on record. The lock is held.
 func (s *Store) uploads(hash string) []record {
-	ents, _ := os.ReadDir(s.path("uploads", hash))
+	ents := readDir(s.path("uploads", hash))
 	var out []record
 	for _, e := range ents {
 		if d := dated(recordName, e.Name()); d >= 0 {

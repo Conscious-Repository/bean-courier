@@ -212,8 +212,8 @@ func (c *conn) req(args []json.RawMessage) {
 		c.send("CLOSED", id, "restricted: ask for kind 1059 by the p tag of your own key after AUTH")
 		return
 	}
-	for _, path := range c.h.store.Wraps(c.who, since, until, limit) {
-		if raw, err := readFile(path); err == nil { // the sweep may have taken it
+	for _, w := range c.h.store.Wraps(c.who, since, until, limit) {
+		if raw, err := readFile(w.path); err == nil { // the sweep may have taken it
 			c.send("EVENT", id, json.RawMessage(raw))
 		}
 	}

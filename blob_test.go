@@ -596,9 +596,16 @@ func TestG2SecretFile(t *testing.T) {
 	if err := run("256.0.0.1:1", "ws://127.0.0.1:1", p, stateDir(t)); err == nil || !strings.Contains(err.Error(), "chmod 600") {
 		t.Fatalf("a secret file that every user can read: %v", err)
 	}
-	// systemd's credential is 0440: that is taken, and the listener fails.
+	if err := run("256.0.0.1:1", "ws://127.0.0.1:1", p+".none", stateDir(t)); err == nil || !strings.Contains(err.Error(), "not there") {
+		t.Fatalf("no secret file: %v", err)
+	}
+	// A group may read it in systemd's folder of credentials, and nowhere else.
 	os.Chmod(p, 0o440)
+	if err := run("256.0.0.1:1", "ws://127.0.0.1:1", p, stateDir(t)); err == nil || !strings.Contains(err.Error(), "chmod 600") {
+		t.Fatalf("a secret file of mode 0440 outside the credentials: %v", err)
+	}
+	t.Setenv("CREDENTIALS_DIRECTORY", filepath.Dir(p))
 	if err := run("256.0.0.1:1", "ws://127.0.0.1:1", p, stateDir(t)); err == nil || strings.Contains(err.Error(), "chmod 600") {
-		t.Fatalf("a secret file of mode 0440: %v", err)
+		t.Fatalf("a credential of mode 0440: %v", err)
 	}
 }

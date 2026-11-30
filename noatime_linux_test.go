@@ -10,7 +10,8 @@ import (
 )
 
 // The disk keeps no time of a fetch: a GET of a blob and a request for a
-// wrap leave each file's time of access as it was. The time of access is
+// wrap leave the time of access of each file, and of each folder that they
+// list, as it was. The time of access is
 // set before its time of change, so relatime would move it on a read.
 func TestNoAtimeLinux(t *testing.T) {
 	f := start(t, testLimits(), "")
@@ -19,7 +20,11 @@ func TestNoAtimeLinux(t *testing.T) {
 	f.put(sk, b)
 	f.dial().publish(wrap(t, pk, f.clk.unix()+3600, f.clk.unix()))
 	old := time.Unix(1_000_000_000, 0)
-	paths := []string{filepath.Join(f.dir, "blobs", hashOf(b)), filepath.Join(f.dir, f.files("wraps")[0])}
+	w := filepath.Join(f.dir, f.files("wraps")[0])
+	paths := []string{
+		filepath.Join(f.dir, "blobs", hashOf(b)), w,
+		filepath.Join(f.dir, "uploads", hashOf(b)), filepath.Dir(w),
+	}
 	for _, p := range paths {
 		if err := os.Chtimes(p, old, time.Now()); err != nil {
 			t.Fatal(err)

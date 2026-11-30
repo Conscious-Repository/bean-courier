@@ -4,9 +4,14 @@
 PY ?= python3
 DOCS = README.md docs/PEER.md docs/DECISIONS.md
 
-.PHONY: check fmt vet test prose build nak guards
+.PHONY: check fmt vet lines test prose build nak guards
 
-check: fmt vet test prose
+check: fmt vet lines test prose
+
+# The relay and the file store stay small: at most 560 lines with no
+# blank line and no comment (DECISIONS 3 and 14).
+lines:
+	@n=$$(cat relay.go store.go | grep -v '^[[:space:]]*$$' | grep -v '^[[:space:]]*//' | wc -l | tr -d ' '); echo "relay.go and store.go: $$n lines"; [ $$n -le 560 ] || { echo "past 560: ask the owner"; exit 1; }
 
 fmt:
 	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt:"; echo "$$out"; exit 1; fi
