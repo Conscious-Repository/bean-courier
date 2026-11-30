@@ -1,11 +1,13 @@
 # make check runs every check that a commit needs. make nak plays the
 # calls of bean's delivery client against the program on loopback (needs
 # nak and curl). make guards takes each guard out and sees its test fail.
+# make cross runs trial 1's send and receive against bean-deliver, through
+# the program on loopback (needs nak, curl and bean's run.sh).
 PY ?= python3
 CLIENT = cmd/bean-deliver
 DOCS = README.md docs/PEER.md docs/DECISIONS.md $(CLIENT)/README.md
 
-.PHONY: check fmt vet lines test client same prose build nak guards
+.PHONY: check fmt vet lines test client same prose build nak guards cross
 
 check: fmt vet lines test client same prose
 
@@ -29,6 +31,7 @@ test:
 # loopback.
 client:
 	cd $(CLIENT) && go vet ./...
+	cd $(CLIENT) && go vet -tags cross ./...
 	cd $(CLIENT) && go test -race -count=1 ./...
 	cd $(CLIENT) && go mod tidy -diff
 	@if command -v govulncheck >/dev/null; then cd $(CLIENT) && govulncheck ./...; else echo "govulncheck is not installed: the client's scan is skipped"; fi
@@ -53,3 +56,9 @@ nak:
 
 guards:
 	$(PY) -I tools/guards.py
+
+# The cross test with trial 1 (DECISIONS 18). It is not in CI: it needs
+# nak, and bean beside this repository, or BEAN_RUN.
+BEAN_RUN ?= $(CURDIR)/../bean/examples/delivery/run.sh
+cross:
+	cd $(CLIENT) && BEAN_RUN=$(BEAN_RUN) go test -tags cross -count=1 -run '^TestCross$$' -v .

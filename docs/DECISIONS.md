@@ -223,5 +223,10 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **What is not built or not checked.** Nothing ran on Linux. The flake was not built: no Nix here. No real terminal ran a prompt: each test gives its answers to `run`.
    - The limit of 10 seconds to connect has no test: on loopback a connection is made at once. A review reads it.
    - `me` still takes an address with no check of its checksum, as the scope's 3.7 says. CI still runs no `govulncheck`.
-   - The cross test with trial 1 is the next commit, and its own entry line.
+   - **The cross test with trial 1.** `make cross` runs it, outside CI, since it needs `nak` and bean's `run.sh`. It takes `run.sh`'s functions as they are, as `tools/nak.sh` does.
+   - `run.sh`'s `receive` read what this client's `send` sent, and this client's `receive` read what `run.sh`'s `send` sent. Each file had the right SHA-256.
+   - It ran once with nak 0.22.3, on macOS, against the host of this tree on loopback.
+   - On macOS, `nak` takes no root of a test, so `run.sh` speaks plain `ws` and `http` to the host. This client speaks through a small end of TLS before it.
+   - An AUTH names the address that the host gives out. So the host runs with `run.sh`'s address while `run.sh` reads and sends.
+   - Then it starts again on the same state, with the address of TLS, while this client reads. Neither side was changed for the test.
 
