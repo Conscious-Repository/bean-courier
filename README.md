@@ -56,7 +56,7 @@ shasum -a 256 bean-courier
 
 The same commit, Go and system build the same bytes. That was seen twice on one machine, and not across machines.
 
-With Nix, `nix build` uses `flake.nix`. That file was written on a machine without Nix and was never built. See entry 7 of the decisions.
+With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4, the toolchain of `go.mod`. Two builds of one commit give the same bytes.
 
 ## Make the secret
 
@@ -86,6 +86,41 @@ bean-courier -listen 127.0.0.1:8080 -public wss://delivery.example.org -secret-f
 - A `server` tag in an authorization must name the host of `-public`.
 - `SIGTERM` closes each socket with the code for a restart, then stops.
 - The state folder must be for its owner only. The program holds a lock on it, so a second program on the same folder refuses to start.
+
+## Run it as a service
+
+`deploy/` holds a systemd unit and a release script, in the pattern of AION's stele. A release is a read-only folder per commit, under `/srv/bean-courier/releases/`. A drop-in names the live one.
+
+Once, on the server:
+
+```bash
+sudo cp deploy/bean-courier.service /etc/systemd/system/
+sudo install -d -m 0700 /etc/bean-courier
+sudo sh -c 'umask 077; python3 -c "import base64, secrets; print(base64.b32encode(secrets.token_bytes(20)).decode().lower()[:26])" > /etc/bean-courier/secret'
+sudo mkdir -p /etc/systemd/system/bean-courier.service.d
+printf '%s\n' '[Service]' 'Environment=COURIER_LISTEN=127.0.0.1:8782 COURIER_PUBLIC=wss://delivery.example.org' | sudo tee /etc/systemd/system/bean-courier.service.d/10-site.conf
+sudo systemctl daemon-reload
+sudo systemctl enable bean-courier
+```
+
+For each release, on a machine with Nix and this repository:
+
+```bash
+COURIER_HOST=<the server, as ssh names it> COURIER_HTTPS=https://delivery.example.org deploy/release.sh <commit>
+```
+
+- It builds the commit with Nix, stages the program, and checks its hash on the server.
+- Only then does it switch the drop-in, restart the service, and check for 403 at the loopback and at the public address.
+- It prints the hash for the public statement.
+- To go back, run it with the commit before.
+
+Notes on the unit:
+
+- The service runs as a user that systemd makes for it, with no capabilities and a read-only system. `systemd-analyze security` rates it 1.3.
+- Its state folder is `/var/lib/private/bean-courier`, mode 0700.
+- The secret reaches it as a credential. The program refuses a secret file that every user can read.
+- `/srv` must allow programs to run. `/run` does not on Ubuntu.
+- On Linux the program reads each file with `O_NOATIME`, so a fetch leaves no time of access. Elsewhere, mount the state folder with `noatime`.
 
 ## The end of TLS
 
@@ -138,7 +173,7 @@ uploads/<hash>/<hour of death>-<key>
 tmp/
 ```
 
-- Mount it with `noatime`, so the disk keeps no time of a fetch.
+- On Linux the program reads with `O_NOATIME`. Elsewhere, mount it with `noatime`, so the disk keeps no time of a fetch.
 - Keep it out of each backup and snapshot. A backup keeps a package past its 7 days.
 - A file is written, synced and renamed before the answer goes out.
 - Deleted means unlinked, not wiped.
@@ -182,9 +217,9 @@ make nak
 
 `make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
 
-## Not here yet
+## Not here
 
-The NixOS module, the example file of the virtual machine and the start script come in a later step. So does a deployment.
+A NixOS module and a virtual machine wait for a second real case. See entry 12 of the decisions.
 
 ## License
 
