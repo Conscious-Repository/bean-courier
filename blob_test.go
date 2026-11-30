@@ -486,26 +486,39 @@ func TestB4EarlyEnd(t *testing.T) {
 	f.noFile()
 }
 
+// pipes is a listener of net.Pipe connections, which hold no buffer: a
+// write waits until the other end reads, on every system.
+type pipes chan net.Conn
+
+func (p pipes) Accept() (net.Conn, error) {
+	c, ok := <-p
+	if !ok {
+		return nil, net.ErrClosed
+	}
+	return c, nil
+}
+func (p pipes) Close() error   { return nil }
+func (p pipes) Addr() net.Addr { return &net.TCPAddr{} }
+func (p pipes) dial() net.Conn { a, b := net.Pipe(); p <- b; return a }
+
 // B5: a fetch that takes no bytes ends, so it holds no file for ever.
 func TestB5SlowFetch(t *testing.T) {
 	lim := testLimits()
 	lim.UpIdle = 300 * time.Millisecond
 	f := start(t, lim, "")
 	sk, _ := newKey()
-	b := random(8 << 20)
+	b := random(1 << 20)
 	f.put(sk, b)
-	c, err := net.Dial("tcp", f.addr)
-	if err != nil {
-		t.Fatal(err)
-	}
+	ln := make(pipes)
+	go server(f.h, lim).Serve(ln)
+	c := ln.dial()
 	defer c.Close()
-	c.(*net.TCPConn).SetReadBuffer(4096)
 	fmt.Fprintf(c, "GET /%s/%s HTTP/1.1\r\nHost: x\r\n\r\n", testSecret, hashOf(b))
-	time.Sleep(2 * time.Second)
+	time.Sleep(time.Second)
 	c.SetReadDeadline(time.Now().Add(5 * time.Second))
 	n, _ := io.Copy(io.Discard, c)
 	if n >= int64(len(b)) {
-		t.Fatalf("a fetch that read nothing for 2 seconds got all %d bytes", n)
+		t.Fatalf("a fetch that read nothing for a second got all %d bytes", n)
 	}
 }
 

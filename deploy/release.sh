@@ -16,7 +16,7 @@
 #
 # It runs on a machine with Nix and this repository. The server needs
 # sudo for the operator, systemd, curl and sha256sum. Settings:
-#   COURIER_HOST      the server, as ssh names it (needed)
+#   COURIER_HOST      the server, as ssh names it, or "local" (needed)
 #   COURIER_KEY       an ssh key for it (optional)
 #   COURIER_HTTPS     the public address, https://<name>, for step 4 (optional)
 #   COURIER_UNIT      the unit (default bean-courier)
@@ -32,7 +32,9 @@ unit=${COURIER_UNIT:-bean-courier}
 base=${COURIER_BASE:-/srv/bean-courier}
 dropin=${COURIER_UNITDIR:-/etc/systemd/system}/$unit.service.d/20-release.conf
 rel=$base/releases/$commit
-run() { ssh -o BatchMode=yes -o ConnectTimeout=10 ${COURIER_KEY:+-i "$COURIER_KEY"} "$host" "$@"; }
+run() {
+  if [ "$host" = local ]; then bash -c "$1"; else ssh -o BatchMode=yes -o ConnectTimeout=10 ${COURIER_KEY:+-i "$COURIER_KEY"} "$host" "$1"; fi
+}
 
 # 0. Build. The hash of this build goes into the public statement.
 out=$(nix build --no-link --print-out-paths "git+file://$repo?rev=$commit")

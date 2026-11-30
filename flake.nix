@@ -1,10 +1,10 @@
 {
-  # Not built yet: Nix was not on the machine that wrote this file. See
-  # docs/DECISIONS.md, entry 7. The first build with Nix checks vendorHash
-  # and writes flake.lock, which pins nixpkgs and so the Go toolchain.
+  # flake.lock pins nixpkgs, and so the Go that builds the program. That Go
+  # is the toolchain of go.mod, which the tests and CI use. See
+  # docs/DECISIONS.md, entry 13.
   description = "bean-courier: a relay and a blob store for bean's delivery, behind one secret path";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs = { self, nixpkgs }:
     let
@@ -17,9 +17,8 @@
           pname = "bean-courier";
           version = self.shortRev or "dirty";
           src = self;
-          # The NAR hash of the folder that `go mod vendor` writes, with
-          # Go 1.27.4. It was computed without Nix. A mismatch makes the
-          # build stop and print the right hash.
+          # The NAR hash of the folder that `go mod vendor` writes. A
+          # change of a module makes the build stop and print the new one.
           vendorHash = "sha256-qPWhXzlW8OHz0SK4XV/1ticVqF+65wL0MtKoJlcON9c=";
           env.CGO_ENABLED = "0";
           env.GOTOOLCHAIN = "local";
