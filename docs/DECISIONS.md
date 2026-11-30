@@ -204,7 +204,14 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **What its tests show.** A made-up host plays a blob store and a relay on one address, and misbehaves on demand. It holds each row above with its own words.
    - Recorded frames and answers in `testdata` play an outage, a timeout, a replay and each refusal of the relay. The keys are made up, and the clock is the recording's.
    - The test of the path now also takes a package back through the host. The client's tests pass under `-race -count=3`, in about a minute here.
-   - **Each guard taken out.** The next commit holds that, in `tools/guards.py`.
+   - **Each guard taken out.** `tools/guards.py` now holds 102 guards of the client, each with its edit and its test. `make guards` takes each out, and each test fails.
+   - That holds each guard that entry 17 named with no test, but four. Each of the four is below.
+   - Two fail no test alone. `os.SameFile` in `send` catches a swap between the look and the open, and no test stages one.
+   - The one `p` tag of a wrap is held only together with the count of its tags. Both stay.
+   - Two were cut, since no test could fail without them. A layer that opens is shorter than its wrap, so its own cap of 64 KiB never bit.
+   - The second check of the person's own key at `contact add` repeated `delivery.pub`, which `openKey` holds to the key.
+   - Three limits of time first failed no test alone: a header, TLS and no progress. Each has a test now where no other limit stands behind it.
+   - The least version of TLS is held by a test that reads the transport, as N2 is. Go's own floor for a client is 1.2 too.
    - **Where it left the scope.** Each is the author's, and the owner's to overrule.
    - (a) `receive` exits 1 when any notice was refused or not fetched. The scope's 3.3 says exit 0 for a whole answer. The brief and entry 17 asked for a code that says something failed.
    - (b) A notice that went out with no answer is not taken back, as 3.11 says for a timeout. S13 says to take back when the relay does not take it.
