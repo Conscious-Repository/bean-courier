@@ -8,10 +8,12 @@ must then fail. The script applies the edits, runs that test, and puts
 the file back. It exits 1 if a test passes without its guard, if a
 mutation does not build, or if an edit does not find its text.
 """
+import platform
 import subprocess
 import sys
 
-# (name, test, [(file, old, new), ...])
+# (name, test, [(file, old, new), ...]). A test whose name ends in
+# "Linux" runs on Linux only, and elsewhere its guard is skipped.
 GUARDS = [
     ("G1 the compare of the secret", "TestG1Gate",
      [("host.go", "subtle.ConstantTimeCompare([]byte(first), h.secret) == 1", "subtle.ConstantTimeCompare([]byte(first), h.secret) >= 0")]),
@@ -199,6 +201,8 @@ GUARDS = [
      [("store.go", "		records += kept[d.Name()]\n", "		records += 0 * kept[d.Name()]\n")]),
     ("B9 the count of a delete", "TestB9Records",
      [("store.go", "			if r.death > now {\n				s.records--\n			}", "			_ = now")]),
+    ("B5 no time of access", "TestNoAtimeLinux",
+     [("noatime_linux.go", "const noatime = syscall.O_NOATIME", "const noatime = syscall.O_NOATIME * 0")]),
     ("B11 no colon", "TestB6Delete",
      [("blob.go", '"only a key that uploaded this blob can delete it"', '"forbidden: only a key that uploaded this blob can delete it"')]),
     ("B11 the words in X-Reason", "TestB2B3Hash",
@@ -222,6 +226,9 @@ def main(argv):
     bad = 0
     for name, test, edits in GUARDS:
         if want and not any(w in name for w in want):
+            continue
+        if test.endswith("Linux") and platform.system() != "Linux":
+            print("%-8s %-44s %s" % ("skipped", name, test))
             continue
         saved = {}
         ok = True

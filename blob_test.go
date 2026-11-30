@@ -276,8 +276,8 @@ func TestB8Sweep(t *testing.T) {
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("after the sweep:\n%v\nwant\n%v", got, want)
 	}
-	if f.h.store.blobs != 1 || f.h.store.bytes != 10 || f.h.store.wraps != 0 {
-		t.Fatalf("counts %d %d %d", f.h.store.blobs, f.h.store.bytes, f.h.store.wraps)
+	if len(f.files("blobs")) != 1 || f.h.store.bytes != 10 || f.h.store.wraps != 0 {
+		t.Fatalf("counts %d %d %d", len(f.files("blobs")), f.h.store.bytes, f.h.store.wraps)
 	}
 }
 

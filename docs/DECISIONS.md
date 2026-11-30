@@ -78,3 +78,11 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Its home on GitHub is `Conscious-Repository/bean-delivery-host`, the module path already. He makes the repository and pushes. It stays private until he says otherwise.
 
 11. **The name is `bean-courier` (2026-11-29).** He wrote: "rename bean-courier". So the repository, the folder, the module path, the program and the flake take that name. The module path is `github.com/Conscious-Repository/bean-courier`, and so is its home on GitHub. Entries 1 to 10 keep the old name, `bean-delivery-host`, as history.
+
+12. **Where AION runs it, and what step 3 is (2026-11-29).** He was told: the courier is AION infrastructure, so it belongs on the lab's shared box, run as stele runs. He was asked: "Run the courier on lab-apps the way stele runs?" He answered: "Yes, like stele".
+   - It narrows section 11.5 of the scope. The NixOS module, the example file of the virtual machine and the NixOS test wait for a second real case. The shared box is not NixOS.
+   - Step 3 is then the pattern of stele. A systemd unit with a user of its own and no capabilities. A read-only folder for each release, named by its commit. A drop-in that names the live release. A script that releases, checks, and goes back. A tunnel of its own.
+   - The flake builds the program that a release puts live. The public statement names the commit and the hash of that build.
+   - The generic part lives here: the unit, the release script and the steps of the README. AION's deployment lives in aion: the tunnel, the name and the record of each release.
+   - The cost. Each teammate with root on the shared box can read what the courier holds. So can the operator of the machine under it. That is the secret, the readers' delivery keys, the upload keys and the sealed bytes. So they can tie a sender to a reader. The seal still protects each package. Item 1 of the public statement names them.
+   - A release needs sudo on the shared box. It is the owner's act, as for stele.

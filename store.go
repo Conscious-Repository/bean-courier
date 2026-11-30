@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -42,7 +43,6 @@ type Store struct {
 
 	mu      sync.RWMutex
 	wraps   int   // wrap files
-	blobs   int   // blob files
 	records int   // live uploads on record
 	bytes   int64 // the size of all blob files
 	held    int64 // the stated length of each upload in flight
@@ -113,6 +113,16 @@ func (s *Store) put(final string, data []byte) error {
 	return err
 }
 
+// readFile reads a wrap with no change of its time of access.
+func readFile(path string) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|noatime, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
+}
+
 func syncDir(dir string) {
 	if d, err := os.Open(dir); err == nil {
 		d.Sync()
@@ -153,7 +163,7 @@ func (s *Store) Wraps(p string, since, until int64, limit int) []string {
 			continue
 		}
 		path := s.path("wraps", p, e.Name())
-		raw, err := os.ReadFile(path)
+		raw, err := readFile(path)
 		var t struct {
 			At int64 `json:"created_at"`
 		}
@@ -207,7 +217,6 @@ func (s *Store) Commit(tmp, hash, key string, n int64) error {
 			return err
 		}
 		syncDir(filepath.Dir(blob))
-		s.blobs++
 		s.bytes += n
 	}
 	now := s.now().Unix()
@@ -261,7 +270,7 @@ func (s *Store) Open(hash string) (*os.File, int64) {
 	if !s.live(hash) {
 		return nil, 0
 	}
-	f, err := os.Open(s.path("blobs", hash))
+	f, err := os.OpenFile(s.path("blobs", hash), os.O_RDONLY|noatime, 0)
 	if err != nil {
 		return nil, 0
 	}
@@ -291,7 +300,6 @@ func (s *Store) Delete(hash, key string) (mine, any bool) {
 	}
 	if mine && !s.live(hash) {
 		if fi, err := os.Stat(s.path("blobs", hash)); err == nil && os.Remove(s.path("blobs", hash)) == nil {
-			s.blobs--
 			s.bytes -= fi.Size()
 		}
 		os.RemoveAll(s.path("uploads", hash))
@@ -342,7 +350,7 @@ func (s *Store) Sweep(start bool) {
 		}
 		records += kept[d.Name()]
 	}
-	s.blobs, s.bytes, s.records = blobs, bytes, records
+	s.bytes, s.records = bytes, records
 	s.log.Printf("sweep: removed %d wraps and %d blobs, holds %d wraps, %d blobs, %d bytes", gone, dropped, s.wraps, blobs, bytes)
 }
 

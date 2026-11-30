@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -214,7 +213,7 @@ func (c *conn) req(args []json.RawMessage) {
 		return
 	}
 	for _, path := range c.h.store.Wraps(c.who, since, until, limit) {
-		if raw, err := os.ReadFile(path); err == nil { // the sweep may have taken it
+		if raw, err := readFile(path); err == nil { // the sweep may have taken it
 			c.send("EVENT", id, json.RawMessage(raw))
 		}
 	}

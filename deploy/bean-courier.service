@@ -1,0 +1,49 @@
+# bean-courier as a systemd service. Install it once into
+# /etc/systemd/system. Two drop-ins complete it:
+#   10-site.conf     the operator's: COURIER_LISTEN and COURIER_PUBLIC
+#   20-release.conf  the release script's: the live release
+# The secret is a credential, from a file that only root can read.
+[Unit]
+Description=bean-courier: a relay and a blob store for bean's delivery
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=bean-courier
+StateDirectoryMode=0700
+UMask=0077
+LoadCredential=secret:/etc/bean-courier/secret
+# No release is live until 20-release.conf names one.
+ExecStart=/bin/false
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/shared
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
