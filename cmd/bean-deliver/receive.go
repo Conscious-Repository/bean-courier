@@ -11,13 +11,15 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
 // cmdReceive fetches each new package of a pinned contact (3.5).
 //
-// Lap two holds each row of 3.5 with its test: a safe name for the out
-// folder (R1), the words for a 403, a refused AUTH and a close (R3, R5,
+// The name of the out folder is safe to copy (R1), before any prompt.
+//
+// Lap two holds each row of 3.5 with its test: the words for a 403, a refused AUTH and a close (R3, R5,
 // R6), an answer of 1000 (R8), a count for each class of refusal (R30),
 // the list of shares seen before (R22), the line before the first fetch
 // (R23), and the check for a file before the fetch (R28). Lap one
@@ -29,6 +31,10 @@ func cmdReceive(e *env, args []string) error {
 	out := fs.String("out", "", "")
 	if fs.Parse(args) != nil || fs.NArg() != 0 || *out == "" {
 		return useErr("receive -out <folder>")
+	}
+	// R1: the name goes into the command that the person pastes.
+	if !outForm.MatchString(*out) {
+		return useErr("name the out folder with letters, digits and . _ / + @ - only, and not with - first, so that the printed command is safe to copy. Nothing was fetched")
 	}
 	if fi, err := os.Stat(*out); err != nil || !fi.IsDir() {
 		return useErr("%s is not a folder", *out)
@@ -98,6 +104,9 @@ func cmdReceive(e *env, args []string) error {
 	return nil
 }
 
+// outForm is trial 1's rule for the name of the out folder (R1).
+var outForm = regexp.MustCompile(`^[A-Za-z0-9._/+@][A-Za-z0-9._/+@-]*$`)
+
 // take fetches one package by its hash, checks its size and hash, and
 // writes it as a new file over no file. Only then does the wrap go on
 // seen-wraps, and the share on seen-shares.
@@ -157,7 +166,7 @@ func seenIDs(e *env) (map[string]bool, error) {
 	case os.IsNotExist(err):
 		return m, nil
 	case errors.Is(err, errNoEnd):
-		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Remove that last line, or the file. Without the file, each notice still on the relay is fetched again. Nothing was fetched", e.path(seenWraps))
+		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Remove that last line. Nothing was fetched", e.path(seenWraps))
 	case err != nil:
 		return nil, fmt.Errorf("%s could not be read. Nothing was fetched", e.path(seenWraps))
 	}

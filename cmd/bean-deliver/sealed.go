@@ -131,11 +131,15 @@ func openPin(e *env, sk, pk, name string) (pin, error) {
 	return pin{name: f[0], delivery: f[1], address: f[2], at: at, words: f[4]}, nil
 }
 
-// openPins opens every pin. One that does not hold stops the command.
+// openPins opens every pin. One that does not hold stops the command. No
+// contacts folder is no pin. A folder that does not read stops it too.
 func openPins(e *env, sk, pk string) ([]pin, error) {
 	ds, err := os.ReadDir(e.path(contactsDir))
-	if err != nil {
+	if os.IsNotExist(err) {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("the folder %s could not be read as a folder of pins", e.path(contactsDir))
 	}
 	var out []pin
 	for _, d := range ds {

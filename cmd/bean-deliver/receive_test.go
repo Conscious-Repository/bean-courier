@@ -150,8 +150,24 @@ func TestTornSeenWraps(t *testing.T) {
 	torn := filepath.Join(p.dir, seenWraps)
 	os.WriteFile(torn, []byte(goodHash+" 1700000000 1700000000\n"+goodHash[:20]), 0o600)
 	asked := len(p.asked)
-	p.refused(torn+" does not read as whole lines: its last line has no end. Remove that last line, or the file. Without the file, each notice still on the relay is fetched again.", nil, "receive", "-out", out)
+	p.refused(torn+" does not read as whole lines: its last line has no end. Remove that last line. Nothing was fetched", nil, "receive", "-out", out)
 	if len(p.asked) != asked {
 		t.Fatal("the client asked for the passphrase")
+	}
+}
+
+// TestOutName holds R1: the name of the out folder goes into the command
+// that the person pastes, so only a safe name is taken, before any
+// prompt.
+func TestOutName(t *testing.T) {
+	p := newPerson(t)
+	p.must([]string{testPass, testPass}, "init")
+	for _, name := range []string{"o;x", "-x", "a b", "in$(touch X)", `in"; echo hi; "`} {
+		asked := len(p.asked)
+		p.ends(2, "name the out folder with letters, digits and . _ / + @ - only, and not with - first, so that the printed command is safe to copy. Nothing was fetched",
+			nil, "receive", "-out", name)
+		if len(p.asked) != asked {
+			t.Fatalf("%q: the client asked for the passphrase", name)
+		}
 	}
 }

@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const usage = `usage: bean-deliver [-dir <folder>] <command>
@@ -123,14 +125,42 @@ func (p *printer) clean(s string) string {
 	return s
 }
 
+// line prints one line. The format is the program's own. Each argument
+// that is a string or an error is shown with safe, so that a name of a
+// file or a folder brings no escape and no new line to the terminal.
 func (p *printer) line(format string, a ...any) {
+	for i, x := range a {
+		switch v := x.(type) {
+		case string:
+			a[i] = safe(v)
+		case error:
+			a[i] = safe(v.Error())
+		}
+	}
 	fmt.Fprintln(p.w, p.clean(fmt.Sprintf(format, a...)))
 }
 
+// safe replaces each rune that is not printable with ?: a control byte, a
+// new line, a format rune such as U+202E, and a byte that is no UTF-8.
+func safe(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, n := utf8.DecodeRuneInString(s)
+		if (r == utf8.RuneError && n == 1) || !unicode.IsPrint(r) {
+			b.WriteByte('?')
+		} else {
+			b.WriteString(s[:n])
+		}
+		s = s[n:]
+	}
+	return b.String()
+}
+
 // ask asks the person through the printer, so that a prompt holds no
-// secret either.
+// secret either. A prompt is one line: it is shown whole with safe, since
+// its callers build it with names in it.
 func (e *env) askFor(prompt string, hidden bool) (string, error) {
-	s, err := e.ask(e.p.clean(prompt), hidden)
+	s, err := e.ask(e.p.clean(safe(prompt)), hidden)
 	if err != nil {
 		return "", terminalErr(err)
 	}

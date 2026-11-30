@@ -1,8 +1,10 @@
 # bean-deliver
 
+This build is a test of the path between two peers: do not send a real package with it. There is no `take-back`, so a package stays on the host until its 7 days end, and `receive` gives one count for every refusal.
+
 The delivery client of bean, for a peer of a bean-courier host. It moves one sealed package through the host's blob store, and one encrypted notice through its relay. It never runs bean, and it opens no package.
 
-This is lap one of the first cut: the whole path, thin. `send` refuses a file that is not an age file sealed to an address. Do not send a real package with it yet. There is no `take-back` yet, so a package stays on the host until its 7 days end. `receive` gives one count for every refusal, so it does not say why a notice was refused. Lap two brings each refusal with its own words and test, `take-back`, `list`, `help` and `init -plain`. The design is in bean's scope of the delivery client, and in entry 16 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
+This is lap one of the first cut: the whole path, thin. `send` takes only a file that starts as an age file sealed to an address does. It reads the first two lines for that, and not the rest. `receive` does not say why a notice was refused. Lap two brings each refusal with its own words and test, `take-back`, `list`, `help` and `init -plain`. The design is in bean's scope of the delivery client, and in entry 16 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Build
 
@@ -21,11 +23,11 @@ It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it
 | Command | What it does | Terminal |
 |---|---|---|
 | `init` | makes the delivery key, and asks twice for its passphrase | yes |
-| `host` | reads the host's address at a prompt with no echo, and stores it sealed | yes |
+| `host` | reads the host's address at a prompt with no echo, and stores it sealed. A second run replaces the first, and says so | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
-| `send <name> <package> <share id>` | uploads the package, and sends one notice. It refuses a link, and a file that is not an age file sealed to an address | yes |
-| `receive -out <folder>` | fetches each new package of a pinned contact | yes |
+| `send <name> <package> <share id>` | uploads the package, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes |
+| `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first, since the printed command holds it | yes |
 
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it.
 - A passphrase, the address and the words come from the terminal only. No flag, variable or file gives one.
@@ -59,8 +61,11 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 - The sealed line of a pin is `<name> <delivery key> <address> <time of the pin> <eight words>`.
 - After the passphrase the client reads only the sealed lines. It refuses a file whose clear line says another thing, or a pin under another name.
 - To leave is to copy the folder. `nak` reads it, as below. Each line was run with nak 0.22.3 on a made-up key.
-- `nak key decrypt "$(cat delivery.ncryptsec)" '<passphrase>'` prints the key in hex. It takes the passphrase as an argument, so the passphrase shows in the list of processes and in the shell's history.
-- `nak decrypt --sec <key in hex> -p "$(cat delivery.pub)" '<sealed line>'` prints a sealed line in clear.
+- Run them only to leave, at your own terminal, in the folder. Never run them through an assistant: what they print is secret.
+- `nak decrypt --sec "$(cat delivery.ncryptsec)" -p "$(cat delivery.pub)" '<sealed line>'` asks for the passphrase at the terminal, with no echo.
+- It prints the sealed line in clear: the host's secret address, or a pin with the contact's words. The list of processes shows only the sealed key and the sealed line.
+- `nak key decrypt "$(cat delivery.ncryptsec)"` asks for the passphrase the same way, and prints the delivery key itself in hex.
+- Do not give the passphrase as a second argument, or the key in hex to `--sec`. Each then shows in the list of processes and in the shell's history.
 - A lost passphrase means a new delivery key, and a new contact file to each peer.
 - Do not run two commands at once in one folder. There is no lock.
 

@@ -148,6 +148,11 @@ func deliver(t *testing.T, from, to *person, toName, fromWords string, n int) {
 	if !strings.Contains(from.out.String(), "sent: "+fmt.Sprint(n)+" bytes") {
 		t.Fatalf("send says no sent line:\n%s", from.out.String())
 	}
+	// uploads holds one line for the one send, with the upload's key.
+	ups, _ := os.ReadFile(filepath.Join(from.dir, uploadsFile))
+	if ls := strings.Split(strings.TrimSuffix(string(ups), "\n"), "\n"); len(ls) != 1 || !strings.HasPrefix(ls[0], hash+" "+shareID+" "+toName+" ") {
+		t.Fatalf("uploads: %q", ups)
+	}
 
 	in := filepath.Join(to.dir, "in")
 	os.MkdirAll(in, 0o700)

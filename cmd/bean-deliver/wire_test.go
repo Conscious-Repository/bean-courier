@@ -22,6 +22,7 @@ type hand struct {
 	sealTags   nostr.Tags
 	sealSigner string             // the key that signs the seal
 	seal       func(*nostr.Event) // after the seal is signed
+	wrapKind   int
 	wrapTags   nostr.Tags
 	wrap       func(*nostr.Event) // after the wrap is signed
 	raw        func([]byte) []byte
@@ -61,7 +62,7 @@ func (h hand) build(t *testing.T, sender, reader string) []byte {
 		t.Fatal(err)
 	}
 	one := nostr.GeneratePrivateKey()
-	w := nostr.Event{Kind: nostr.KindGiftWrap, CreatedAt: nostr.Timestamp(time.Now().Unix() - 50), Tags: h.wrapTags,
+	w := nostr.Event{Kind: h.wrapKind, CreatedAt: nostr.Timestamp(time.Now().Unix() - 50), Tags: h.wrapTags,
 		Content: encrypt(t, string(sealJSON), rpk, one)}
 	if err := w.Sign(one); err != nil {
 		t.Fatal(err)
@@ -113,7 +114,7 @@ func TestOpenWrap(t *testing.T) {
 		return hand{
 			rumorKind: noticeKind, rumorKey: spk, rumorTags: nostr.Tags{},
 			sealKind: nostr.KindSeal, sealTags: nostr.Tags{{"expiration", e}}, sealSigner: sender,
-			wrapTags: nostr.Tags{{"p", rpk}, {"expiration", e}},
+			wrapKind: nostr.KindGiftWrap, wrapTags: nostr.Tags{{"p", rpk}, {"expiration", e}},
 		}
 	}
 
@@ -123,6 +124,7 @@ func TestOpenWrap(t *testing.T) {
 	}
 
 	cases := map[string]func(*hand){
+		"a wrap of another kind":         func(h *hand) { h.wrapKind = 1 },
 		"a wrap with a wrong id":         func(h *hand) { h.wrap = func(w *nostr.Event) { w.ID = flip(w.ID) } },
 		"a wrap with a wrong signature":  func(h *hand) { h.wrap = func(w *nostr.Event) { w.Sig = flip(w.Sig) } },
 		"a seal with a wrong id":         func(h *hand) { h.seal = func(s *nostr.Event) { s.ID = flip(s.ID) } },

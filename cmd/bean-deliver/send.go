@@ -16,8 +16,9 @@ import (
 // cmdSend uploads one package, reads it back by its hash, and sends one
 // notice (3.4).
 //
-// The package must be a file, and an age file sealed to an address (S3,
-// S4, S5), before any prompt.
+// The package must be a file that starts as an age file sealed to an
+// address does (S3, S4, S5), before any prompt. Only its first two lines
+// are read for that: the rest is not checked.
 //
 // Lap two holds the other rows of 3.4 with their tests: the share id's
 // own words (S2), the record that goes on a failed upload (S11), the
@@ -107,11 +108,12 @@ const (
 	x25519    = "-> X25519 "
 )
 
-// readPackage reads a file of 1 byte to 64 MiB, and holds it to the start
-// of a sealed package (S3, S4, S5). It opens no symbolic link, and refuses
-// a file that changed between the look and the open.
+// readPackage reads a file of 1 byte to 64 MiB, and holds its first two
+// lines to the start of a package sealed to an address (S3, S4, S5). The
+// rest is not checked. It opens no symbolic link, and refuses a file that
+// changed between the look and the open.
 func readPackage(file string) ([]byte, error) {
-	notFile := useErr("%s is not a file: a folder, a link or a device is refused. Nothing was sent", file)
+	notFile := useErr("%s is not a file: a folder, a link or a device is refused. Name the file itself. Nothing was sent", file)
 	fi, err := os.Lstat(file)
 	if err != nil {
 		return nil, useErr("%s could not be read. Nothing was sent", file)

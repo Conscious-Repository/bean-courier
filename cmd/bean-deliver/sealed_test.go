@@ -129,10 +129,50 @@ func TestPinTwice(t *testing.T) {
 	p.refused("nothing was pinned: that delivery key is pinned already, as peer. To pin it under a new name, remove "+p.dir+"/"+contactsDir+"/peer first",
 		[]string{words, testPass}, "contact", "add", "friend", p.dir+"/peer.contact")
 	p.must(nil, "me", "-address", "age1madeupown", "-out", p.dir+"/own.contact")
-	p.refused("nothing was pinned: that is your own delivery key", []string{words, testPass}, "contact", "add", "self", p.dir+"/own.contact")
+	// The person's own key is refused before any prompt.
+	asked := len(p.asked)
+	p.refused("nothing was pinned: that is your own delivery key", nil, "contact", "add", "self", p.dir+"/own.contact")
+	if len(p.asked) != asked {
+		t.Fatal("the client asked before it refused the person's own key")
+	}
 	for _, name := range []string{"friend", "self"} {
 		if _, err := os.Lstat(p.dir + "/" + contactsDir + "/" + name); !os.IsNotExist(err) {
 			t.Errorf("%s was pinned", name)
 		}
 	}
+}
+
+// TestHostReplaced holds that a second host says that it replaced the
+// first.
+func TestHostReplaced(t *testing.T) {
+	p := newPerson(t)
+	p.must([]string{testPass, testPass}, "init")
+	p.must([]string{"https://delivery.example.org/" + madeUpSecret, testPass}, "host")
+	if strings.Contains(p.out.String(), "replaced") {
+		t.Fatalf("the first host says that it replaced one:\n%s", p.out.String())
+	}
+	before := p.out.Len()
+	p.must([]string{"https://other.example.org/" + madeUpSecret, testPass}, "host")
+	if !strings.Contains(p.out.String()[before:], "host: this replaced the address that was on record") {
+		t.Fatalf("the second host:\n%s", p.out.String()[before:])
+	}
+}
+
+// TestContactWords holds the form of the identity words, and a contacts
+// that is not a folder.
+func TestContactWords(t *testing.T) {
+	p := newPerson(t)
+	p.must([]string{testPass, testPass}, "init")
+	_, peer := testKey()
+	c := contactFile{delivery: peer, address: "age1madeup"}
+	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
+	for _, w := range []string{"one two three four five six seven", "one two three Four five six seven eight"} {
+		p.refused("nothing was pinned: the identity words are eight words in lower case", []string{w}, "contact", "add", "peer", p.dir+"/peer.contact")
+		if _, err := os.Lstat(p.dir + "/" + contactsDir + "/peer"); !os.IsNotExist(err) {
+			t.Fatalf("%q: a pin was written", w)
+		}
+	}
+	os.WriteFile(p.dir+"/"+contactsDir, []byte("made-up\n"), 0o600)
+	p.refused("the folder "+p.dir+"/"+contactsDir+" could not be read as a folder of pins",
+		[]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
 }

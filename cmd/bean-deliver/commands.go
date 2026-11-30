@@ -79,10 +79,14 @@ func cmdHost(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
+	_, had := os.Lstat(e.path(hostFile))
 	if err := writeHost(e, sk, pk, a); err != nil {
 		return errors.New("the host file could not be written")
 	}
 	e.p.line("host: %s, sealed to the delivery key in %s", a.shown(), e.path(hostFile))
+	if had == nil {
+		e.p.line("host: this replaced the address that was on record")
+	}
 	return nil
 }
 
@@ -136,6 +140,13 @@ func cmdContact(e *env, args []string) error {
 	c, err := readContact(b)
 	if err != nil {
 		return fmt.Errorf("%s is not a contact file: three members, v, delivery and address, and a delivery key that is a point of the curve", file)
+	}
+	// The person's own key is refused before any prompt, by delivery.pub,
+	// and again below by the key itself.
+	if own, err := e.readPub(); err != nil {
+		return err
+	} else if c.delivery == own {
+		return errors.New("nothing was pinned: that is your own delivery key")
 	}
 	e.p.line("contact: %s has the delivery key %s", name, c.delivery)
 	e.p.line("  and the address %s", c.address)
