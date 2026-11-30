@@ -112,3 +112,29 @@ Each choice where the scope was silent, and each decision of the owner, numbered
 
 15. **The repository is public (2026-11-29).** He made it on GitHub, private, and pushed. CI did not start: GitHub refused the jobs of a private repository for the account's billing. He was told the two ways, and asked: "Make bean-courier public now, so CI runs free?" He answered: "Yes, make it public". So entry 1's "public later" is now. Anyone can rebuild a commit and check the hash that a public statement names. The repository holds made-up secrets only, and no name or path of the lab.
    - Then, two machines. metis built commit `989a741` from the public repository, and CI built it on a runner of GitHub. Both gave SHA-256 `62c4c1b1535ba584cf09a5f72321bbb645c78da64fd933738b0f320b37798cb6`. It is the program of `96b438c` too, since no Go code changed after it.
+
+16. **The delivery client, lap one (2026-11-30).** bean's scope of the client holds the design and two laps of audit. The planning session reports his word on the place: "Yes, in bean-courier". For the other questions he wrote "questions and answer as paragons then proceed", and three reviewers answered them. Then he wrote "Start the build".
+   - **Where it lives.** In `cmd/bean-deliver/`, a Go module of its own. Its path is the host's, with `/cmd/bean-deliver` after it. The root's `go.mod` and `go.sum` stay the same bytes, and so does the host's program.
+   - **Why here.** The client and the host still change together: the receipt, the delete by the reader, a third probe. No stable interface lies between them yet. The day a second host or a second client appears is the day to split.
+   - Neither program links the other, since Go lets no package import a `package main`. The program that holds a key and the program that faces the network stay two.
+   - **What lap one built.** The commands `init`, `host`, `me`, `contact add`, `send` and `receive`. The delivery key in NIP-49, written at work factor 18 and read to 20, its form held before the library reads it.
+   - It also built the sealed lines of `host` and of each pin, and the address in its one form. One strict reader reads the five JSON forms. The three layers of a wrap are the client's own code on `nip44`.
+   - The blob calls are on `net/http`. One transport serves the relay and the blob store: `https` and `wss` only, no proxy, no redirect.
+   - **What its test shows.** It builds the host from the root, and runs it on loopback behind an end of TLS that it makes. Two made-up people run `init` to `receive`, one package of random bytes each way.
+   - Each file that `receive` wrote has the right SHA-256. The host took the wrap with an expiration on both layers, the upload with a `server` tag with no port, and the AUTH.
+   - No line of output, no prompt and no line of the host's log holds the secret. The test runs in about two seconds under the race detector.
+   - **Guards taken out by hand.** The ceiling of 20, the length of the key string, and the clear line of the host file. Also the name in a pin, and the check for UTF-8. Each test failed.
+   - The guard against a member twice did not fail its test at first. A form that counts its members refused the member already. The reader's own test now holds it.
+   - **Where it left the scope.** Each is the author's, and the owner's to overrule.
+   - (a) The key string is held to its form before any prompt, not only before the passphrase. `host` asks for the address first.
+   - (b) The sealed line of a pin holds its name too. So a pin moved to another name is refused.
+   - (c) A rumor must have no tags. The scope asks for five members and the kind only. Trial 1 sends none.
+   - (d) The address in a contact file is `age1` and letters and digits in lower case, so that it is safe to print. The scope checks nothing about it.
+   - (e) The authorization of an upload expires 10 minutes after it is made. The scope is silent on it.
+   - (f) A test writes a key at work factor 4, through a field that `main` leaves at 18. No flag, variable or file reaches it.
+   - (g) `receive` skips a wrap that is on `seen-wraps`, and writes both lists. It reads `seen-shares` for nothing yet.
+   - **Where the scope and the host's code differ.** Nowhere that the client touches. The AUTH, the wrap's tags and bounds, the `server` tag and the length of an upload are as section 2.2 of the scope says.
+   - **Left for lap two.** Each row of 3.4 to 3.6 and 3.11 with its own words and its test, and the tests on recorded exchanges. Also `take-back`, `list`, `help` and `init -plain`.
+   - A send of lap one takes any file of 1 byte to 64 MiB, so that its test can send random bytes. Its README says to send no real package with it yet.
+   - **Not built.** The flake, since this machine has no Nix. It may need `subPackages = [ "." ]`. CI's Nix job shows that at the first push, and nothing is pushed.
+   - A follow-up: an entry in bean's DECISIONS for his words on the place, and for the answers of the reviewers.
