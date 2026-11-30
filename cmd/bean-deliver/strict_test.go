@@ -9,6 +9,27 @@ import (
 
 const goodHash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
+// TestStrictReader holds the reader's own rules, apart from any form:
+// a member twice would else reach a form that counts its members.
+func TestStrictReader(t *testing.T) {
+	if _, err := strictRead([]byte(`{"a":[["b","c"]],"d":"e","f":12}`)); err != nil {
+		t.Fatalf("good JSON is refused: %v", err)
+	}
+	for name, bad := range map[string]string{
+		"a member twice":   `{"a":1,"a":1}`,
+		"bytes after it":   `{"a":1}{}`,
+		"no UTF-8":         "{\"a\":\"\xff\"}",
+		"a bool":           `{"a":true}`,
+		"too deep":         `{"a":[[[[["b"]]]]]}`,
+		"a broken object":  `{"a":1`,
+		"a key that is no": `{1:1}`,
+	} {
+		if _, err := strictRead([]byte(bad)); err == nil {
+			t.Errorf("%s: taken", name)
+		}
+	}
+}
+
 func TestNoticeForm(t *testing.T) {
 	good := `{"v":0,"sha256":"` + goodHash + `","size":4000,"share":"sha256:` + goodHash + `"}`
 	n, err := readNotice([]byte(good))
