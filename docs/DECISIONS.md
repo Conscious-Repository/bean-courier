@@ -136,5 +136,5 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Where the scope and the host's code differ.** Nowhere that the client touches. The AUTH, the wrap's tags and bounds, the `server` tag and the length of an upload are as section 2.2 of the scope says.
    - **Left for lap two.** Each row of 3.4 to 3.6 and 3.11 with its own words and its test, and the tests on recorded exchanges. Also `take-back`, `list`, `help` and `init -plain`.
    - A send of lap one takes any file of 1 byte to 64 MiB, so that its test can send random bytes. Its README says to send no real package with it yet.
-   - **Not built.** The flake, since this machine has no Nix. It may need `subPackages = [ "." ]`. CI's Nix job shows that at the first push, and nothing is pushed.
+   - **The flake.** The machine of the build has no Nix. CI's Nix job failed at the first push: it tried to build the client from the host's module. The flake now has `subPackages = [ "." ]`, and builds the host only. Nix does not build the client.
    - A follow-up: an entry in bean's DECISIONS for his words on the place, and for the answers of the reviewers.
