@@ -323,8 +323,8 @@ func TestPinCase(t *testing.T) {
 	_, other := testKey()
 	c = contactFile{delivery: other, address: "age1madeup"}
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
-	p.refused("the name Bob is taken: "+filepath.Join(p.dir, contactsDir, "bob")+" is there. To unpin, remove that file", nil, "contact", "add", "Bob", contact)
-	p.refused("the name bob is taken: "+filepath.Join(p.dir, contactsDir, "bob")+" is there. To unpin, remove that file", nil, "contact", "add", "bob", contact)
+	p.refused("the name Bob is taken: "+filepath.Join(p.dir, contactsDir, "bob")+" is there. To unpin, the person removes that file", nil, "contact", "add", "Bob", contact)
+	p.refused("the name bob is taken: "+filepath.Join(p.dir, contactsDir, "bob")+" is there. To unpin, the person removes that file", nil, "contact", "add", "bob", contact)
 }
 
 // TestSendNoPoint holds S9: a pin whose key is no point of the curve

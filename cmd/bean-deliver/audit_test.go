@@ -64,7 +64,7 @@ func TestTornUploads(t *testing.T) {
 	path := filepath.Join(p.dir, uploadsFile)
 	os.WriteFile(path, []byte("abc def"), 0o600)
 	asked := len(p.asked)
-	p.refused("send: "+path+" does not read as whole lines: its last line has no end. Look at that line. If it has its five fields, add a line end. Remove it only if it is cut short, and its key is then lost. Nothing was sent", nil, "send", "peer", f, "sha256:"+goodHash)
+	p.refused("send: "+path+" does not read as whole lines: its last line has no end. The person looks at that line. If it has its five fields, they add a line end. They remove it only if it is cut short, and its key is then lost. Nothing was sent", nil, "send", "peer", f, "sha256:"+goodHash)
 	if len(p.asked) != asked || len(si.log) != 0 {
 		t.Fatal("send asked, or reached the host")
 	}
@@ -88,7 +88,7 @@ func TestTornUploads(t *testing.T) {
 	p.refused("list: 7 things on record do not read, as the lines above say", nil, "list")
 	said := p.out.String()[before:]
 	for i := range bad {
-		if !strings.Contains(said, "  upload, line "+strconv.Itoa(i+2)+": does not read. It may hold a key: look at it yourself\n") {
+		if !strings.Contains(said, "  upload, line "+strconv.Itoa(i+2)+": does not read. It may hold a key: the person looks at it\n") {
 			t.Fatalf("list does not name line %d:\n%s", i+2, said)
 		}
 	}
@@ -119,7 +119,7 @@ func TestThereOther(t *testing.T) {
 	os.WriteFile(filepath.Join(out, b.hash+".bean"), []byte("other"), 0o600)
 	p.refused("receive: 1 of 2 notices were refused or not fetched", []string{testPass}, "receive", "-out", out)
 	said := p.out.String()
-	if !strings.Contains(said, "  "+filepath.Join(out, b.hash+".bean")+" is there with other bytes, or is no file. Move it away, and run receive again.\n") {
+	if !strings.Contains(said, "  "+filepath.Join(out, b.hash+".bean")+" is there with other bytes, or is no file. The person moves it away, and runs receive again.\n") {
 		t.Fatalf("the path of a file of other bytes:\n%s", said)
 	}
 	if !strings.Contains(said, `-share <the share id from the sender> "`+filepath.Join(out, a.hash+".bean")+`"`) {
@@ -261,13 +261,14 @@ func TestOtherOK(t *testing.T) {
 func TestHostFileLines(t *testing.T) {
 	p, _, out := inbox(t, "two.frames")
 	p.edit(hostFile, func(s string) string { return s + "a third line\n" })
-	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines. Move it away, then the person runs bean-deliver host again, at their own terminal\n", []string{testPass}, "receive", "-out", out)
+	// Before any prompt, with what was not done.
+	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines, the first the host's name. The person moves it away, then runs bean-deliver host again, at their own terminal. Nothing was fetched\n", nil, "receive", "-out", out)
 	// Two lines past 4 KiB do not read either.
 	p.edit(hostFile, func(s string) string {
 		ls := strings.SplitN(s, "\n", 3)
 		return ls[0] + "\n" + ls[1] + strings.Repeat(" ", 5000) + "\n"
 	})
-	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines.", []string{testPass}, "receive", "-out", out)
+	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines", nil, "receive", "-out", out)
 }
 
 // TestOutcomeWords holds that each outcome starts with its fixed word,

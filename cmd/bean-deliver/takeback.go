@@ -45,7 +45,7 @@ func (e *env) badLines(bad []int) []string {
 	if len(bad) == 0 {
 		return nil
 	}
-	return []string{fmt.Sprintf("Lines %s of %s do not read. One may hold the key of an upload, which no command can use. Look at them yourself.", joinInts(bad), e.path(uploadsFile))}
+	return []string{fmt.Sprintf("Lines %s of %s do not read. One may hold the key of an upload, which no command can use. The person looks at them.", joinInts(bad), e.path(uploadsFile))}
 }
 
 func joinInts(ns []int) string {
@@ -118,9 +118,15 @@ func cmdTakeBack(e *env, args []string) error {
 	var answers []string
 	for _, u := range mine {
 		st, why := l.remove(ctx, hash, u.key, e.now())
-		answers = append(answers, fmt.Sprintf("the delete with the key of the upload at %s: the host answered %s (%s)", stamp(time.Unix(u.at, 0)), answered(st), said(why)))
+		a := fmt.Sprintf("the delete with the key of line %d of uploads, at %s, to %s, a share whose id starts %s: the host answered %s", u.n, stamp(time.Unix(u.at, 0)), u.name, u.share[7:19], answered(st))
+		if st != 200 {
+			a += " (" + said(why) + ")"
+		}
+		answers = append(answers, a)
 	}
 	// T4, T5, T6
+	// Only the status is used: one byte and the one more of the cap are
+	// read. The bound fails no test alone, as the read caps do.
 	_, st, ferr := l.fetch(ctx, hash, 1)
 	switch {
 	case st == 404:

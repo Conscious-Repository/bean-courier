@@ -215,8 +215,9 @@ func twoTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 		case len(t) != 2:
 			return "", 0, false
 		// Two p tags, or two expiration tags, leave the other one unset:
-		// the count of two holds each one once.
-		case t[0] == "p" && hex64.MatchString(t[1]):
+		// the count of two holds each one once. A p of another form, or
+		// none, is not the reader's own key, which checkWrap holds it to.
+		case t[0] == "p":
 			p = t[1]
 		case t[0] == "expiration" && wholeForm.MatchString(t[1]):
 			exp, _ = strconv.ParseInt(t[1], 10, 64)
@@ -224,7 +225,8 @@ func twoTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 			return "", 0, false
 		}
 	}
-	return p, exp, p != "" && exp > 0
+	// An expiration of none is 0, which checkWrap refuses as past.
+	return p, exp, true
 }
 
 func open44(content, sk, from string) (string, error) {

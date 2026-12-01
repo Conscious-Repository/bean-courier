@@ -85,6 +85,23 @@ func (e *env) needHost(verb string) error {
 	if _, err := os.Lstat(e.path(hostFile)); err != nil {
 		return fmt.Errorf("there is no host on record in %s. The person runs bean-deliver host at their own terminal. Nothing was %s", e.dir, verb)
 	}
+	// Its form, before any prompt. The sealed line opens only with the
+	// key, after the passphrase.
+	if hostName(e) == "" {
+		return fmt.Errorf("the host file %s does not read as two lines, the first the host's name. The person moves it away, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), verb)
+	}
+	return nil
+}
+
+// needPin holds a pin file to its form before any prompt: two lines, the
+// first a delivery key and an address. The sealed line opens only with
+// the key, after the passphrase.
+func (e *env) needPin(name string) error {
+	clear, _, err := twoLines(e.path(contactsDir, name))
+	f := fields(clear)
+	if err != nil || len(f) != 2 || !hex64.MatchString(f[0]) || !ageForm.MatchString(f[1]) {
+		return fmt.Errorf("the pin %s does not read as two lines, the first a delivery key and an address. The person removes that file, and adds the contact again at their own terminal. Nothing was %s", e.path(contactsDir, name), e.verb)
+	}
 	return nil
 }
 
@@ -108,8 +125,14 @@ func appendLine(path, line string) error {
 // needKey checks that init has run, and holds the key file to its form,
 // before any prompt.
 func (e *env) needKey() error {
-	_, err := e.keyString()
-	return err
+	if _, err := e.keyString(); err != nil {
+		return err
+	}
+	// delivery.pub, before any prompt: the key that opens is held to it.
+	if _, err := e.readPub(); err != nil {
+		return fmt.Errorf("%s. Nothing was %s", err, e.verb)
+	}
+	return nil
 }
 
 // maxList is the most that a list of the folder holds: uploads,
@@ -132,11 +155,11 @@ func (e *env) readLines(name, then string) ([]string, error) {
 	case errors.Is(err, errNoEnd) && name == uploadsFile:
 		// An editor can drop the end of a whole line, and that line may
 		// hold the only key that deletes an upload.
-		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Look at that line. If it has its five fields, add a line end. Remove it only if it is cut short, and its key is then lost. %s", path, then)
+		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. The person looks at that line. If it has its five fields, they add a line end. They remove it only if it is cut short, and its key is then lost. %s", path, then)
 	case errors.Is(err, errNoEnd):
-		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Remove that last line. %s", path, then)
+		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. The person removes that last line. %s", path, then)
 	case errors.Is(err, errTooLong):
-		return nil, fmt.Errorf("%s is past 16 MiB, which no run of this client writes. Move it away, and run the command again. %s", path, then)
+		return nil, fmt.Errorf("%s is past 16 MiB, which no run of this client writes. The person moves it away, and runs the command again. %s", path, then)
 	case err != nil:
 		return nil, fmt.Errorf("%s could not be read. %s", path, then)
 	}
@@ -208,4 +231,18 @@ func (e *env) pinNames() (map[string]bool, error) {
 		}
 	}
 	return m, nil
+}
+
+// needPins holds each pin to its form before any prompt.
+func (e *env) needPins() error {
+	names, err := e.pinNames()
+	if err != nil {
+		return err
+	}
+	for n := range names {
+		if err := e.needPin(n); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -38,7 +38,7 @@ func TestRecordedRelay(t *testing.T) {
 	for _, c := range []struct{ frames, answer, want string }{
 		{"restart.frames", "", "receive: the host restarts, and it ended the conversation before its answer was whole. Run the command again in a minute. Nothing was fetched"},
 		{"closed.frames", "", "receive: the relay refused the request (it said: restricted: ask for kind 1059 by the p tag of your own key after AUTH). Nothing was fetched"},
-		{"auth-refused.frames", "", "receive: the relay refused the AUTH (it said: restricted: sign the challenge of this connection with the relay address exactly as the operator gave it). The address on record may not be current, or this machine's clock may be more than 10 minutes off. Check the clock first, then ask the operator for the current address. Nothing was fetched"},
+		{"auth-refused.frames", "", "receive: the relay refused the AUTH (it said: restricted: sign the challenge of this connection with the relay address exactly as the operator gave it). The address on record may not be current, or this machine's clock may be more than 10 minutes off. The person checks the clock first, then asks the operator for the current address. Nothing was fetched"},
 		{"big.frames", "", "receive: the relay sent a message past 64 KiB. Nothing was fetched"},
 		{"over.frames", "", "receive: the relay sent more than the 1000 notices that one answer holds. Nothing was fetched"},
 		{"three-members.frames", "", "receive: the relay sent a message that is not of its form. Nothing was fetched"},
@@ -141,7 +141,7 @@ func TestSeenShare(t *testing.T) {
 		p.refused("receive: 1 of 1 notices were refused or not fetched", []string{testPass}, "receive", "-out", out)
 		said := p.out.String()[before:]
 		// A share seen before is not among the packages that wait (R23).
-		if !strings.Contains(said, "  To take it again, remove line 1 of "+filepath.Join(p.dir, seenShares)+", and run receive again.\n") || strings.Contains(said, "wait") || si.logged("GET") != gets || lines() != 2 {
+		if !strings.Contains(said, "  To take it again, the person removes line 1 of "+filepath.Join(p.dir, seenShares)+", and runs receive again.\n") || strings.Contains(said, "wait") || si.logged("GET") != gets || lines() != 2 {
 			t.Fatalf("%s:\n%s", name, said)
 		}
 	}
@@ -181,7 +181,7 @@ func TestRecordedFolder(t *testing.T) {
 	for _, want := range []string{
 		"  " + filepath.Join(out, a.hash+".bean") + " is there already, with the bytes that the key pinned as sender named. Nothing was written.\n",
 		"In the folder already: 1.",
-		"  1 a file of that name is there with other bytes, or is no file. Move it away, and the next run tries again\n",
+		"  1 a file of that name is there with other bytes, or is no file. The person moves it away, and the next run tries again\n",
 	} {
 		if !strings.Contains(said, want) {
 			t.Fatalf("receive does not say %q:\n%s", want, said)
@@ -213,7 +213,7 @@ func TestRecordedFetch(t *testing.T) {
 		set  func(si *standIn)
 		want string
 	}{
-		{"a 404", func(si *standIn) { si.answer["GET"] = "gone-404" }, "  2 the host has no blob under that hash. It may have been taken back, or it died after 7 days. Ask the sender to share again\n"},
+		{"a 404", func(si *standIn) { si.answer["GET"] = "gone-404" }, "  2 the host has no blob under that hash. It may have been taken back, or it died after 7 days. The person asks the sender to share again\n"},
 		{"another code", func(si *standIn) { si.answer["GET"] = "store-500" }, "  2 the host did not serve the blob, and the next run tries again\n"},
 		{"other bytes", func(si *standIn) { si.blobs[a.hash] = append([]byte("x"), a.body[1:]...) }, "  1 the host served other bytes than the notice names, and the next run tries again\n"},
 		{"no answer", func(si *standIn) { si.s.Close() }, ""},

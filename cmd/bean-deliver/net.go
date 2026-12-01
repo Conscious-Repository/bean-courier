@@ -287,7 +287,7 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 	}
 	if !ok {
 		// R5: the two causes.
-		return nil, false, fmt.Errorf("the relay refused the AUTH (%s). The address on record may not be current, or this machine's clock may be more than 10 minutes off. Check the clock first, then ask the operator for the current address", said(why))
+		return nil, false, fmt.Errorf("the relay refused the AUTH (%s). The address on record may not be current, or this machine's clock may be more than 10 minutes off. The person checks the clock first, then asks the operator for the current address", said(why))
 	}
 	const sub = "inbox"
 	if err := r.send("REQ", sub, map[string]any{"kinds": []int{nostr.KindGiftWrap}, "#p": []string{pk}, "limit": maxWraps}); err != nil {
@@ -397,6 +397,8 @@ func (l *link) upload(ctx context.Context, body []byte, hash, key string, now ti
 	if resp.StatusCode != http.StatusOK {
 		return resp.StatusCode, fmt.Errorf("the host answered %d (%s)", resp.StatusCode, said(words(resp)))
 	}
+	// The answer is drained to 4 KiB, and not read. The cap fails no
+	// test alone, as the read caps do.
 	io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
 	return resp.StatusCode, nil
 }
@@ -421,6 +423,7 @@ func (l *link) remove(ctx context.Context, hash, key string, now time.Time) (int
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
+		// Drained to 4 KiB, and not read: no test alone, as above.
 		io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
 		return resp.StatusCode, ""
 	}

@@ -159,7 +159,7 @@ func (e *env) keyString() (string, error) {
 	_, err1 := os.Lstat(e.path(keyFile))
 	_, err2 := os.Lstat(e.path(plainFile))
 	if err1 == nil && err2 == nil {
-		return "", fmt.Errorf("there are two delivery keys in %s, %s and %s. Nothing of this client writes both. Move the one that you did not make away", e.dir, keyFile, plainFile)
+		return "", fmt.Errorf("there are two delivery keys in %s, %s and %s. Nothing of this client writes both. The person moves away the one that they did not make", e.dir, keyFile, plainFile)
 	}
 	name, max := keyFile, int64(400)
 	e.plain = err2 == nil
@@ -168,6 +168,10 @@ func (e *env) keyString() (string, error) {
 	}
 	b, err := readSmall(e.path(name), max)
 	if os.IsNotExist(err) {
+		if _, err := os.Lstat(e.path(pubFile)); err == nil {
+			// init refuses this folder: the step that works comes first.
+			return "", fmt.Errorf("there is a %s in %s with no key: a stop of an earlier init may have left it. The person moves it away, then runs bean-deliver init, at their own terminal", pubFile, e.dir)
+		}
 		return "", fmt.Errorf("there is no delivery key in %s. The person runs bean-deliver init first, at their own terminal", e.dir)
 	}
 	if err != nil {
@@ -190,6 +194,9 @@ func (e *env) keyString() (string, error) {
 func (e *env) passPrompt(host string) string {
 	if host == "" {
 		host = "no host yet"
+		if _, err := os.Lstat(e.path(hostFile)); err == nil {
+			host = "not read: the host file does not read"
+		}
 	}
 	return fmt.Sprintf("Host %s. Type the passphrase of the delivery key in %s, then Enter. Type it only at a terminal that no assistant reads, never in a chat:", host, e.dir)
 }

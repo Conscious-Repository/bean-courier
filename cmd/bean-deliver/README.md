@@ -42,7 +42,7 @@ It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
 | `send <name> <package> <share id>` | uploads the package, reads it back, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes, but not with a key of `init -plain` |
-| `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first, since the printed command holds it. Or go into the folder, and name it as a dot | as `send` |
+| `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first and no `..` part, since the printed command holds it. Or go into the folder, and name it as a dot | as `send` |
 | `take-back <sha256>` | deletes a package of your own from the host, with the key of each upload of it on record | as `send` |
 | `list` | shows the kind of key, the host's name, the contacts, the uploads with their time left, the shares seen, and the build's commit. It exits 1 when a thing on record does not read | no |
 | `help` | prints the rules for an assistant | no |
@@ -51,12 +51,13 @@ It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it
 - A passphrase, the address and the words come from the terminal only. No flag, variable or file gives one.
 - Exit 0: done. Exit 1: failed or refused. Exit 2: an error of use.
 - Each line at the left margin starts with a fixed word: `made`, `host`, `wrote`, `contact`, `pinned`, `to send`, `sent`, `receive`, `received`, `taken back` or `list`.
-- A refusal starts with the name of the command. A line that starts with two spaces belongs to the line above it. `help` and the usage words are plain text.
+- A refusal starts with the name of the command, as some other lines do. The exit code tells a refusal apart: 1 or 2.
+- A line that starts with two spaces belongs to the line above it. `help` and the usage words are plain text.
 - Each prompt for the passphrase names the host first. No line of output holds a character of the address's path.
 
 ### send
 
-Each refusal before the upload says that nothing was sent, and comes before any prompt. Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
+Each refusal before the upload says that nothing was sent. Each comes before any prompt, but for the sealed lines of `host` and of the pin, which open only with the key. The form of `host`, of each pin and of `delivery.pub` is checked before the prompt. Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
 
 - The upload's own key goes into `uploads`, synced, before the upload.
 - `send` reads `uploads` whole before any prompt, and refuses a torn file. A new line would join its last line, and hide a key.
@@ -67,7 +68,7 @@ Each refusal before the upload says that nothing was sent, and comes before any 
 - If the notice went out and no answer came, the relay may hold it. The line stays, and `send` says that the delivery is not known.
 - Each failure that leaves a line in `uploads` prints `bean-deliver take-back <sha256>`. With a folder named by `-dir`, the line holds it, if its name is safe to copy.
 - That command takes back each upload of that hash on record, an earlier send's too, and the words say so.
-- At its end, `send` prints the time at which the host says it deletes the package, and the time at which the notice expires. The two lie within an hour of each other, in either order.
+- At its end, `send` prints when the host deletes the package by its stated rule of 7 days, and when the notice expires. The host is not asked. The two lie within an hour of each other, in either order.
 
 ### receive
 

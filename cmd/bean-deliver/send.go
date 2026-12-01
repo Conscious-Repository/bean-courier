@@ -36,6 +36,9 @@ func cmdSend(e *env, args []string) error {
 	} else if !pinned[name] {
 		return fmt.Errorf("no contact is pinned as %s, written so. bean-deliver list shows the names that are. Nothing was sent", name)
 	}
+	if err := e.needPin(name); err != nil {
+		return err
+	}
 	// S2
 	if !shareForm.MatchString(share) {
 		return useErr("a share id is sha256: and 64 hex digits in lower case, as bean prints it after share record. Nothing was sent")
@@ -109,7 +112,9 @@ func cmdSend(e *env, args []string) error {
 	}
 	e.p.line("sent: %d bytes to %s, SHA-256 %s", n.size, a.shown(), n.sha256)
 	e.p.line("  the relay took a notice for the key pinned as %s", name)
-	e.p.line("  the host says that it deletes the package 7 days after the upload: about %s", stamp(now.Add(keep)))
+	// The 7 days are the rule that the host's operator states, and this
+	// client's own count: the host is not asked.
+	e.p.line("  by the host's stated rule of 7 days, it deletes the package about %s. The host was not asked.", stamp(now.Add(keep)))
 	e.p.line("  the notice expires at %s", stamp(time.Unix(exp, 0)))
 	e.p.line("  The key of this upload is kept in %s. This takes back each upload of that hash, an earlier send's too:", e.path(uploadsFile))
 	for _, l := range e.takeBackLine(n.sha256) {
@@ -154,6 +159,8 @@ func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, 
 func (e *env) undo(ctx context.Context, l *link, hash, line, why string) error {
 	key := fields(line)[3]
 	l.remove(ctx, hash, key, e.now())
+	// Only the status is used: one byte and the one more of the cap are
+	// read. The bound fails no test alone, as the read caps do.
 	_, st, _ := l.fetch(ctx, hash, 1)
 	if st == 404 && dropLine(e.path(uploadsFile), line) == nil {
 		return more{errors.New(why), []string{"This upload was taken back: the host answers 404 for " + hash + "."}}

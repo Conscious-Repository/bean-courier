@@ -81,15 +81,15 @@ func hostName(e *env) string {
 func openHost(e *env, sk, pk string) (address, error) {
 	clear, sealed, err := twoLines(e.path(hostFile))
 	if err != nil {
-		return address{}, fmt.Errorf("the host file %s does not read as two lines. Move it away, then the person runs bean-deliver host again, at their own terminal", e.path(hostFile))
+		return address{}, fmt.Errorf("the host file %s does not read as two lines. The person moves it away, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
 	}
 	plain, err := e.unseal(sk, pk, sealed)
 	if err != nil {
-		return address{}, fmt.Errorf("the sealed line of the host file does not open with the delivery key. Move %s away, then the person runs bean-deliver host again, at their own terminal", e.path(hostFile))
+		return address{}, fmt.Errorf("the sealed line of the host file does not open with the delivery key. The person moves %s away, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
 	}
 	a, err := parseAddress(plain)
 	if err != nil || a.base != clear {
-		return address{}, fmt.Errorf("the clear line of the host file says another thing than its sealed line. Move %s away, then the person runs bean-deliver host again, at their own terminal", e.path(hostFile))
+		return address{}, fmt.Errorf("the clear line of the host file says another thing than its sealed line. The person moves %s away, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
 	}
 	return a, nil
 }
@@ -127,7 +127,7 @@ func writePin(e *env, sk, pk string, p pin) error {
 }
 
 func openPin(e *env, sk, pk, name string) (pin, error) {
-	refused := fmt.Errorf("the pin %s does not hold: its sealed line does not open, or its clear line says another thing. Remove that file, and add the contact again", e.path(contactsDir, name))
+	refused := fmt.Errorf("the pin %s does not hold: its sealed line does not open, or its clear line says another thing. The person removes that file, and adds the contact again at their own terminal. Nothing was %s", e.path(contactsDir, name), e.verb)
 	clear, sealed, err := twoLines(e.path(contactsDir, name))
 	if err != nil {
 		return pin{}, refused

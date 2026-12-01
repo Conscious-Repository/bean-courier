@@ -164,7 +164,7 @@ func TestTornSeenWraps(t *testing.T) {
 	torn := filepath.Join(p.dir, seenWraps)
 	os.WriteFile(torn, []byte(goodHash+" 1700000000 1700000000\n"+goodHash[:20]), 0o600)
 	asked := len(p.asked)
-	p.refused(torn+" does not read as whole lines: its last line has no end. Remove that last line. Nothing was fetched", nil, "receive", "-out", out)
+	p.refused(torn+" does not read as whole lines: its last line has no end. The person removes that last line. Nothing was fetched", nil, "receive", "-out", out)
 	if len(p.asked) != asked {
 		t.Fatal("the client asked for the passphrase")
 	}

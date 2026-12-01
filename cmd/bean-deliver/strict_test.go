@@ -45,6 +45,7 @@ func TestNoticeForm(t *testing.T) {
 		"a member missing":    strings.Replace(good, `"v":0,`, ``, 1),
 		"a name in capitals":  strings.Replace(good, `"sha256":`, `"SHA256":`, 1),
 		"v is 1":              strings.Replace(good, `"v":0`, `"v":1`, 1),
+		"v is minus zero":     strings.Replace(good, `"v":0`, `"v":-0`, 1),
 		"a size of 0":         strings.Replace(good, `4000`, `0`, 1),
 		"a size past 64 MiB":  strings.Replace(good, `4000`, `67108865`, 1),
 		"a size as a float":   strings.Replace(good, `4000`, `4000.0`, 1),

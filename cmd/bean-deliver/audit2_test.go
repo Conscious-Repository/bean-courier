@@ -32,7 +32,7 @@ func TestTornUploadsWords(t *testing.T) {
 	p.must([]string{testPass, testPass}, "init")
 	os.WriteFile(filepath.Join(p.dir, uploadsFile), []byte("abc def"), 0o600)
 	p.refused("list: 1 thing on record does not read", nil, "list")
-	if !strings.Contains(p.out.String(), "Look at that line. If it has its five fields, add a line end. Remove it only if it is cut short, and its key is then lost. Its lines are not shown\n") {
+	if !strings.Contains(p.out.String(), "The person looks at that line. If it has its five fields, they add a line end. They remove it only if it is cut short, and its key is then lost. Its lines are not shown\n") {
 		t.Fatalf("list:\n%s", p.out.String())
 	}
 }
@@ -83,7 +83,7 @@ func TestSeenSharesLines(t *testing.T) {
 	os.Remove(filepath.Join(p.dir, seenWraps))
 	before := p.out.Len()
 	p.refused("receive: 1 of 2 notices were refused or not fetched", []string{testPass}, "receive", "-out", out)
-	if !strings.Contains(p.out.String()[before:], "  To take it again, remove line 1 of "+path+", and run receive again.\n") {
+	if !strings.Contains(p.out.String()[before:], "  To take it again, the person removes line 1 of "+path+", and runs receive again.\n") {
 		t.Fatalf("receive:\n%s", p.out.String()[before:])
 	}
 }

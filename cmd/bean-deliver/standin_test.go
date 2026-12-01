@@ -41,7 +41,8 @@ type standIn struct {
 	answer map[string]string // PUT, GET, DELETE or UPGRADE: a file of testdata/http
 	frames string            // a file of testdata/relay, played on the socket
 	hook   map[string]func(w http.ResponseWriter, r *http.Request) bool
-	ok     []any // the OK of an EVENT, after its id: true and "" when nil
+	ok     []any  // the OK of an EVENT, after its id: true and "" when nil
+	req    []byte // the last REQ, as the client sent it
 }
 
 func newStandIn(t *testing.T) *standIn {
@@ -210,6 +211,7 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 		case "REQ":
 			json.Unmarshal(m[1], &sub)
 			si.mu.Lock()
+			si.req = b
 			ws := append([]json.RawMessage{}, si.wraps...)
 			si.mu.Unlock()
 			for _, w := range ws {

@@ -65,6 +65,9 @@ func cmdReceive(e *env, args []string) error {
 	if err := e.needHost("fetched"); err != nil {
 		return err
 	}
+	if err := e.needPins(); err != nil {
+		return err
+	}
 	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
 	if err != nil {
 		return err
@@ -127,7 +130,7 @@ func cmdReceive(e *env, args []string) error {
 			continue
 		}
 		todos = append(todos, todo{o, p})
-		if !waits[p.name+" "+o.n.share] {
+		if !waits[p.name+" "+o.n.share] && !sameBytes(filepath.Join(out, o.n.sha256+".bean"), o.n) {
 			waits[p.name+" "+o.n.share] = true
 			size += o.n.size
 		}
@@ -202,7 +205,7 @@ func (r *reading) seenShare(p pin, o opened) bool {
 	}
 	r.count[rShareSeen]++
 	r.e.p.line("  a share seen before, from the key pinned as %s: it was received at %s as %s.bean.", p.name, stamp(time.Unix(s.at, 0)), s.hash)
-	r.e.p.line("  To take it again, remove line %d of %s, and run receive again.", s.n, r.e.path(seenShares))
+	r.e.p.line("  To take it again, the person removes line %d of %s, and runs receive again.", s.n, r.e.path(seenShares))
 	return true
 }
 
@@ -287,7 +290,7 @@ func (r *reading) there(f string, o opened, p pin) bool {
 		return true
 	}
 	r.count[rThereOther]++
-	r.e.p.line("  %s is there with other bytes, or is no file. Move it away, and run receive again.", f)
+	r.e.p.line("  %s is there with other bytes, or is no file. The person moves it away, and runs receive again.", f)
 	return true
 }
 
@@ -328,11 +331,11 @@ var classWords = []struct {
 	{rForged, "forged: the seal's signer is not the key that the notice names"},
 	{rStranger, "from a key that is not pinned, and the next run looks again"},
 	{rShareSeen, "a share seen before, as the lines above say"},
-	{rGone, "the host has no blob under that hash. It may have been taken back, or it died after 7 days. Ask the sender to share again"},
+	{rGone, "the host has no blob under that hash. It may have been taken back, or it died after 7 days. The person asks the sender to share again"},
 	{rNoAnswer, "the host did not answer, and the next run tries again"},
 	{rHostRefused, "the host did not serve the blob, and the next run tries again"},
 	{rOtherBytes, "the host served other bytes than the notice names, and the next run tries again"},
-	{rThereOther, "a file of that name is there with other bytes, or is no file. Move it away, and the next run tries again"},
+	{rThereOther, "a file of that name is there with other bytes, or is no file. The person moves it away, and the next run tries again"},
 	{rUnwritten, "could not be written in the out folder, and the next run tries again"},
 }
 
@@ -357,7 +360,7 @@ func (r *reading) end(total int, full bool) error {
 		}
 	}
 	if r.count[rForm]+r.count[rNotMine]+r.count[rNoOpen]+r.count[rForged]+r.count[rExpired] > 0 {
-		e.p.line("  If a refused one should have come from your contact, ask them by another way to send again. For an expired one, check this machine's clock too.")
+		e.p.line("  If a refused one should have come from the person's contact, the person asks them by another way to send again. For an expired one, the person checks this machine's clock too.")
 	}
 	if r.count[rStranger] > 0 {
 		e.p.line("  For a key that is not pinned: check your contact's delivery key by another way. Never pin a key from a notice.")

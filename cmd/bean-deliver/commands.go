@@ -34,7 +34,7 @@ func cmdInit(e *env, args []string) error {
 		}
 	}
 	if _, err := os.Lstat(e.path(pubFile)); err == nil {
-		return fmt.Errorf("there is a %s in %s with no key: a stop of an earlier init may have left it. Move it away, then the person runs bean-deliver init again, at their own terminal", pubFile, e.dir)
+		return fmt.Errorf("there is a %s in %s with no key: a stop of an earlier init may have left it. The person moves it away, then runs bean-deliver init again, at their own terminal", pubFile, e.dir)
 	}
 	var enc, pk, file string
 	if *plain {
@@ -117,7 +117,7 @@ func cmdHost(e *env, args []string) error {
 		return err
 	}
 	if _, err := os.Lstat(e.path(hostFile)); err == nil {
-		return fmt.Errorf("there is a host on record in %s. To replace it, move that file away, then the person runs bean-deliver host again, at their own terminal. Nothing was changed", e.path(hostFile))
+		return fmt.Errorf("there is a host on record in %s. To replace it, the person moves that file away, then runs bean-deliver host again, at their own terminal. Nothing was changed", e.path(hostFile))
 	}
 	line, err := e.askFor("Paste the host's address, the wss:// line or the https:// line that the operator gave, then Enter. Nothing shows as you paste:", true)
 	if err != nil {
@@ -135,7 +135,11 @@ func cmdHost(e *env, args []string) error {
 	if err := writeHost(e, sk, pk, a); err != nil {
 		return errors.New("the host file could not be written")
 	}
-	e.p.line("host: %s, sealed to the delivery key in %s", a.shown(), e.path(hostFile))
+	if e.plain {
+		e.p.line("host: %s, in clear in %s, since the delivery key has no passphrase", a.shown(), e.path(hostFile))
+	} else {
+		e.p.line("host: %s, sealed to the delivery key in %s", a.shown(), e.path(hostFile))
+	}
 	return nil
 }
 
@@ -189,8 +193,11 @@ func cmdContact(e *env, args []string) error {
 	}
 	for n := range names {
 		if strings.EqualFold(n, name) {
-			return fmt.Errorf("the name %s is taken: %s is there. To unpin, remove that file", name, e.path(contactsDir, n))
+			return fmt.Errorf("the name %s is taken: %s is there. To unpin, the person removes that file", name, e.path(contactsDir, n))
 		}
+	}
+	if err := e.needPins(); err != nil {
+		return err
 	}
 	b, err := readSmall(file, maxNotice+1)
 	if err != nil {
@@ -229,7 +236,7 @@ func cmdContact(e *env, args []string) error {
 	}
 	for _, q := range pins {
 		if q.delivery == c.delivery {
-			return fmt.Errorf("nothing was pinned: that delivery key is pinned already, as %s. To pin it under a new name, remove %s first", q.name, e.path(contactsDir, q.name))
+			return fmt.Errorf("nothing was pinned: that delivery key is pinned already, as %s. To pin it under a new name, the person removes %s first", q.name, e.path(contactsDir, q.name))
 		}
 	}
 	p := pin{name: name, delivery: c.delivery, address: c.address, at: e.now().Unix(), words: w}

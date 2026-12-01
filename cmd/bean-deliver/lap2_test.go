@@ -121,7 +121,7 @@ func TestSeenWrapsEnd(t *testing.T) {
 	big.Truncate(maxList + 1)
 	big.Close()
 	asked := len(p.asked)
-	p.refused("receive: "+filepath.Join(p.dir, seenWraps)+" is past 16 MiB, which no run of this client writes. Move it away, and run the command again. Nothing was fetched", nil, "receive", "-out", t.TempDir())
+	p.refused("receive: "+filepath.Join(p.dir, seenWraps)+" is past 16 MiB, which no run of this client writes. The person moves it away, and runs the command again. Nothing was fetched", nil, "receive", "-out", t.TempDir())
 	if len(p.asked) != asked {
 		t.Fatal("receive asked")
 	}
@@ -193,7 +193,7 @@ func TestKeyChecks(t *testing.T) {
 	q := newPerson(t)
 	os.MkdirAll(q.dir, 0o700)
 	os.WriteFile(q.dir+"/"+pubFile, pub, 0o600)
-	q.refused("init: there is a delivery.pub in "+q.dir+" with no key: a stop of an earlier init may have left it. Move it away, then the person runs bean-deliver init again, at their own terminal", nil, "init")
+	q.refused("init: there is a delivery.pub in "+q.dir+" with no key: a stop of an earlier init may have left it. The person moves it away, then runs bean-deliver init again, at their own terminal", nil, "init")
 
 	// A key file that is not written: the public half goes again, and the
 	// next init runs.
@@ -294,7 +294,7 @@ func TestList(t *testing.T) {
 		"  host: " + si.s.URL + "/…\n",
 		"  contact peer: delivery key ",
 		"  upload " + hash + ": share sha256:" + goodHash + ", to peer, at ",
-		"If the host holds it, it deletes it in about 168 hours\n",
+		"If the host holds it, by its stated rule of 7 days it deletes it in about 168 hours. The host was not asked\n",
 		"  build: ",
 	} {
 		if !strings.Contains(said, want) {
