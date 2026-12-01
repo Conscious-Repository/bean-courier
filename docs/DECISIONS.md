@@ -285,3 +285,9 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - `receive`, `help` and the README now cover signed replies (`bean reply -for` and `bean accept -key`).
    - `cmd/bean-deliver/go.mod` updates `golang.org/x/crypto` to `v0.55.0` and `golang.org/x/sys` to `v0.47.0`. A separate workflow runs `govulncheck` on the host and the client.
    - The stale line in `cmd/bean-deliver/README.md` that said no audit had read lap two is updated.
+
+21. **Pre-live host fixes (2026-12-01).** Four fixes in the host before opening `courier.aion.bio` to other users.
+   - `Host.Close` no longer releases the state folder lock. `main` waits for `srv.Shutdown` and the sweep loop before calling `Host.Unlock`.
+   - `Store.Commit` now increments `records` only after `put` succeeds, and rolls back a newly renamed blob and `bytes` if `put` fails.
+   - `Store.Delete` now counts live upload records only, so an expired but unswept blob returns 404 instead of 403 or 200.
+   - `conn.send` now returns whether the write succeeded, so `req` stops reading wrap files after a client disconnects.

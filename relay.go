@@ -71,18 +71,20 @@ func (h *Host) serveRelay(w http.ResponseWriter, r *http.Request) {
 
 // send writes one message as JSON, with no escape of HTML, so that a
 // stored wrap goes out as its bytes are.
-func (c *conn) send(v ...any) {
+func (c *conn) send(v ...any) bool {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
 	if enc.Encode(v) != nil {
-		return
+		return false
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), c.h.lim.Write)
 	defer cancel()
 	if c.ws.Write(ctx, websocket.MessageText, bytes.TrimSuffix(b.Bytes(), []byte("\n"))) != nil {
 		c.ws.CloseNow()
+		return false
 	}
+	return true
 }
 
 func (c *conn) handle(msg string) {
@@ -185,8 +187,7 @@ func (c *conn) auth(e *nostr.Event) {
 	c.send("OK", e.ID, true, "")
 }
 
-func count(tags nostr.Tags, name string) int {
-	n := 0
+func count(tags nostr.Tags, name string) (n int) {
 	for _, t := range tags {
 		if len(t) > 0 && t[0] == name {
 			n++
@@ -213,8 +214,8 @@ func (c *conn) req(args []json.RawMessage) {
 		return
 	}
 	for _, w := range c.h.store.Wraps(c.who, since, until, limit) {
-		if raw, err := readFile(w.path); err == nil { // the sweep may have taken it
-			c.send("EVENT", id, json.RawMessage(raw))
+		if raw, err := readFile(w.path); err == nil && !c.send("EVENT", id, json.RawMessage(raw)) {
+			return
 		}
 	}
 	c.send("EOSE", id)

@@ -94,21 +94,18 @@ func (s *Store) put(final string, data []byte) error {
 		return err
 	}
 	defer os.Remove(f.Name())
-	_, err = f.Write(data)
-	if err == nil {
+	if _, err = f.Write(data); err == nil {
 		err = f.Sync()
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	if err == nil {
-		err = os.MkdirAll(filepath.Dir(final), 0o700)
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), final)
-	}
-	if err == nil {
-		syncDir(filepath.Dir(final))
+		if err = os.MkdirAll(filepath.Dir(final), 0o700); err == nil {
+			if err = os.Rename(f.Name(), final); err == nil {
+				syncDir(filepath.Dir(final))
+			}
+		}
 	}
 	return err
 }
@@ -219,7 +216,8 @@ func (s *Store) Commit(tmp, hash, key string, n int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	blob := s.path("blobs", hash)
-	if _, err := os.Stat(blob); err != nil {
+	_, had := os.Stat(blob)
+	if had != nil {
 		if err := os.Rename(tmp, blob); err != nil {
 			return err
 		}
@@ -234,18 +232,23 @@ func (s *Store) Commit(tmp, hash, key string, n int64) error {
 	}
 	round := int64(s.lim.Round / time.Second)
 	death := (now + int64(s.lim.Keep/time.Second) + round - 1) / round * round
+	if err := s.put(s.path("uploads", hash, fmt.Sprintf("%d-%s", death, key)), nil); err != nil {
+		if had != nil && os.Remove(blob) == nil {
+			s.bytes -= n
+		}
+		return err
+	}
 	s.records++
-	return s.put(s.path("uploads", hash, fmt.Sprintf("%d-%s", death, key)), nil)
+	return nil
 }
 
 // dated reads the number that starts a name of the form, or -1.
 func dated(re *regexp.Regexp, name string) int64 {
-	m := re.FindStringSubmatch(name)
-	if m == nil {
-		return -1
+	if m := re.FindStringSubmatch(name); m != nil {
+		n, _ := strconv.ParseInt(m[1], 10, 64)
+		return n
 	}
-	n, _ := strconv.ParseInt(m[1], 10, 64)
-	return n
+	return -1
 }
 
 // records reads the uploads of a hash on record. The lock is held.
@@ -297,9 +300,10 @@ func (s *Store) Delete(hash, key string) (mine, any bool) {
 	defer s.mu.Unlock()
 	recs, now := s.uploads(hash), s.now().Unix()
 	for _, r := range recs {
+		any = any || r.death > now
 		if r.key == key {
 			os.Remove(s.path("uploads", hash, fmt.Sprintf("%d-%s", r.death, r.key)))
-			mine = true
+			mine = mine || r.death > now
 			if r.death > now {
 				s.records--
 			}
@@ -311,7 +315,7 @@ func (s *Store) Delete(hash, key string) (mine, any bool) {
 		}
 		os.RemoveAll(s.path("uploads", hash))
 	}
-	return mine, len(recs) > 0
+	return mine, any
 }
 
 // Sweep removes what is dead, and each name of another form (R8, B8). It
@@ -343,10 +347,10 @@ func (s *Store) Sweep(start bool) {
 		if err != nil || !f.Type().IsRegular() || !s.live(f.Name()) { // no live record, or a name of another form
 			os.RemoveAll(s.path("blobs", f.Name()))
 			dropped++
-			continue
+		} else {
+			blobs++
+			bytes += fi.Size()
 		}
-		blobs++
-		bytes += fi.Size()
 	}
 	records := 0
 	ents, _ = os.ReadDir(s.path("uploads"))
@@ -378,9 +382,9 @@ func (s *Store) prune(top string, form *regexp.Regexp, now int64) (map[string]in
 			if !f.Type().IsRegular() || dated(form, f.Name()) <= now {
 				os.RemoveAll(s.path(top, d.Name(), f.Name()))
 				gone++
-				continue
+			} else {
+				kept[d.Name()]++
 			}
-			kept[d.Name()]++
 		}
 	}
 	return kept, gone

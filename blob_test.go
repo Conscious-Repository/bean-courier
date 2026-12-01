@@ -533,9 +533,13 @@ func TestStateFolder(t *testing.T) {
 		t.Fatal("a second program took the same state folder")
 	}
 	h.Close()
-	if _, err := New("ws://127.0.0.1:1", testSecret, dir, testLimits(), time.Now, log.New(io.Discard, "", 0)); err != nil {
-		t.Fatalf("after Close: %v", err)
+	h.Unlock()
+	h2, err := New("ws://127.0.0.1:1", testSecret, dir, testLimits(), time.Now, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatalf("after Unlock: %v", err)
 	}
+	h2.Close()
+	h2.Unlock()
 	open := filepath.Join(t.TempDir(), "open")
 	os.Mkdir(open, 0o755)
 	if _, err := New("ws://127.0.0.1:1", testSecret, open, testLimits(), time.Now, log.New(io.Discard, "", 0)); err == nil {
@@ -608,4 +612,67 @@ func TestG2SecretFile(t *testing.T) {
 	if err := run("256.0.0.1:1", "ws://127.0.0.1:1", p, stateDir(t)); err == nil || strings.Contains(err.Error(), "chmod 600") {
 		t.Fatalf("a credential of mode 0440: %v", err)
 	}
+}
+
+// B6: an expired upload that the sweep has not yet removed is 404 on
+// delete, for the uploader and for another key.
+func TestB6DeleteExpired(t *testing.T) {
+	lim := testLimits()
+	f := start(t, lim, "")
+	up, _ := newKey()
+	other, _ := newKey()
+	b := random(100)
+	x := hashOf(b)
+	f.put(up, b)
+	// Advance past expiry without sweeping.
+	f.clk.add(lim.Keep + lim.Round + time.Second)
+	del := func(sk string) *http.Response {
+		return f.do("DELETE", "/"+x, authorization(t, sk, "delete", x, f.clk.unix()+60), nil)
+	}
+	refused(t, del(other), 404)
+	refused(t, del(up), 404)
+	// A second key uploads fresh while the first key's record is expired.
+	f.put(up, b)
+	f.clk.add(lim.Round + time.Second)
+	f.put(other, b)
+	f.clk.add(lim.Keep)
+	refused(t, del(up), 403)
+	if del(other).StatusCode != 200 {
+		t.Fatal("the live uploader could not delete")
+	}
+}
+
+// Commit rolls back a newly renamed blob and leaves counts intact when
+// writing the upload record fails.
+func TestCommitRollback(t *testing.T) {
+	f := start(t, testLimits(), "")
+	sk, _ := newKey()
+	b := random(64)
+	x := hashOf(b)
+	// Block uploads/<hash> with a regular file so s.put fails on MkdirAll.
+	if err := os.WriteFile(filepath.Join(f.dir, "uploads", x), []byte("block"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, f.put(sk, b), 500)
+	if _, err := os.Stat(filepath.Join(f.dir, "blobs", x)); !os.IsNotExist(err) {
+		t.Fatalf("orphaned blob left after failed Commit: %v", err)
+	}
+	if f.h.store.bytes != 0 || f.h.store.records != 0 {
+		t.Fatalf("counters not rolled back: bytes=%d records=%d", f.h.store.bytes, f.h.store.records)
+	}
+}
+
+// Close keeps the state lock held until Unlock, after HTTP shutdown.
+func TestCloseHoldsLock(t *testing.T) {
+	f := start(t, testLimits(), "")
+	f.h.Close()
+	if _, err := openStore(f.dir, testLimits(), f.clk.now, log.New(io.Discard, "", 0)); err == nil || !strings.Contains(err.Error(), "another program") {
+		t.Fatalf("lock was released before Unlock: %v", err)
+	}
+	f.h.Unlock()
+	st, err := openStore(f.dir, testLimits(), f.clk.now, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatalf("lock not released after Unlock: %v", err)
+	}
+	st.lock.Close()
 }
