@@ -5,11 +5,24 @@ One program for the delivery of [bean](https://github.com/Conscious-Repository/b
 - a relay at `/<secret>`, for notices: gift wraps of kind 1059 (NIP-59), with AUTH (NIP-42);
 - a blob store under `/<secret>/`, for sealed packages (Blossom): `PUT /upload`, `GET` and `HEAD /<sha256>`, `DELETE /<sha256>`.
 
-Every other request gets 403. The state is plain files in one folder. The program speaks plain HTTP on one address, behind an end of TLS that you choose.
+Every other request gets 403. The state is plain files in one folder. The program speaks plain HTTP on one address, behind a TLS terminator that you choose.
 
-This README is for an operator. A peer reads [docs/PEER.md](docs/PEER.md). The rules and their reasons are in [docs/DECISIONS.md](docs/DECISIONS.md).
+- **Peers** who want to send and receive sealed packages: start with [For peers](#for-peers-bean-deliver) below and [cmd/bean-deliver/README.md](cmd/bean-deliver/README.md).
+- **Operators** who run a courier host: continue reading this README. The rules and design decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
 
-## What it takes and keeps
+## For peers (`bean-deliver`)
+
+This repository also includes `bean-deliver`, the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers through any `bean-courier` host.
+
+Install `bean-deliver` (requires Go 1.25 or later):
+
+```bash
+go install github.com/Conscious-Repository/bean-courier/cmd/bean-deliver@latest
+```
+
+Then follow [cmd/bean-deliver/README.md](cmd/bean-deliver/README.md) for setup, contact verification, sending, receiving, replies, and assistant safety rules. See [docs/PEER.md](docs/PEER.md) for host retention and privacy rules.
+
+## What the host accepts and keeps
 
 - A wrap of kind 1059 with one `p` tag and one `expiration` tag. The expiration is at most 7 days, one hour and 5 minutes ahead.
 - A wrap goes to the key in its `p` tag only, after AUTH. A third key gets `CLOSED: restricted`.
