@@ -100,7 +100,13 @@ func (e *env) needPin(name string) error {
 	clear, _, err := twoLines(e.path(contactsDir, name))
 	f := fields(clear)
 	if err != nil || len(f) != 2 || !hex64.MatchString(f[0]) || !ageForm.MatchString(f[1]) {
-		return fmt.Errorf("the pin %s does not read as two lines, the first a delivery key and an address. The person removes that file, and adds the contact again at their own terminal. Nothing was %s", e.path(contactsDir, name), e.verb)
+		// receive and contact add read each pin, so one damaged pin stops
+		// them for every contact: the words say so.
+		stops := ""
+		if e.verb != "sent" {
+			stops = " Until then, this command stops at that pin, whoever it is for."
+		}
+		return fmt.Errorf("the pin %s does not read as two lines, the first a delivery key and an address. The person removes that file, and adds the contact again at their own terminal, with the eight words from a new call.%s Nothing was %s", e.path(contactsDir, name), stops, e.verb)
 	}
 	return nil
 }
@@ -126,7 +132,7 @@ func appendLine(path, line string) error {
 // before any prompt.
 func (e *env) needKey() error {
 	if _, err := e.keyString(); err != nil {
-		return err
+		return fmt.Errorf("%s. Nothing was %s", err, e.verb)
 	}
 	// delivery.pub, before any prompt: the key that opens is held to it.
 	if _, err := e.readPub(); err != nil {
@@ -222,7 +228,7 @@ func (e *env) pinNames() (map[string]bool, error) {
 		return map[string]bool{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the folder %s could not be read as a folder of pins", e.path(contactsDir))
+		return nil, fmt.Errorf("the folder %s could not be read as a folder of pins. The person looks at it: it is a folder of the person's own, mode 0700. Nothing was %s", e.path(contactsDir), e.verb)
 	}
 	m := map[string]bool{}
 	for _, d := range ds {

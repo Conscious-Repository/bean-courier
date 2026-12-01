@@ -160,6 +160,18 @@ func TestOpenWrap(t *testing.T) {
 			t.Errorf("%s: taken", name)
 		}
 	}
+	// Two p tags, or two expirations, are of no form: not expired, and
+	// not for another key.
+	for name, tags := range map[string]nostr.Tags{
+		"two p tags":      {{"p", rpk}, {"p", rpk}},
+		"two expirations": {{"expiration", e}, {"expiration", e}},
+	} {
+		h := good()
+		h.wrapTags = tags
+		if _, err := openWrap(h.build(t, sender, reader), reader, rpk, now.Unix()); err != rForm {
+			t.Errorf("%s: %v, want not of its form", name, err)
+		}
+	}
 	// A wrap at its expiration is refused.
 	if _, err := openWrap(good().build(t, sender, reader), reader, rpk, exp); err == nil {
 		t.Error("an expired wrap: taken")

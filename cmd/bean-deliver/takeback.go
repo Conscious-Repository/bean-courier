@@ -66,7 +66,7 @@ func (e *env) takeBackLine(hash string) []string {
 	if outForm.MatchString(e.dir) {
 		return []string{"bean-deliver -dir " + e.dir + " take-back " + hash}
 	}
-	return []string{"bean-deliver take-back " + hash, "Put -dir and the client's folder before take-back, as you named it for this command."}
+	return []string{"bean-deliver take-back " + hash, "The person puts -dir and the client's folder before take-back, as they named it for this command."}
 }
 
 // cmdTakeBack deletes a package of the person's own from the host (3.6),

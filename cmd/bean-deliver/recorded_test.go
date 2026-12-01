@@ -213,7 +213,7 @@ func TestRecordedFetch(t *testing.T) {
 		set  func(si *standIn)
 		want string
 	}{
-		{"a 404", func(si *standIn) { si.answer["GET"] = "gone-404" }, "  2 the host has no blob under that hash. It may have been taken back, or it died after 7 days. The person asks the sender to share again\n"},
+		{"a 404", func(si *standIn) { si.answer["GET"] = "gone-404" }, "  2 the host has no blob under that hash. It may have been taken back, or its 7 days by the host's stated rule are over. The person asks the sender to share again\n"},
 		{"another code", func(si *standIn) { si.answer["GET"] = "store-500" }, "  2 the host did not serve the blob, and the next run tries again\n"},
 		{"other bytes", func(si *standIn) { si.blobs[a.hash] = append([]byte("x"), a.body[1:]...) }, "  1 the host served other bytes than the notice names, and the next run tries again\n"},
 		{"no answer", func(si *standIn) { si.s.Close() }, ""},

@@ -127,7 +127,7 @@ func writePin(e *env, sk, pk string, p pin) error {
 }
 
 func openPin(e *env, sk, pk, name string) (pin, error) {
-	refused := fmt.Errorf("the pin %s does not hold: its sealed line does not open, or its clear line says another thing. The person removes that file, and adds the contact again at their own terminal. Nothing was %s", e.path(contactsDir, name), e.verb)
+	refused := fmt.Errorf("the pin %s does not hold: its sealed line does not open, or its clear line says another thing. The person removes that file, and adds the contact again at their own terminal, with the eight words from a new call. Nothing was %s", e.path(contactsDir, name), e.verb)
 	clear, sealed, err := twoLines(e.path(contactsDir, name))
 	if err != nil {
 		return pin{}, refused
@@ -155,7 +155,7 @@ func openPins(e *env, sk, pk string) ([]pin, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the folder %s could not be read as a folder of pins", e.path(contactsDir))
+		return nil, fmt.Errorf("the folder %s could not be read as a folder of pins. The person looks at it: it is a folder of the person's own, mode 0700. Nothing was %s", e.path(contactsDir), e.verb)
 	}
 	var out []pin
 	for _, d := range ds {

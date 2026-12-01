@@ -106,7 +106,7 @@ func run(e *env, args []string) int {
 		}
 	}
 	// What a refusal after the passphrase says was not done.
-	e.verb = map[string]string{"host": "stored", "contact": "pinned", "send": "sent", "receive": "fetched", "take-back": "taken back"}[cmd]
+	e.verb = map[string]string{"host": "stored", "contact": "pinned", "send": "sent", "receive": "fetched", "take-back": "taken back", "me": "written"}[cmd]
 	if e.verb == "" {
 		e.verb = "done"
 	}

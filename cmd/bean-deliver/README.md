@@ -57,7 +57,11 @@ It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it
 
 ### send
 
-Each refusal before the upload says that nothing was sent. Each comes before any prompt, but for the sealed lines of `host` and of the pin, which open only with the key. The form of `host`, of each pin and of `delivery.pub` is checked before the prompt. Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
+Each refusal before the upload says that nothing was sent. Each comes before any prompt, but for the sealed lines of `host` and of the pin, which open only with the key.
+
+- Before the prompt, `send` checks the form of the key, `delivery.pub`, `host`, and the pin that it names. A damaged pin of another contact does not stop it.
+- `receive` and `contact add` check the form of each pin, so one damaged pin stops them until the person puts it right.
+- Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
 
 - The upload's own key goes into `uploads`, synced, before the upload.
 - `send` reads `uploads` whole before any prompt, and refuses a torn file. A new line would join its last line, and hide a key.
@@ -177,6 +181,8 @@ nak key public < delivery.nsec > delivery.pub
 ```
 
 The first is for a key with a passphrase: `nak` asks for it. The second is for a key of `init -plain`. Each was run with nak 0.22.3 on a made-up key, and wrote the right public half. Neither puts the key in clear on a command line. `list` then shows the public half.
+
+With a key of `init -plain`, `list` holds `delivery.pub` against the key, and names one that does not match. With a passphrase, `me` and `list` cannot check it, since they ask nothing. So `me` may write a contact file with a wrong key. `send`, `receive` and `take-back` refuse after the passphrase.
 
 **The contact file** that `me` writes is public text, at most 512 printable ASCII characters:
 

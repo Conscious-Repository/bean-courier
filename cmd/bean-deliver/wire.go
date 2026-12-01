@@ -214,9 +214,8 @@ func twoTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 		switch {
 		case len(t) != 2:
 			return "", 0, false
-		// Two p tags, or two expiration tags, leave the other one unset:
-		// the count of two holds each one once. A p of another form, or
-		// none, is not the reader's own key, which checkWrap holds it to.
+		// A p of another form is not the reader's own key, which checkWrap
+		// holds it to.
 		case t[0] == "p":
 			p = t[1]
 		case t[0] == "expiration" && wholeForm.MatchString(t[1]):
@@ -225,8 +224,9 @@ func twoTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 			return "", 0, false
 		}
 	}
-	// An expiration of none is 0, which checkWrap refuses as past.
-	return p, exp, true
+	// Two p tags leave no expiration, and two expirations no p: each is
+	// a wrap of no form, and no wrap for another key or a past one.
+	return p, exp, p != "" && exp > 0
 }
 
 func open44(content, sk, from string) (string, error) {

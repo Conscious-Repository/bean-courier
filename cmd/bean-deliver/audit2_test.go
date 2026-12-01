@@ -19,7 +19,7 @@ func TestListShares(t *testing.T) {
 	before := p.out.Len()
 	p.must(nil, "list")
 	said := p.out.String()[before:]
-	if strings.Contains(said, a.share) || !strings.Contains(said, ". Its id starts "+a.share[7:19]+"\n") || !strings.Contains(said, "Take the whole id from the sender, by another way than the host.") {
+	if strings.Contains(said, a.share) || !strings.Contains(said, ". Its id starts "+a.share[7:19]+"\n") || !strings.Contains(said, "The person takes the whole id from the sender, by another way than the host.") {
 		t.Fatalf("list:\n%s", said)
 	}
 }
@@ -45,7 +45,7 @@ func TestPublicHalf(t *testing.T) {
 	os.Remove(filepath.Join(p.dir, pubFile))
 	p.refused("  its public half: "+filepath.Join(p.dir, pubFile)+" could not be read. The person writes it again from the delivery key, as the client's README says under delivery.pub\n", nil, "list")
 	os.WriteFile(filepath.Join(p.dir, pubFile), []byte("x\n"), 0o600)
-	p.refused("me: "+filepath.Join(p.dir, pubFile)+" is not a public key. The person writes it again from the delivery key, as the client's README says under delivery.pub\n", nil, "me", "-address", "age1madeup", "-out", p.dir+"/me.contact")
+	p.refused("me: "+filepath.Join(p.dir, pubFile)+" is not a public key. The person writes it again from the delivery key, as the client's README says under delivery.pub. Nothing was written\n", nil, "me", "-address", "age1madeup", "-out", p.dir+"/me.contact")
 	q := newPerson(t)
 	q.refused("me: there is no delivery key in "+q.dir+". The person runs bean-deliver init first", nil, "me", "-address", "age1madeup", "-out", q.dir+"/me.contact")
 }

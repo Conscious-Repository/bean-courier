@@ -61,7 +61,7 @@ func TestBeforeThePrompt(t *testing.T) {
 		want map[string]string // a command: its refusal
 	}{
 		{"a pin of one line", func(p *person) { os.WriteFile(p.dir+"/"+contactsDir+"/peer", []byte("x\n"), 0o600) }, map[string]string{
-			"send":    "send: the pin " + "%s/contacts/peer does not read as two lines, the first a delivery key and an address. The person removes that file, and adds the contact again at their own terminal. Nothing was sent\n",
+			"send":    "send: the pin " + "%s/contacts/peer does not read as two lines, the first a delivery key and an address. The person removes that file, and adds the contact again at their own terminal, with the eight words from a new call. Nothing was sent\n",
 			"receive": "receive: the pin %s/contacts/peer does not read as two lines",
 			"contact": "contact: the pin %s/contacts/peer does not read as two lines",
 		}},

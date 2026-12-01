@@ -22,11 +22,14 @@ const (
 	keyBytes    = 91 // version, factor, salt, nonce, one byte, and the key sealed
 )
 
+// keyRepair is the step for a key file that does not read.
+const keyRepair = " The person puts back the key file that init wrote, from a backup, or makes a new key with init in a new folder, and sends a new contact file to each peer"
+
 // keyForm holds an ncryptsec string to its form before the library reads
 // it, and gives its work factor. The library panics on a cut string, and
 // starts scrypt with no ceiling.
 func keyForm(s string) (byte, error) {
-	bad := errors.New("the delivery key file is not an ncryptsec of NIP-49 version 2")
+	bad := errors.New("the delivery key file is not an ncryptsec of NIP-49 version 2." + keyRepair)
 	if !strings.HasPrefix(s, "ncryptsec1") {
 		return 0, bad
 	}
@@ -102,14 +105,14 @@ func (e *env) openKey(prompt string) (sk, pk string, err error) {
 		return "", "", fmt.Errorf("%s. Nothing was %s", err, e.verb)
 	}
 	if pk != want {
-		return "", "", fmt.Errorf("the delivery key does not match %s. Nothing was %s", pubFile, e.verb)
+		return "", "", fmt.Errorf("the delivery key does not match %s. The person writes %s again from the key, as the client's README says under delivery.pub. Nothing was %s", pubFile, pubFile, e.verb)
 	}
 	return sk, pk, nil
 }
 
 // plainKey reads the key of init -plain: an nsec of NIP-19, 32 bytes.
 func plainKey(s string) ([]byte, error) {
-	bad := errors.New("the delivery key file is not an nsec of NIP-19")
+	bad := errors.New("the delivery key file is not an nsec of NIP-19." + keyRepair)
 	if !strings.HasPrefix(s, "nsec1") || len(s) != 63 {
 		return nil, bad
 	}
@@ -175,7 +178,7 @@ func (e *env) keyString() (string, error) {
 		return "", fmt.Errorf("there is no delivery key in %s. The person runs bean-deliver init first, at their own terminal", e.dir)
 	}
 	if err != nil {
-		return "", errors.New("the delivery key file could not be read")
+		return "", errors.New("the delivery key file could not be read. The person looks at its mode: it is the person's own, and 0600")
 	}
 	s := strings.TrimSuffix(string(b), "\n")
 	if e.plain {
@@ -195,7 +198,7 @@ func (e *env) passPrompt(host string) string {
 	if host == "" {
 		host = "no host yet"
 		if _, err := os.Lstat(e.path(hostFile)); err == nil {
-			host = "not read: the host file does not read"
+			host = "unknown, since the host file does not read"
 		}
 	}
 	return fmt.Sprintf("Host %s. Type the passphrase of the delivery key in %s, then Enter. Type it only at a terminal that no assistant reads, never in a chat:", host, e.dir)

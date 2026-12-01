@@ -94,14 +94,14 @@ func cmdReceive(e *env, args []string) error {
 	// The first line at the margin: what follows belongs to it.
 	e.p.line("receive: the relay gave %s", count(len(raws), "notice", "notices"))
 
-	r := &reading{e: e, out: out, shares: shares, nShares: nShares, count: map[refusal]int{}}
+	r := &reading{e: e, out: out, shares: shares, nShares: nShares, count: map[refusal]int{}, same: map[string]bool{}}
 	type todo struct {
 		o opened
 		p pin
 	}
 	var todos []todo
 	var size int64
-	waits := map[string]bool{} // R23 counts a package once
+	waits := map[string]bool{} // R23 counts a package once, by its hash
 	met := map[string]bool{}   // R14 within one answer too
 	for _, raw := range raws {
 		w, exp, err := checkWrap(raw, pk, now.Unix())
@@ -130,8 +130,10 @@ func cmdReceive(e *env, args []string) error {
 			continue
 		}
 		todos = append(todos, todo{o, p})
-		if !waits[p.name+" "+o.n.share] && !sameBytes(filepath.Join(out, o.n.sha256+".bean"), o.n) {
-			waits[p.name+" "+o.n.share] = true
+		// By its hash, once, and only what will be fetched: a file of
+		// that name is there already, whatever its bytes.
+		if _, err := os.Lstat(filepath.Join(out, o.n.sha256+".bean")); !waits[o.n.sha256] && os.IsNotExist(err) {
+			waits[o.n.sha256] = true
 			size += o.n.size
 		}
 	}
@@ -158,7 +160,8 @@ type reading struct {
 	e       *env
 	out     string
 	shares  map[string]shareLine
-	nShares int // the lines of seen-shares
+	nShares int             // the lines of seen-shares
+	same    map[string]bool // a file in the folder of a hash's bytes: one look in each run
 	count   map[refusal]int
 	got     int
 	skipped int
@@ -197,7 +200,7 @@ func (r *reading) seenShare(p pin, o opened) bool {
 		return false
 	}
 	f := filepath.Join(r.out, o.n.sha256+".bean")
-	if s.hash == o.n.sha256 && sameBytes(f, o.n) {
+	if s.hash == o.n.sha256 && r.sameBytes(f, o.n) {
 		r.already++
 		r.end1(o)
 		r.e.p.line("  %s is there already, from a share received at %s. Nothing was written.", f, stamp(time.Unix(s.at, 0)))
@@ -239,12 +242,14 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 		return
 	}
 	if err := writeLinked(f, b); err != nil {
+		delete(r.same, o.n.sha256) // a file came since the look: look again
 		if errors.Is(err, fs.ErrExist) && r.there(f, o, p) {
 			return
 		}
 		r.count[rUnwritten]++
 		return
 	}
+	r.same[o.n.sha256] = true
 	r.end1(o)
 	r.got++
 	r.e.p.line("received: %s", f)
@@ -282,7 +287,7 @@ func (r *reading) there(f string, o opened, p pin) bool {
 	if _, err := os.Lstat(f); os.IsNotExist(err) {
 		return false
 	}
-	if sameBytes(f, o.n) {
+	if r.sameBytes(f, o.n) {
 		r.already++
 		r.end1(o)
 		r.e.p.line("  %s is there already, with the bytes that the key pinned as %s named. Nothing was written.", f, p.name)
@@ -292,6 +297,15 @@ func (r *reading) there(f string, o opened, p pin) bool {
 	r.count[rThereOther]++
 	r.e.p.line("  %s is there with other bytes, or is no file. The person moves it away, and runs receive again.", f)
 	return true
+}
+
+// sameBytes looks once in each run at a file of a hash's name.
+func (r *reading) sameBytes(f string, n notice) bool {
+	if same, ok := r.same[n.sha256]; ok {
+		return same
+	}
+	r.same[n.sha256] = sameBytes(f, n)
+	return r.same[n.sha256]
 }
 
 // sameBytes is a file, and no link or folder, of the notice's size and
@@ -331,7 +345,7 @@ var classWords = []struct {
 	{rForged, "forged: the seal's signer is not the key that the notice names"},
 	{rStranger, "from a key that is not pinned, and the next run looks again"},
 	{rShareSeen, "a share seen before, as the lines above say"},
-	{rGone, "the host has no blob under that hash. It may have been taken back, or it died after 7 days. The person asks the sender to share again"},
+	{rGone, "the host has no blob under that hash. It may have been taken back, or its 7 days by the host's stated rule are over. The person asks the sender to share again"},
 	{rNoAnswer, "the host did not answer, and the next run tries again"},
 	{rHostRefused, "the host did not serve the blob, and the next run tries again"},
 	{rOtherBytes, "the host served other bytes than the notice names, and the next run tries again"},
@@ -363,7 +377,7 @@ func (r *reading) end(total int, full bool) error {
 		e.p.line("  If a refused one should have come from the person's contact, the person asks them by another way to send again. For an expired one, the person checks this machine's clock too.")
 	}
 	if r.count[rStranger] > 0 {
-		e.p.line("  For a key that is not pinned: check your contact's delivery key by another way. Never pin a key from a notice.")
+		e.p.line("  For a key that is not pinned: the person checks their contact's delivery key by another way, and never pins a key from a notice.")
 	}
 	return fmt.Errorf("%d of %d notices were refused or not fetched", n, total)
 }

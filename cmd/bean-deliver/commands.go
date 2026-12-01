@@ -153,11 +153,11 @@ func cmdMe(e *env, args []string) error {
 		return useErr("me -address <your age1 address> -out <file>")
 	}
 	if _, err := e.keyString(); err != nil {
-		return err
+		return fmt.Errorf("%s. Nothing was written", err)
 	}
 	pk, err := e.readPub()
 	if err != nil {
-		return err
+		return fmt.Errorf("%s. Nothing was written", err)
 	}
 	c := contactFile{delivery: pk, address: *addr}
 	if _, err := readContact(c.bytes()); err != nil {
@@ -166,7 +166,7 @@ func cmdMe(e *env, args []string) error {
 	if err := writeNew(*out, append(c.bytes(), '\n')); err != nil {
 		return fmt.Errorf("%s could not be written. It must be a new file", *out)
 	}
-	e.p.line("wrote: %s, your contact file. Send it to your peer by any message.", *out)
+	e.p.line("wrote: %s, your contact file. The person sends it to their peer by any message.", *out)
 	e.p.line("  The first 16 digits of your delivery key: %s", pk[:16])
 	return nil
 }

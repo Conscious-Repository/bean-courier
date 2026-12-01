@@ -111,7 +111,7 @@ func TestHostNameEscape(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(p.asked[len(p.asked)-1], "Host not read: the host file does not read.") {
+	if !strings.Contains(p.asked[len(p.asked)-1], "Host unknown, since the host file does not read.") {
 		t.Fatalf("the prompt: %q", p.asked[len(p.asked)-1])
 	}
 	// The base form is still shown.

@@ -212,7 +212,7 @@ func TestListFaults(t *testing.T) {
 func TestTakeBackLine(t *testing.T) {
 	for dir, want := range map[string][]string{
 		"/made-up/client": {"bean-deliver -dir /made-up/client take-back " + goodHash},
-		"/made up/client": {"bean-deliver take-back " + goodHash, "Put -dir and the client's folder before take-back, as you named it for this command."},
+		"/made up/client": {"bean-deliver take-back " + goodHash, "The person puts -dir and the client's folder before take-back, as they named it for this command."},
 	} {
 		e := &env{dir: dir, named: true}
 		if got := e.takeBackLine(goodHash); strings.Join(got, "|") != strings.Join(want, "|") {

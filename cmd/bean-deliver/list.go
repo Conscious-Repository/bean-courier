@@ -1,12 +1,15 @@
 package main
 
 import (
+	"encoding/hex"
 	"fmt"
 	"os"
 	"runtime/debug"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/nbd-wtf/go-nostr"
 )
 
 // cmdList shows what the folder holds that is not secret: the kind of
@@ -25,12 +28,16 @@ func cmdList(e *env, args []string) error {
 		e.p.line(format, a...)
 	}
 	e.p.line("list: the client's folder %s", e.dir)
-	if _, err := e.keyString(); err != nil {
-		if _, err1 := os.Lstat(e.path(keyFile)); err1 != nil {
-			if _, err2 := os.Lstat(e.path(plainFile)); err2 != nil {
-				e.p.line("  key: none. The person runs bean-deliver init.")
-				goto pub
-			}
+	keyText, err := e.keyString()
+	if err != nil {
+		_, err1 := os.Lstat(e.path(keyFile))
+		_, err2 := os.Lstat(e.path(plainFile))
+		_, err3 := os.Lstat(e.path(pubFile))
+		// No key and no public half: init has not run. A public half
+		// with no key is a fault, and keyString names its repair.
+		if err1 != nil && err2 != nil && err3 != nil {
+			e.p.line("  key: none. The person runs bean-deliver init.")
+			goto pub
 		}
 		fault("  key: %s", err)
 	} else if e.plain {
@@ -42,6 +49,13 @@ pub:
 	_, keyErr := e.keyString()
 	if pk, err := e.readPub(); err == nil {
 		e.p.line("  its public half: %s, whose first 16 digits are %s", pk, pk[:16])
+		// A key with no passphrase opens with no prompt, so list holds the
+		// two against each other. With a passphrase it cannot.
+		if raw, err := plainKey(keyText); e.plain && err == nil {
+			if own, _ := nostr.GetPublicKey(hex.EncodeToString(raw)); own != pk {
+				fault("  its public half: %s is not the public half of the key. The person writes it again from the key, as the client's README says under delivery.pub", e.path(pubFile))
+			}
+		}
 	} else if _, statErr := os.Lstat(e.path(pubFile)); statErr == nil || keyErr == nil {
 		// With a key on record, send, receive and take-back each need it.
 		fault("  its public half: %s", err)
@@ -86,8 +100,18 @@ pub:
 	for _, n := range badUps {
 		fault("  upload, line %d: does not read. It may hold a key: the person looks at it", n)
 	}
+	// The host keeps a blob until its latest upload ends, by its stated
+	// rule: each line counts from the latest upload of its hash.
+	latest := map[string]int64{}
 	for _, u := range ups {
-		e.p.line("  upload %s: share %s, to %s, at %s. %s", u.hash, u.share, u.name, stamp(time.Unix(u.at, 0)), left(time.Unix(u.at, 0).Add(keep), now))
+		latest[u.hash] = max(latest[u.hash], u.at)
+	}
+	for _, u := range ups {
+		from := ""
+		if latest[u.hash] != u.at {
+			from = fmt.Sprintf(", counted from the latest upload of this hash, at %s", stamp(time.Unix(latest[u.hash], 0)))
+		}
+		e.p.line("  upload %s: share %s, to %s, at %s. %s%s", u.hash, u.share, u.name, stamp(time.Unix(u.at, 0)), left(time.Unix(latest[u.hash], 0).Add(keep), now), from)
 	}
 
 	ls, err := e.readLines(seenShares, "Its lines are not shown")
@@ -111,7 +135,7 @@ pub:
 		e.p.line("  share seen, line %d: from %s, as %s.bean, at %s. Its id starts %s", i+1, f[0], f[2], stamp(time.Unix(at, 0)), f[1][7:19])
 	}
 	if len(ls) > 0 {
-		e.p.line("  A share's id shows here as its first 12 digits. Take the whole id from the sender, by another way than the host.")
+		e.p.line("  A share's id shows here as its first 12 digits. The person takes the whole id from the sender, by another way than the host.")
 	}
 	// seen-wraps holds no line to show, but receive refuses it when it
 	// does not read.
@@ -119,7 +143,7 @@ pub:
 		fault("  seen-wraps: %s", err)
 	}
 	e.p.line("  build: %s", commit())
-	e.p.line("  The clear lines of host and of each contact are not checked here. send and receive read the sealed lines.")
+	e.p.line("  The clear lines of host and of each contact are checked here for their form, not against the sealed lines. send and receive read the sealed lines.")
 	if bad > 0 {
 		return fmt.Errorf("%s on record %s not read, as the lines above say", count(bad, "thing", "things"), map[bool]string{true: "does", false: "do"}[bad == 1])
 	}

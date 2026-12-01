@@ -184,7 +184,7 @@ func TestKeyChecks(t *testing.T) {
 	pub, _ := os.ReadFile(p.dir + "/" + pubFile)
 	_, other := testKey()
 	os.WriteFile(p.dir+"/"+pubFile, []byte(other+"\n"), 0o600)
-	p.refused("the delivery key does not match delivery.pub. Nothing was stored", []string{"wss://127.0.0.1:1/" + madeUpSecret, testPass}, "host")
+	p.refused("the delivery key does not match delivery.pub. The person writes delivery.pub again from the key, as the client's README says under delivery.pub. Nothing was stored", []string{"wss://127.0.0.1:1/" + madeUpSecret, testPass}, "host")
 	os.WriteFile(p.dir+"/"+pubFile, pub, 0o600)
 	os.WriteFile(p.dir+"/"+plainFile, []byte("nsec1made-up\n"), 0o600)
 	p.refused("there are two delivery keys in "+p.dir, nil, "host")
