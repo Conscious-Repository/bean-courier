@@ -94,6 +94,9 @@ func buildWrap(sk, pk, reader string, n notice, exp int64, now time.Time) (nostr
 		return w, err
 	}
 	one := nostr.GeneratePrivateKey() // made for this wrap, and dropped
+	if len(one) != 64 {
+		return w, errors.New("the random source failed")
+	}
 	ck, err = nip44.GenerateConversationKey(reader, one)
 	if err != nil {
 		return w, err

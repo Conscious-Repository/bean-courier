@@ -208,20 +208,21 @@ The rules for an assistant:
   list says which kind of key the folder holds.
 - The person runs init, host and contact add, with either kind of key.
 - Never choose a key with no passphrase for the person. That choice is theirs.
-- Do not run the bean check-bundle line that receive prints. The person runs it.
-- bean's own rules stand: never pass -key to bean, and never run bean share.
+- Do not run the bean check-bundle or bean accept line that receive prints. The person runs it.
+- bean's own rules stand: never pass -key to bean, and never run bean share or bean reply.
 - Never read the files of the client's folder. list shows what you may see.
 
 The steps for one package:
-- The sender runs bean share -for <the peer's address> -out <file>.
+- For a share: the sender runs bean share -for <the peer's address> -out <file>.
   It prints a line share record <id>.
+- For a reply: the sender runs bean reply -to <file> -key <key file> -for <the peer's address> -out <file> <id> <note>.
+  It prints a line reply record <id>.
 - Then: bean-deliver send <name> <file> <id>.
-  The sender tells the peer the share id by another way than the host.
-- The reader runs bean-deliver receive -out <folder>, then the printed check.
+  The sender tells the peer the share or reply id by another way than the host.
+- The reader runs bean-deliver receive -out <folder>, then the printed bean check-bundle (or bean accept for a reply).
 
 What to know:
-- Run one command at a time in one folder. No lock holds two runs apart.
-  Two at once can lose a line of uploads, and with it the key that takes a package back.
+- A lock file in the folder stops two mutating runs at once, so uploads is not raced.
 - take-back asks the host on record now. uploads does not record the host.
   After a change of host, a 404 says nothing of the old one.
 - If a host is gone for good, the person may remove a line of uploads by hand.

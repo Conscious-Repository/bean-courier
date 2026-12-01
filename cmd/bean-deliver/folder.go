@@ -20,6 +20,7 @@ const (
 	uploadsFile = "uploads"            // hash, share id, contact, upload key, time
 	seenWraps   = "seen-wraps"         // id, expiration, time added
 	seenShares  = "seen-shares"        // contact, share id, hash, time
+	lockFile    = "lock"               // held while a mutating command runs
 )
 
 func (e *env) path(parts ...string) string {

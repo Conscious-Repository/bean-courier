@@ -1,6 +1,6 @@
 # bean-deliver
 
-This build is lap two of the first cut, for a test between two peers with made-up logs. Do not send a real package with it yet. No audit has read lap two, and the owner has not said that a real package may go.
+This build is lap two of the delivery client, audited in entries 19 and 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md). For real packages, both peers need bean 0.8.9 or later with passphrase-protected key files, and the operator's public statement.
 
 The delivery client of bean, for a peer of a bean-courier host. It moves one sealed package through the host's blob store, and one encrypted notice through its relay. It never runs bean, and it opens no package.
 
@@ -13,12 +13,20 @@ You run each `bean` command yourself, at your own terminal. An assistant does no
 3. `bean-deliver me -address <your age1 address> -out me.contact`. The age1 address is your address of bean. If you have none, `bean address -out <key file>` makes one.
 4. Send `me.contact` to your peer in any message, and take theirs. In a call, each reads out their eight identity words, which `bean whoami` shows.
 5. `bean-deliver contact add <name> <the peer's file>`, and type the words that you heard in the call.
-6. To send, `bean share -for <the peer's address> -out <file>` makes the package. It prints a line `share record <id>`.
+6. To send a share, `bean share -for <the peer's address> -out <file>` makes the package. It prints a line `share record <id>`.
 7. `bean-deliver send <name> <file> <id>`. Then tell your peer the share id by another way than the host.
 8. To receive, `bean-deliver receive -out <folder>`.
 9. Run the `bean check-bundle` line that `receive` prints, with the share id from the sender. A fetched file is only bytes until bean says `bundle ok`.
 
-`send` takes only a file that starts as an age file sealed to an address does. It reads the first two lines for that, and not the rest. A file that starts right and goes on in clear passes. The design is in bean's scope of the delivery client, and in entries 16 to 18 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
+### Replies
+
+The same path carries a signed reply back. `bean-deliver` opens no package, so it does not tell a share from a reply.
+
+1. `bean reply -to <received file> -key <your key file> -for <the sender's address> -out <file> <record id> "<note>"` makes the reply. It prints a line `reply record <id>`.
+2. `bean-deliver send <name> <file> <id>`, using that reply id. Tell the sender the reply id by another way than the host.
+3. The sender runs `bean-deliver receive -out <folder>`, then runs the printed `bean accept -key` line at their own terminal. Check the signer's identity words and reply id before answering `y`.
+
+`send` takes only a file that starts as an age file sealed to an address does. It reads the first two lines for that, and not the rest. A file that starts right and goes on in clear passes. The design is in bean's scope of the delivery client, and in entries 16 to 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
 
 ## Build
 
@@ -95,13 +103,14 @@ Each refusal before the upload says that nothing was sent. Each comes before any
 - To get it again, ask the sender to send again. The new notice meets `seen-shares`, and the words name the line to remove. Remove it, and run `receive` again.
 - An answer of 1000 notices is the most of one answer. `receive` then says that more may wait, and does not ask for them.
 
-For each package written, `receive` prints the check that you run yourself, as trial 1 did:
+For each package written, `receive` prints the check that you run yourself, as trial 1 did, and the `bean accept` line for a reply:
 
 ```text
 bean check-bundle -key <your key file> -signer "<the contact's eight words>" -share <the share id from the sender> "<file>"
+bean accept -key <your key file> -label=<name> "<file>"
 ```
 
-The share id comes from the sender by another way than the host. A fetched file is only bytes until bean says `bundle ok`.
+The share or reply id comes from the sender by another way than the host. A fetched file is only bytes until bean checks it.
 
 ### take-back
 
@@ -136,7 +145,7 @@ The share id comes from the sender by another way than the host. A fetched file 
 - With a key with no passphrase, you may also run `send`, `receive` and `take-back`. Run one only when the person asked for that act, and named the file and the contact.
 - `list` says which kind of key the folder holds.
 - Never choose a key with no passphrase for the person.
-- Do not run the printed `bean check-bundle` line. Never pass `-key` to bean, and never run `bean share`.
+- Do not run the printed `bean check-bundle` or `bean accept` line. Never pass `-key` to bean, and never run `bean share` or `bean reply`.
 - Never read the files of the client's folder. `list` shows what you may see.
 
 ## The client's folder
@@ -153,6 +162,7 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 | `uploads` | a line for each upload: hash, share id, contact, the upload's key in clear, time |
 | `seen-wraps` | a line for each wrap at an end: id, expiration, time added |
 | `seen-shares` | a line for each package written: contact, share id, hash, time |
+| `lock` | held while a mutating command runs, so two runs do not race |
 
 - A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` the second line holds the same text in clear.
 - The sealed line of `host` is `https://<name>[:port]/<secret>`.
@@ -168,7 +178,7 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 - `nak key decrypt "$(cat delivery.ncryptsec)"` asks for the passphrase the same way, and prints the delivery key itself in hex.
 - Do not give the passphrase as a second argument, or the key in hex to `--sec`. Each then shows in the list of processes and in the shell's history.
 - A lost passphrase means a new delivery key, and a new contact file to each peer.
-- Run one command at a time in one folder. No lock holds two runs apart, and two at once can lose a line of `uploads`, with its key.
+- On Unix systems, a lock file in the folder holds two mutating runs apart so `uploads` is not raced.
 
 **delivery.pub**, if it is lost or damaged, can be written again from the key. `init` refuses a folder that holds a key. In the folder, at your own terminal:
 

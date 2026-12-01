@@ -585,6 +585,10 @@ GUARDS += [
      [('cmd/bean-deliver/wire.go', 'return p, exp, p != "" && exp > 0', 'return p, exp, p != ""')]),
     ("C a damaged pin stops each pin's command", 'TestDamagedPinStops',
      [('cmd/bean-deliver/folder.go', '\t\tif e.verb != "sent" {\n', '\t\tif false {\n')]),
+    ('C folder lock holds two runs apart', 'TestFolderLock',
+     [('cmd/bean-deliver/lock_unix.go', 'if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {', 'if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil && false {')]),
+    ('C receive prints bean accept for a reply', 'TestReplyGuidance',
+     [('cmd/bean-deliver/receive.go', '\te.p.line(`  bean accept -key <your key file> -label=%s "%s"`, p.name, f)\n', '')]),
 ]
 
 # A test that hangs without its guard holds it only where it is meant to.

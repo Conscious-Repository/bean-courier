@@ -148,6 +148,7 @@ func (l *link) dialRelay(ctx context.Context) (*relay, error) {
 		if resp == nil {
 			return nil, errors.New(netErr(err))
 		}
+		defer resp.Body.Close()
 		if resp.StatusCode == http.StatusForbidden {
 			// R3: the gate's answer.
 			return nil, fmt.Errorf("the relay answered 403 at the upgrade (%s). The address on record is not current, or was pasted wrong. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal", said(words(resp)))

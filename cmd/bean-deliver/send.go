@@ -29,6 +29,11 @@ func cmdSend(e *env, args []string) error {
 	if err := e.needKey(); err != nil {
 		return err
 	}
+	unlock, err := e.lockDir()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	// S1: the name of a pin as it is written, also on a disk that folds
 	// case.
 	if pinned, err := e.pinNames(); err != nil {
@@ -85,6 +90,9 @@ func cmdSend(e *env, args []string) error {
 	}
 	// S10: the upload's own key goes on record, synced, before the upload.
 	up := nostr.GeneratePrivateKey()
+	if len(up) != 64 {
+		return errors.New("the random source failed. Nothing was sent")
+	}
 	line := fmt.Sprintf("%s %s %s %s %d", n.sha256, n.share, name, up, now.Unix())
 	if err := appendLine(e.path(uploadsFile), line); err != nil {
 		return fmt.Errorf("%s could not be written. Nothing was sent", e.path(uploadsFile))
@@ -140,7 +148,9 @@ func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, 
 	if st == noRequest {
 		return gone(err.Error())
 	}
-	_, got, _ := l.fetch(ctx, n.sha256, n.size)
+	// Only the status is used: one byte and the one more of the cap are
+	// read, as in undo and take-back.
+	_, got, _ := l.fetch(ctx, n.sha256, 1)
 	switch got {
 	case 404:
 		return gone(err.Error())

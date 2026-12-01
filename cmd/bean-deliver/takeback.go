@@ -84,6 +84,11 @@ func cmdTakeBack(e *env, args []string) error {
 	if err := e.needKey(); err != nil {
 		return err
 	}
+	unlock, err := e.lockDir()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	// T2: before any prompt.
 	ups, bad, err := readUploads(e, "Nothing was taken back")
 	if err != nil {

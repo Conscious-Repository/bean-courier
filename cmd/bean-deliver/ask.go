@@ -43,6 +43,9 @@ func askTerminal(prompt string, hidden bool) (string, error) {
 			r()
 			return "", errNoEcho
 		}
+		// Drop any buffered lines from an earlier prompt too, such as a
+		// second line pasted after the host's address.
+		stdin.Reset(os.Stdin)
 		restore = r
 	}
 	fmt.Fprintln(os.Stderr, prompt)

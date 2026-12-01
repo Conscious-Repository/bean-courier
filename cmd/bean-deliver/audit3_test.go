@@ -36,7 +36,7 @@ func TestFileModes(t *testing.T) {
 	p.must([]string{testPass}, "send", "peer", f, "sha256:"+goodHash)
 	for name, want := range map[string]os.FileMode{
 		"": 0o700, contactsDir: 0o700,
-		keyFile: 0o600, pubFile: 0o600, hostFile: 0o600, contactsDir + "/peer": 0o600, uploadsFile: 0o600,
+		keyFile: 0o600, pubFile: 0o600, hostFile: 0o600, contactsDir + "/peer": 0o600, uploadsFile: 0o600, lockFile: 0o600,
 	} {
 		fi, err := os.Stat(filepath.Join(p.dir, name))
 		if err != nil || fi.Mode().Perm() != want {

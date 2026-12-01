@@ -276,3 +276,12 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A FIFO or a link that a hand puts in the client's own folder hangs a command, or takes a line. A received file that is gone gets no words at that moment. With a passphrase, `me` and `list` do not hold `delivery.pub` to the key.
    - The recordings are not the same bytes at each `-record`. The limit of 10 seconds to connect has no test. Nothing ran on Linux, and the flake was not built.
    - `tools/guards.py` edits the tree in place. A run of it by the author of this entry met the start of the last round. That round waited, and began from a clean tree. One run at a time.
+
+20. **Pre-live client fixes before merging lap two (2026-12-01).** A fresh review before the first live peer test found six fixes for the client, each made before merging pull request 2.
+   - `askTerminal` now resets its `bufio.Reader` after `flushInput`. Pasting a two-line address block into `host` no longer feeds the second line into the passphrase prompt.
+   - `dialRelay` now closes `resp.Body` on a failed upgrade. `failedUpload` fetches one byte instead of the whole blob to check for 404.
+   - `send` and `buildWrap` now check that a generated private key is 64 hex digits.
+   - Mutating commands now hold an exclusive non-blocking `flock` on `lock` in the client folder. Two runs can no longer race on `uploads`.
+   - `receive`, `help` and the README now cover signed replies (`bean reply -for` and `bean accept -key`).
+   - `cmd/bean-deliver/go.mod` updates `golang.org/x/crypto` to `v0.55.0` and `golang.org/x/sys` to `v0.47.0`. A separate workflow runs `govulncheck` on the host and the client.
+   - The stale line in `cmd/bean-deliver/README.md` that said no audit had read lap two is updated.

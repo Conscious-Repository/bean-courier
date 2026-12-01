@@ -116,6 +116,11 @@ func cmdHost(e *env, args []string) error {
 	if err := e.needKey(); err != nil {
 		return err
 	}
+	unlock, err := e.lockDir()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	if _, err := os.Lstat(e.path(hostFile)); err == nil {
 		return fmt.Errorf("there is a host on record in %s. To replace it, the person moves that file away, then runs bean-deliver host again, at their own terminal. Nothing was changed", e.path(hostFile))
 	}
@@ -185,6 +190,11 @@ func cmdContact(e *env, args []string) error {
 	if err := e.needKey(); err != nil {
 		return err
 	}
+	unlock, err := e.lockDir()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	// A name that is taken, also in another letter case: on a disk that
 	// folds case, Bob and bob are one file.
 	names, err := e.pinNames()

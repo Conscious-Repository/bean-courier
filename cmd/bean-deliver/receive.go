@@ -52,6 +52,11 @@ func cmdReceive(e *env, args []string) error {
 	if err := e.needKey(); err != nil {
 		return err
 	}
+	unlock, err := e.lockDir()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	// Before the prompt, and before the relay is dialed.
 	now := e.now()
 	seen, err := e.seenWraps(now)
@@ -276,6 +281,8 @@ func (r *reading) check(f string, o opened, p pin) {
 	e.p.line("  The notice names a share whose id starts %s. That shows only what the key pinned as %s named.", o.n.share[7:19], p.name)
 	e.p.line("  Run this at your own terminal. An assistant does not run it for you.")
 	e.p.line(`  bean check-bundle -key <your key file> -signer "%s" -share <the share id from the sender> "%s"`, p.words, f)
+	e.p.line("  If this package is a reply to a share of yours, run instead:")
+	e.p.line(`  bean accept -key <your key file> -label=%s "%s"`, p.name, f)
 }
 
 // there looks at the name of a package in the out folder (R28). A file
