@@ -6,7 +6,8 @@
 Each entry names a guard, the edits that take it out, and the test that
 must then fail. The script applies the edits, runs that test, and puts
 the file back. It exits 1 if a test passes without its guard, if a
-mutation does not build, or if an edit does not find its text.
+mutation does not build, or if an edit does not find its text. A test
+that hangs holds its guard only for an entry named in HANGS.
 """
 import platform
 import subprocess
@@ -238,8 +239,10 @@ GUARDS += [
      [('cmd/bean-deliver/send.go', '\tif st == noRequest {\n\t\treturn gone(err.Error())\n\t}\n', '')]),
     ('C S11 served: the line stays', 'TestSendFailedUpload',
      [('cmd/bean-deliver/send.go', '\tcase 200:\n\t\treturn more{', '\tcase 999:\n\t\treturn more{')]),
-    ('C S11 not known: the line stays', 'TestSendUploadStalls',
-     [('cmd/bean-deliver/send.go', '\tcase noAnswer, noRequest:\n', '\tcase 998:\n')]),
+    ('C S11 only a 404 drops the line', 'TestFetchAfterFailedUpload',
+     [('cmd/bean-deliver/send.go', '\tcase 404:\n\t\treturn gone(err.Error())\n', '\tcase 404, 403, 500, 503:\n\t\treturn gone(err.Error())\n')]),
+    ('C S11 a 404 drops the line', 'TestSendFailedUpload',
+     [('cmd/bean-deliver/send.go', '\tcase 404:\n\t\treturn gone(err.Error())\n', '\tcase 999:\n\t\treturn gone(err.Error())\n')]),
     ('C S12 the read-back', 'TestSendUndo',
      [('cmd/bean-deliver/send.go', 'if err != nil || !bytes.Equal(back, body) {', 'if err != nil || len(back) < 0 {')]),
     ("C S12 the take-back with this upload's key", 'TestSendUndo',
@@ -274,22 +277,24 @@ GUARDS += [
      [('cmd/bean-deliver/receive.go', 'if seen[w.ID] || met[w.ID] {', 'if seen[w.ID] {')]),
     ('C R19 a pinned key only', 'TestClasses',
      [('cmd/bean-deliver/receive.go', '\t\tp, ok := byKey[o.sender]\n', '\t\tp, _ := byKey[o.sender]\n\t\tok := true\n')]),
-    ('C R22 a share seen before', 'TestRecordedReplay',
-     [('cmd/bean-deliver/receive.go', '\t\tif r.seenShare(p.name, o) {\n\t\t\tcontinue\n\t\t}', '\t\tif false {\n\t\t\tcontinue\n\t\t}')]),
+    ('C R22 a share seen before', 'TestSeenShare',
+     [('cmd/bean-deliver/receive.go', '\t\tif r.seenShare(p, o) {\n\t\t\tcontinue\n\t\t}', '\t\tif false {\n\t\t\tcontinue\n\t\t}')]),
     ('C R22 a share written in this run', 'TestRecordedReplay',
-     [('cmd/bean-deliver/receive.go', 'if r.seenShare(p.name, o) { // one written', 'if false { // one written')]),
+     [('cmd/bean-deliver/receive.go', 'if r.seenShare(p, o) { // one written', 'if false { // one written')]),
     ('C R23 a package counted once', 'TestRecordedReplay',
      [('cmd/bean-deliver/receive.go', '\t\tif !waits[p.name+" "+o.n.share] {', '\t\tif true {')]),
     ('C R27 a 404', 'TestRecordedFetch',
      [('cmd/bean-deliver/receive.go', '\tcase st == 404:\n\t\tr.count[rGone]++', '\tcase false:\n\t\tr.count[rGone]++')]),
     ('C R27 no answer', 'TestRecordedFetch',
      [('cmd/bean-deliver/receive.go', '\tcase st == noAnswer || st == noRequest:\n', '\tcase false:\n')]),
-    ('C R26 the size and the hash', 'TestTake',
-     [('cmd/bean-deliver/receive.go', 'if int64(len(b)) != o.n.size || hex.EncodeToString(sum[:]) != o.n.sha256 {', 'if len(sum) == 0 {')]),
+    ('C R26 the size', 'TestTake',
+     [('cmd/bean-deliver/receive.go', 'if int64(len(b)) != o.n.size || hex.EncodeToString(sum[:]) != o.n.sha256 {', 'if hex.EncodeToString(sum[:]) != o.n.sha256 {')]),
+    ('C R26 the hash', 'TestTake',
+     [('cmd/bean-deliver/receive.go', 'if int64(len(b)) != o.n.size || hex.EncodeToString(sum[:]) != o.n.sha256 {', 'if int64(len(b)) != o.n.size || len(sum) == 0 {')]),
     ('C R28 the look before the fetch', 'TestRecordedFolder',
      [('cmd/bean-deliver/receive.go', '\tif r.there(f, o, p) {\n\t\treturn\n\t}\n\tb, st', '\tif false {\n\t\treturn\n\t}\n\tb, st')]),
     ('C R28 the same bytes', 'TestRecordedFolder',
-     [('cmd/bean-deliver/receive.go', 'fi.Size() == o.n.size && hashFile(f, o.n.size) == o.n.sha256', 'fi.Size() == o.n.size')]),
+     [('cmd/bean-deliver/receive.go', 'fi.Size() == n.size && hashFile(f) == n.sha256', 'fi.Size() == n.size')]),
     ('C R28 over no file', 'TestWriteLinked',
      [('cmd/bean-deliver/folder.go', 'os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)', 'os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)')]),
     ('C R29 a folder with no hard links', 'TestNoHardLinks',
@@ -422,7 +427,62 @@ GUARDS += [
      [('cmd/bean-deliver/strict.go', 'if err != nil || !ok || seen[name] {', 'if err != nil || !ok {')]),
     ("C the notice's 512 characters", 'TestNoticeForm',
      [('cmd/bean-deliver/strict.go', '\tif !printable(b, maxNotice) {\n\t\treturn n, errForm', '\tif !printable(b, 1<<20) {\n\t\treturn n, errForm')]),
+    ('C an empty list is no torn one', 'TestEmptyLists',
+     [('cmd/bean-deliver/folder.go', '\tif s == "" {\n\t\treturn nil, nil', '\tif false {\n\t\treturn nil, nil')]),
+    ('C send reads uploads whole', 'TestTornUploads',
+     [('cmd/bean-deliver/send.go', 'if _, _, err := readUploads(e, "sent"); err != nil {', 'if _, _, err := readUploads(e, "sent"); err != nil && false {')]),
+    ('C uploads: five fields', 'TestTornUploads',
+     [('cmd/bean-deliver/takeback.go', 'len(f) != 5 || !hex64', 'len(f) < 5 || !hex64')]),
+    ('C uploads: the hash', 'TestTornUploads',
+     [('cmd/bean-deliver/takeback.go', '!hex64.MatchString(f[0]) || ', '')]),
+    ('C uploads: the share id', 'TestTornUploads',
+     [('cmd/bean-deliver/takeback.go', '!shareForm.MatchString(f[1]) || !nameForm', '!nameForm')]),
+    ('C uploads: the name', 'TestTornUploads',
+     [('cmd/bean-deliver/takeback.go', '!nameForm.MatchString(f[2]) || ', '')]),
+    ('C uploads: the key', 'TestTornUploads',
+     [('cmd/bean-deliver/takeback.go', '!hex64.MatchString(f[3]) || ', '')]),
+    ('C uploads: the time', 'TestTornUploads',
+     [('cmd/bean-deliver/takeback.go', ' || !wholeForm.MatchString(f[4]) {', ' {')]),
+    ('C take-back names lines that do not read', 'TestTornUploads',
+     [('cmd/bean-deliver/takeback.go', ', e.badLines(bad)}', ', nil}')]),
+    ('C list names lines of uploads that do not read', 'TestTornUploads',
+     [('cmd/bean-deliver/list.go', '\t\tfault("  upload, line %d: does not read', '\t\te.p.line("  upload, line %d: does not read')]),
+    ('C list exits 1 for what does not read', 'TestListFaults',
+     [('cmd/bean-deliver/list.go', '\tif bad > 0 {\n', '\tif false {\n')]),
+    ('C list: the form of an address', 'TestListFaults',
+     [('cmd/bean-deliver/list.go', ' || !ageForm.MatchString(f[1]) {', ' {')]),
+    ('C pins: a file of another name', 'TestListFaults',
+     [('cmd/bean-deliver/folder.go', '\t\tif nameForm.MatchString(d.Name()) {\n', '\t\tif true {\n')]),
+    ('C a file of two lines', 'TestHostFileLines',
+     [('cmd/bean-deliver/sealed.go', 'if err != nil || len(ls) != 2 {', 'if err != nil || len(ls) < 2 {')]),
+    ('C an OK of its own id', 'TestOtherOK',
+     [('cmd/bean-deliver/net.go', ' || json.Unmarshal(m[0], &got) != nil || got != id {', ' || json.Unmarshal(m[0], &got) != nil {')]),
+    ('C R28 a link is no file', 'TestThereOther',
+     [('cmd/bean-deliver/receive.go', 'err == nil && fi.Mode().IsRegular() && fi.Size()', 'err == nil && fi.Size()')]),
+    ('C R28 the check for a file there', 'TestThereOther',
+     [('cmd/bean-deliver/receive.go', '\t\tr.check(f, o, p)\n\t\treturn true\n', '\t\treturn true\n')]),
+    ('C R28 the name of a file of other bytes', 'TestThereOther',
+     [('cmd/bean-deliver/receive.go', '\tr.e.p.line("  %s is there with other bytes, or is no file. Move it away, and run receive again.", f)\n', '')]),
+    ('C R22 a share in the folder already', 'TestSeenShare',
+     [('cmd/bean-deliver/receive.go', 'if s.hash == o.n.sha256 && sameBytes(f, o.n) {', 'if false {')]),
+    ('C R22 the hash of a share in the folder', 'TestSeenShare',
+     [('cmd/bean-deliver/receive.go', 'if s.hash == o.n.sha256 && sameBytes(f, o.n) {', 'if sameBytes(f, o.n) {')]),
+    ('C the time of an event', 'TestEventForm',
+     [('cmd/bean-deliver/strict.go', 'm["created_at"].whole(0, 1<<32)', 'm["created_at"].whole(0, 1<<40)')]),
+    ('C what a wrong passphrase did not do', 'TestWrongPassphraseWords',
+     [('cmd/bean-deliver/main.go', '"host": "stored", ', '')]),
+    ('C take-back: the folder named', 'TestTakeBackLine',
+     [('cmd/bean-deliver/takeback.go', '\tif !e.named {\n', '\tif false {\n')]),
+    ('C take-back: a name safe to copy', 'TestTakeBackLine',
+     [('cmd/bean-deliver/takeback.go', '\tif outForm.MatchString(e.dir) {\n', '\tif true {\n')]),
+    ('C init: no folder with no terminal', 'TestInitNoTerminal',
+     [('cmd/bean-deliver/commands.go', '\t// The folder is made only after the answers: with no terminal, init\n\t// makes nothing.\n', '\tos.MkdirAll(e.dir, 0o700)\n')]),
+    ('C init -plain: what it gives up', 'TestPlainWords',
+     [('cmd/bean-deliver/commands.go', ' Type it yourself. An assistant does not type it for you.', '')]),
 ]
+
+# A test that hangs without its guard holds it only where it is meant to.
+HANGS = {"C N5 the conversation with the relay"}
 
 
 def run(test, where="."):
@@ -461,7 +521,7 @@ def main(argv):
         finally:
             for f, src in saved.items():
                 open(f, "w").write(src)
-        if result not in ("fails", "hangs"):
+        if result != "fails" and not (result == "hangs" and name in HANGS):
             bad += 1
         print("%-8s %-44s %s" % (result, name, test))
     print("guards: %d not held" % bad)
