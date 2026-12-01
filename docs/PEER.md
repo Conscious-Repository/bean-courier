@@ -1,30 +1,31 @@
 # For a peer
 
-You use this host to send and receive bean packages with someone you trust. The operator gave you two addresses: a relay (`wss://...`) and a blob host (`https://...`). Both hold the same secret segment of the path.
+You use a `bean-courier` host to exchange sealed `bean` packages and signed replies with peers you trust. The operator gives you two addresses: a relay (`wss://...`) and a blob host (`https://...`). Both share the same secret path segment.
 
-The client of this repository, `bean-deliver`, has a README for you: [cmd/bean-deliver/README.md](../cmd/bean-deliver/README.md). Its first build is not for real packages yet. The section "When something fails" below is about trial 1's script, which calls `nak`. `bean-deliver` prints its own words in place of those.
+For installation, step-by-step usage, and assistant safety rules, read [cmd/bean-deliver/README.md](../cmd/bean-deliver/README.md).
 
-## Keep the address to yourself
+## Keep the courier address secret
 
-- Never put the address into a public list of relays or of blob hosts.
-- Never paste it into a chat with an assistant. Whoever holds it can write to the host and fetch from it.
-- bean's `run.sh` takes the address as an argument. So it is in your shell's history, and in `ps` while the script runs.
+- Never post the address in a public list of relays or blob hosts.
+- Never paste the address into a chat with an AI assistant. Anyone with the address can upload, publish notices, and fetch blobs on that host.
+- `bean-deliver host` reads the address at a hidden terminal prompt and never prints the secret segment.
+- Do not pass the address as a shell argument to scripts like `run.sh`. Shell arguments appear in command history and process listings (`ps`).
 
 ## When something fails
 
-- "Failed to connect" or "did not serve", three runs in a row, can mean that the address changed. Ask the operator for the current one.
-- An old address gets 403. `nak` prints "status 403", and a take-back says "answers 403". The host's words are "not this address, ask the operator for the current one".
-- A take-back that says "NOT taken back" left the package on the host. The line says what the host answered. Try again with the current address.
+- Repeated connection failures or `403` errors mean the operator may have rotated the secret address. Ask the operator for the current address, remove `~/.bean-deliver/host`, and run `bean-deliver host` again.
+- A `take-back` that reports `NOT taken back` leaves the upload key on record. Retry after updating the host address.
+- Read the operator's public statement before sending real health records. It lists who operates the host, what runs on it, and who terminates TLS.
 
 ## What the host keeps, and for how long
 
-- A package dies 7 days after its upload, fetched or not. A second upload with the same key does not move that time. A reader who was away for longer gets nothing, and is not told.
-- A notice dies at its expiration.
-- The host knows your delivery key, since it routes your notices by it. It sees your network address, and the times and sizes of what you send and fetch.
-- The operator of the end of TLS sees the same, and the secret. It cannot open a sealed package.
+- A package expires 7 days after its upload, rounded up to the hour, whether fetched or not. A reader who checks after 7 days gets a `404` and must ask the sender to share again.
+- A notice expires at its expiration timestamp.
+- The host sees your delivery public key, network address (or TLS proxy), timestamps, hashes, and package sizes.
+- The TLS terminator (for example, a tunnel or reverse proxy operator) sees the same metadata plus the path secret. Neither can open an `age`-sealed package.
 
 ## Leaving
 
-- The host holds nothing that you must keep. Your log and your keys are your own.
-- To leave is to use another address.
-- If the host goes away, what waits on it is lost. Send it again through another host.
+- The host stores nothing you need to keep permanently. Your `bean` log and keys stay on your machine.
+- To switch hosts, move `~/.bean-deliver/host` aside and run `bean-deliver host` with the new address.
+- If a host goes offline permanently, pending packages on it are lost. Share them again through another host.

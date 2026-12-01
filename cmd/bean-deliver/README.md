@@ -1,44 +1,60 @@
 # bean-deliver
 
-This build is lap two of the delivery client, audited in entries 19 and 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md). For real packages, both peers need bean 0.8.9 or later with passphrase-protected key files, and the operator's public statement.
+`bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It uploads a sealed package to a `bean-courier` blob store and sends an encrypted notice over the courier relay. It never runs `bean` and never opens a package.
 
-The delivery client of bean, for a peer of a bean-courier host. It moves one sealed package through the host's blob store, and one encrypted notice through its relay. It never runs bean, and it opens no package.
+For real health records, both peers should run `bean` 0.8.9 or later with passphrase-protected reader key files, and read the courier operator's public statement. Audited in entries 19 and 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
 
-## The order
+## Install
 
-You run each `bean` command yourself, at your own terminal. An assistant does not run them.
-
-1. `bean-deliver init`, and choose a passphrase.
-2. `bean-deliver host`, and paste the address that the operator gave.
-3. `bean-deliver me -address <your age1 address> -out me.contact`. The age1 address is your address of bean. If you have none, `bean address -out <key file>` makes one.
-4. Send `me.contact` to your peer in any message, and take theirs. In a call, each reads out their eight identity words, which `bean whoami` shows.
-5. `bean-deliver contact add <name> <the peer's file>`, and type the words that you heard in the call.
-6. To send a share, `bean share -for <the peer's address> -out <file>` makes the package. It prints a line `share record <id>`.
-7. `bean-deliver send <name> <file> <id>`. Then tell your peer the share id by another way than the host.
-8. To receive, `bean-deliver receive -out <folder>`.
-9. Run the `bean check-bundle` line that `receive` prints, with the share id from the sender. A fetched file is only bytes until bean says `bundle ok`.
-
-### Replies
-
-The same path carries a signed reply back. `bean-deliver` opens no package, so it does not tell a share from a reply.
-
-1. `bean reply -to <received file> -key <your key file> -for <the sender's address> -out <file> <record id> "<note>"` makes the reply. It prints a line `reply record <id>`.
-2. `bean-deliver send <name> <file> <id>`, using that reply id. Tell the sender the reply id by another way than the host.
-3. The sender runs `bean-deliver receive -out <folder>`, then runs the printed `bean accept -key` line at their own terminal. Check the signer's identity words and reply id before answering `y`.
-
-`send` takes only a file that starts as an age file sealed to an address does. It reads the first two lines for that, and not the rest. A file that starts right and goes on in clear passes. The design is in bean's scope of the delivery client, and in entries 16 to 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
-
-## Build
-
-In this folder, with Go 1.25 or later:
+Requires Go 1.25 or later (Go automatically fetches toolchain `go1.27.4` from `go.mod`):
 
 ```bash
-CGO_ENABLED=0 go build -trimpath -buildvcs=false .
+go install github.com/Conscious-Repository/bean-courier/cmd/bean-deliver@latest
 ```
 
-The program is `bean-deliver`. With this line, the same commit, Go and system build the same bytes from any folder. The version of Go is written into the program, so the same bytes come only from the same Go. A plain `go build -trimpath .` stamps the state of the clone, so its bytes differ, and `list` then shows the commit. This folder is a Go module of its own, so the host's `go.mod` and its program do not change with it.
+To build reproducibly from a local clone:
 
-It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it asks nothing, so no command that needs a terminal runs. It does not build for js/wasm.
+```bash
+git clone https://github.com/Conscious-Repository/bean-courier.git
+cd bean-courier/cmd/bean-deliver
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$(go env GOPATH)/bin/bean-deliver" .
+```
+
+## Quick start (two peers)
+
+Run every command that asks for a passphrase, courier address, or identity words **yourself** in a terminal that no AI assistant reads.
+
+### One-time setup (both peers)
+
+1. **Make your `bean` reader key** (if you do not have one yet): `bean address -out ~/keys/bean.key`. Write down the `age1...` address and the eight address words.
+2. **Initialize `bean-deliver`:** `bean-deliver init` and choose a passphrase.
+3. **Save your courier host:** `bean-deliver host`, paste the `wss://` or `https://` address from the operator at the hidden prompt, then enter your passphrase.
+4. **Export your contact file:** `bean-deliver me -address <your age1 address> -out me.contact`.
+5. **Exchange contact files and verify by voice:** Send `me.contact` to your peer in any message. In a voice call, read each other your eight `bean` identity words (`bean whoami`) and eight address words. Also compare the first 16 digits of your delivery key.
+6. **Pin your peer:** `bean-deliver contact add <name> <peer.contact>`, then type the eight identity words you heard in the call.
+
+### Send and receive a share
+
+1. **Sender creates the sealed package:** `bean share -for <peer's age1 address> -out share.bean <record ids>`. Note the printed `share record sha256:...` id.
+2. **Sender delivers it:** `bean-deliver send <name> share.bean <share id>`. Send `<share id>` to your peer out of band (for example, in chat or a call).
+3. **Recipient fetches it:** `bean-deliver receive -out <folder>`.
+4. **Recipient verifies it yourself:** Run the printed `bean check-bundle` command with your key file and `<share id>` from the sender. Treat the file as untrusted bytes until `bean` prints `bundle ok`.
+
+### Send and accept a reply
+
+The same courier path carries a signed reply back. `bean-deliver` never opens a package, so it prints both `bean check-bundle` and `bean accept` after every download.
+
+1. **Recipient creates the sealed reply:** `bean reply -to <received file> -key <your key file> -for <sender's age1 address> -out reply.bean <record id> "<note>"`. Note the printed `reply record sha256:...` id.
+2. **Recipient sends the reply:** `bean-deliver send <name> reply.bean <reply id>`. Send `<reply id>` to the original sender out of band.
+3. **Original sender fetches and accepts it:** Run `bean-deliver receive -out <folder>`, then run the printed `bean accept -key` command at your own terminal. Confirm the signer's identity words and reply id before typing `y`.
+
+`send` checks only that a file starts with an `age` X25519 header (`age-encryption.org/v1` and `-> X25519 `). The design and audit history are in entries 16 to 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
+
+## Build notes
+
+With `CGO_ENABLED=0 go build -trimpath -buildvcs=false .`, the same commit, Go version, and platform produce identical bytes from any directory. A plain `go build -trimpath .` embeds the git commit so `bean-deliver list` displays it. `cmd/bean-deliver` is a separate Go module so the host's `go.mod` and binary hash stay independent.
+
+It builds on Linux, macOS, and the BSDs. Windows builds, but interactive terminal prompts are unsupported there. `js/wasm` is unsupported.
 
 ## The commands
 
