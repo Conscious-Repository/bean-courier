@@ -1,0 +1,8 @@
+# An AUTH of no challenge is not of its form, and is not the challenge.
+send ["AUTH"]
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+wrap wrap-a
+send ["EOSE","{sub}"]

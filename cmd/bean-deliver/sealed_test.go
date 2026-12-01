@@ -99,7 +99,11 @@ func TestHostNameEscape(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	os.WriteFile(p.dir+"/"+hostFile, []byte("https://evil\x1b]0;made-up title\x07\x1b[2J\nx\n"), 0o600)
-	p.refused("the sealed line of the host file does not open", []string{testPass}, "receive", "-out", t.TempDir())
+	p.refused("the host file "+p.dir+"/"+hostFile+" does not read as two lines, the first the host's name.", nil, "receive", "-out", t.TempDir())
+	// contact add asks with it there: the prompt says it does not read.
+	_, peer := testKey()
+	os.WriteFile(p.dir+"/peer.contact", append(contactFile{delivery: peer, address: "age1madeup"}.bytes(), '\n'), 0o600)
+	p.refused("the passphrase does not open", []string{"one two three four five six seven eight", "wrong"}, "contact", "add", "peer", p.dir+"/peer.contact")
 	for _, s := range append(p.asked, p.out.String()) {
 		for _, c := range []byte(s) {
 			if c < 0x20 && c != '\n' {
@@ -107,7 +111,7 @@ func TestHostNameEscape(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(p.asked[len(p.asked)-1], "Host no host yet.") {
+	if !strings.Contains(p.asked[len(p.asked)-1], "Host unknown, since the host file does not read.") {
 		t.Fatalf("the prompt: %q", p.asked[len(p.asked)-1])
 	}
 	// The base form is still shown.
@@ -127,7 +131,7 @@ func TestPinTwice(t *testing.T) {
 	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
 	words := "one two three four five six seven eight"
 	p.must([]string{words, testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
-	p.refused("nothing was pinned: that delivery key is pinned already, as peer. To pin it under a new name, remove "+p.dir+"/"+contactsDir+"/peer first",
+	p.refused("nothing was pinned: that delivery key is pinned already, as peer. To pin it under a new name, the person removes "+p.dir+"/"+contactsDir+"/peer first",
 		[]string{words, testPass}, "contact", "add", "friend", p.dir+"/peer.contact")
 	p.must(nil, "me", "-address", "age1madeupown", "-out", p.dir+"/own.contact")
 	// The person's own key is refused before any prompt.
@@ -152,7 +156,7 @@ func TestHostOnce(t *testing.T) {
 	file := p.dir + "/" + hostFile
 	was, _ := os.ReadFile(file)
 	asked := len(p.asked)
-	p.refused("there is a host on record in "+file+". To replace it, move that file away, then run bean-deliver host again. Nothing was changed", nil, "host")
+	p.refused("there is a host on record in "+file+". To replace it, the person moves that file away, then runs bean-deliver host again, at their own terminal. Nothing was changed", nil, "host")
 	if len(p.asked) != asked {
 		t.Fatal("a second host asked")
 	}
@@ -176,8 +180,7 @@ func TestContactWords(t *testing.T) {
 		}
 	}
 	os.WriteFile(p.dir+"/"+contactsDir, []byte("made-up\n"), 0o600)
-	p.refused("the folder "+p.dir+"/"+contactsDir+" could not be read as a folder of pins",
-		[]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
+	p.refused("the folder "+p.dir+"/"+contactsDir+" could not be read as a folder of pins", nil, "contact", "add", "peer", p.dir+"/peer.contact")
 }
 
 // TestContactLineEnds holds that a contact file saved with CRLF, or with

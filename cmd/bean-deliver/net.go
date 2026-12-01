@@ -21,27 +21,34 @@ import (
 
 // The network rules (3.11). One function makes the one client, for the
 // relay and the blob store. No other code dials. A test passes it other
-// roots, and nothing else.
+// roots and shorter timeouts, and nothing else.
 const (
-	dialTimeout  = 10 * time.Second
-	relayTimeout = 2 * time.Minute  // the whole conversation with the relay
-	idleTimeout  = 30 * time.Second // an upload or a fetch with no progress
-	blobTimeout  = 30 * time.Minute // an upload or a fetch in all
-	maxWords     = 1 << 10          // a refusal's words, read
-	maxAnswer    = 4 << 10          // the answer to an upload, read
-	maxWraps     = 1000             // one answer of the relay
+	maxWords  = 1 << 10  // a refusal's words, read
+	maxAnswer = 4 << 10  // the answer to an upload or a delete, read
+	maxWraps  = 1000     // one answer of the relay
+	maxHeader = 16 << 10 // the headers of an answer
 )
+
+// timeouts are the limits of each step (N5). None is measured.
+type timeouts struct {
+	dial  time.Duration // to connect, and for TLS
+	relay time.Duration // the whole conversation with the relay
+	idle  time.Duration // an upload or a fetch with no progress, and a header
+	blob  time.Duration // an upload or a fetch in all
+}
+
+var standard = timeouts{dial: 10 * time.Second, relay: 2 * time.Minute, idle: 30 * time.Second, blob: 30 * time.Minute}
 
 // newClient is the one transport: https only (N1), no proxy (N2), no
 // redirect (N3), and a timeout on each step (N5).
-func newClient(roots *x509.CertPool) *http.Client {
+func newClient(roots *x509.CertPool, w timeouts) *http.Client {
 	tr := &http.Transport{
 		Proxy:                  nil,
-		DialContext:            (&net.Dialer{Timeout: dialTimeout}).DialContext,
-		TLSHandshakeTimeout:    dialTimeout,
+		DialContext:            (&net.Dialer{Timeout: w.dial}).DialContext,
+		TLSHandshakeTimeout:    w.dial,
 		TLSClientConfig:        &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
-		ResponseHeaderTimeout:  idleTimeout,
-		MaxResponseHeaderBytes: 16 << 10,
+		ResponseHeaderTimeout:  w.idle,
+		MaxResponseHeaderBytes: maxHeader,
 		DisableCompression:     true,
 	}
 	return &http.Client{
@@ -66,16 +73,22 @@ func (o onlyTLS) RoundTrip(r *http.Request) (*http.Response, error) {
 func netErr(err error) string {
 	var ne net.Error
 	var ce *tls.CertificateVerificationError
-	var oe *net.OpError
 	switch {
-	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()):
+	case errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || (errors.As(err, &ne) && ne.Timeout()):
 		return "the host did not answer in time"
 	case errors.As(err, &ce):
 		return "the host's certificate does not hold"
-	case errors.As(err, &oe) && oe.Op == "dial":
+	case dialed(err):
 		return "nothing answered at the host's name"
 	}
-	return "the connection failed"
+	return "the connection failed: check this machine's network, then run the command again"
+}
+
+// dialed is a fault before any byte of a request went out: nothing
+// answered at the name.
+func dialed(err error) bool {
+	var oe *net.OpError
+	return errors.As(err, &oe) && oe.Op == "dial"
 }
 
 // words gives a host's words: printable ASCII, at most 120 characters
@@ -96,10 +109,31 @@ func asciiCut(s string, max int) string {
 			out = append(out, s[i])
 		}
 	}
-	if len(out) == 0 {
-		return "no words"
-	}
 	return string(out)
+}
+
+// said puts a host's words in a line: "it said: ...", or that it gave
+// none.
+func said(why string) string {
+	if why == "" {
+		return "it gave no words"
+	}
+	return "it said: " + why
+}
+
+// link is the one host on record (N6), with the one client.
+type link struct {
+	c *http.Client
+	a address
+	t timeouts
+}
+
+func (e *env) link(a address) *link {
+	t := standard
+	if e.wait != nil {
+		t = *e.wait
+	}
+	return &link{c: newClient(e.roots, t), a: a, t: t}
 }
 
 // relay is one conversation with the relay.
@@ -108,14 +142,18 @@ type relay struct {
 	ctx context.Context
 }
 
-func dialRelay(ctx context.Context, c *http.Client, url string) (*relay, error) {
-	ws, resp, err := websocket.Dial(ctx, url, &websocket.DialOptions{HTTPClient: c, CompressionMode: websocket.CompressionDisabled})
+func (l *link) dialRelay(ctx context.Context) (*relay, error) {
+	ws, resp, err := websocket.Dial(ctx, l.a.relay(), &websocket.DialOptions{HTTPClient: l.c, CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
-		if resp != nil {
-			// Lap two: R3, a 403 at the upgrade, with the words of host.
-			return nil, fmt.Errorf("the relay answered %d at the upgrade (it said: %s)", resp.StatusCode, words(resp))
+		if resp == nil {
+			return nil, errors.New(netErr(err))
 		}
-		return nil, errors.New(netErr(err))
+		defer resp.Body.Close()
+		if resp.StatusCode == http.StatusForbidden {
+			// R3: the gate's answer.
+			return nil, fmt.Errorf("the relay answered 403 at the upgrade (%s). The address on record is not current, or was pasted wrong. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal", said(words(resp)))
+		}
+		return nil, fmt.Errorf("the relay answered %d at the upgrade (%s). Try again later", resp.StatusCode, said(words(resp)))
 	}
 	ws.SetReadLimit(maxEvent) // N4
 	return &relay{ws: ws, ctx: ctx}, nil
@@ -129,25 +167,39 @@ func (r *relay) send(v ...any) error {
 		return err
 	}
 	if err := r.ws.Write(r.ctx, websocket.MessageText, b); err != nil {
-		return errors.New("the relay closed the socket")
+		return r.ended(err)
 	}
 	return nil
+}
+
+// ended gives the words for a conversation that stopped (R6, R7, N5).
+func (r *relay) ended(err error) error {
+	switch {
+	case r.ctx.Err() != nil:
+		return errors.New("the relay did not answer in time")
+	case websocket.CloseStatus(err) == websocket.StatusServiceRestart:
+		return errors.New("the host restarts, and it ended the conversation before its answer was whole. Run the command again in a minute")
+	case errors.Is(err, websocket.ErrMessageTooBig):
+		return errors.New("the relay sent a message past 64 KiB")
+	}
+	return errors.New("the relay ended the conversation before its answer was whole")
 }
 
 // next reads one message: its label and the rest.
 func (r *relay) next() (string, []json.RawMessage, error) {
 	_, b, err := r.ws.Read(r.ctx)
 	if err != nil {
-		// Lap two: R6, the words for a close before EOSE.
-		return "", nil, errors.New("the relay ended the conversation before its answer was whole")
+		return "", nil, r.ended(err)
 	}
 	var m []json.RawMessage
 	var label string
 	if json.Unmarshal(b, &m) != nil || len(m) == 0 || json.Unmarshal(m[0], &label) != nil {
-		return "", nil, errors.New("the relay sent a message that is not of its form")
+		return "", nil, errNotOfForm
 	}
 	return label, m[1:], nil
 }
+
+var errNotOfForm = errors.New("the relay sent a message that is not of its form")
 
 // waitOK reads until the OK for id, and gives its flag and words. A
 // challenge on the way is not answered: an EVENT needs no AUTH.
@@ -163,81 +215,89 @@ func (r *relay) waitOK(id string) (bool, string, error) {
 			continue
 		}
 		if json.Unmarshal(m[1], &ok) != nil || json.Unmarshal(m[2], &why) != nil {
-			return false, "", errors.New("the relay sent an OK that is not of its form")
+			return false, "", errNotOfForm
 		}
 		return ok, asciiCut(why, 120), nil
 	}
 }
 
+// errUnknown is a notice that went out with no answer: the relay may hold
+// it, or not.
+type errUnknown struct{ why string }
+
+func (e errUnknown) Error() string { return e.why }
+
 // publish sends one wrap, with no AUTH: the relay learns no key of the
-// sender. Any OK false is a failure.
-func publish(ctx context.Context, c *http.Client, url string, w nostr.Event) error {
-	ctx, cancel := context.WithTimeout(ctx, relayTimeout)
+// sender. Any OK false is a failure. An end after the wrap went out is
+// errUnknown: the relay may hold it.
+func (l *link) publish(ctx context.Context, w nostr.Event) error {
+	ctx, cancel := context.WithTimeout(ctx, l.t.relay)
 	defer cancel()
-	r, err := dialRelay(ctx, c, url)
+	r, err := l.dialRelay(ctx)
 	if err != nil {
 		return err
 	}
 	defer r.close()
 	if err := r.send("EVENT", w); err != nil {
-		return err
+		return errUnknown{err.Error()}
 	}
 	ok, why, err := r.waitOK(w.ID)
 	if err != nil {
-		return err
+		return errUnknown{err.Error()}
 	}
 	if !ok {
-		return fmt.Errorf("the relay did not take the notice (it said: %s)", why)
+		return fmt.Errorf("the relay did not take the notice (%s)", said(why))
 	}
 	return nil
 }
 
 // fetchWraps asks for the reader's own wraps, after AUTH with the
-// delivery key, and gives each until EOSE. A CLOSED, or an end before
-// EOSE, is no empty inbox.
-func fetchWraps(ctx context.Context, c *http.Client, url, sk, pk string, now time.Time) ([][]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, relayTimeout)
+// delivery key, and gives each until EOSE. full is an answer of 1000,
+// after which more may wait (R8). A CLOSED, or an end before EOSE, is no
+// empty inbox (R4, R6).
+func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (out [][]byte, full bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, l.t.relay)
 	defer cancel()
-	r, err := dialRelay(ctx, c, url)
+	r, err := l.dialRelay(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer r.close()
 	var challenge string
 	for challenge == "" {
 		label, m, err := r.next()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if label == "AUTH" && len(m) == 1 {
 			json.Unmarshal(m[0], &challenge)
 		}
 	}
+	url := l.a.relay()
 	auth := nostr.Event{Kind: nostr.KindClientAuthentication, CreatedAt: nostr.Timestamp(now.Unix()),
 		Tags: nostr.Tags{{"relay", url}, {"challenge", challenge}}}
 	if err := auth.Sign(sk); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if err := r.send("AUTH", auth); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	ok, why, err := r.waitOK(auth.ID)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if !ok {
-		// Lap two: R5, the two causes, the address and the clock.
-		return nil, fmt.Errorf("the relay refused the AUTH (it said: %s)", why)
+		// R5: the two causes.
+		return nil, false, fmt.Errorf("the relay refused the AUTH (%s). The address on record may not be current, or this machine's clock may be more than 10 minutes off. The person checks the clock first, then asks the operator for the current address", said(why))
 	}
 	const sub = "inbox"
 	if err := r.send("REQ", sub, map[string]any{"kinds": []int{nostr.KindGiftWrap}, "#p": []string{pk}, "limit": maxWraps}); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	var out [][]byte
 	for {
 		label, m, err := r.next()
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		var id string
 		if len(m) == 0 || json.Unmarshal(m[0], &id) != nil || id != sub {
@@ -245,100 +305,153 @@ func fetchWraps(ctx context.Context, c *http.Client, url, sk, pk string, now tim
 		}
 		switch label {
 		case "EVENT":
-			if len(m) != 2 || len(out) >= maxWraps {
-				return nil, errors.New("the relay sent more than its answer holds")
+			if len(m) != 2 {
+				return nil, false, errNotOfForm
+			}
+			if len(out) >= maxWraps {
+				return nil, false, errors.New("the relay sent more than the 1000 notices that one answer holds")
 			}
 			out = append(out, m[1])
 		case "EOSE":
-			// Lap two: R8, an answer of 1000 says that more may wait.
-			return out, nil
+			return out, len(out) == maxWraps, nil
 		case "CLOSED":
 			why := ""
 			if len(m) == 2 {
 				json.Unmarshal(m[1], &why)
 			}
-			return nil, fmt.Errorf("the relay refused the request (it said: %s)", asciiCut(why, 120))
+			return nil, false, fmt.Errorf("the relay refused the request (%s)", said(asciiCut(why, 120)))
 		}
 	}
 }
 
-// paced cancels a request whose body makes no progress for idleTimeout.
+// paced cancels a request whose body makes no progress for idle.
 type paced struct {
-	r io.Reader
-	t *time.Timer
+	r    io.Reader
+	t    *time.Timer
+	idle time.Duration
 }
 
 func (p *paced) Read(b []byte) (int, error) {
 	n, err := p.r.Read(b)
 	if n > 0 {
-		p.t.Reset(idleTimeout)
+		p.t.Reset(p.idle)
 	}
 	return n, err
 }
 
-func blobCtx(ctx context.Context) (context.Context, *time.Timer, context.CancelFunc) {
-	ctx, cancel := context.WithTimeout(ctx, blobTimeout)
-	t := time.AfterFunc(idleTimeout, cancel)
+func (l *link) blobCtx(ctx context.Context) (context.Context, *time.Timer, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(ctx, l.t.blob)
+	t := time.AfterFunc(l.t.idle, cancel)
 	return ctx, t, func() { t.Stop(); cancel() }
 }
 
-// upload puts the bytes with an authorization of kind 24242 that the
-// upload's own key signs. The server tag is the host's name alone. The
-// request states its length. The answer is not parsed: the read-back by
-// hash is the check.
-func upload(ctx context.Context, c *http.Client, a address, body []byte, hash, key string, now time.Time) error {
-	ev := nostr.Event{Kind: 24242, CreatedAt: nostr.Timestamp(now.Unix()), Content: "upload",
-		Tags: nostr.Tags{{"t", "upload"}, {"x", hash}, {"expiration", strconv.FormatInt(now.Add(10*time.Minute).Unix(), 10)}, {"server", a.host}}}
+// authorize signs an authorization of kind 24242 for one verb with the
+// upload's own key. The server tag is the host's name alone.
+func (l *link) authorize(verb, hash, key string, now time.Time) (string, error) {
+	ev := nostr.Event{Kind: 24242, CreatedAt: nostr.Timestamp(now.Unix()), Content: verb,
+		Tags: nostr.Tags{{"t", verb}, {"x", hash}, {"expiration", strconv.FormatInt(now.Add(10*time.Minute).Unix(), 10)}, {"server", l.a.host}}}
 	if err := ev.Sign(key); err != nil {
-		return err
+		return "", err
 	}
-	auth, err := ev.MarshalJSON()
+	b, err := ev.MarshalJSON()
 	if err != nil {
-		return err
+		return "", err
 	}
-	ctx, t, stop := blobCtx(ctx)
+	return "Nostr " + base64.StdEncoding.EncodeToString(b), nil
+}
+
+// Status of a request that had no answer. noRequest: nothing answered at
+// the name, so no byte of it went out. noAnswer: it went out, or may have.
+const (
+	noRequest = -1
+	noAnswer  = 0
+)
+
+func status(err error) int {
+	if dialed(err) {
+		return noRequest
+	}
+	return noAnswer
+}
+
+// upload puts the bytes. The request states its length. The answer is
+// not parsed: the read-back by hash is the check.
+func (l *link) upload(ctx context.Context, body []byte, hash, key string, now time.Time) (int, error) {
+	auth, err := l.authorize("upload", hash, key, now)
+	if err != nil {
+		return noRequest, err
+	}
+	ctx, t, stop := l.blobCtx(ctx)
 	defer stop()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, a.blob()+"/upload", &paced{r: bytes.NewReader(body), t: t})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, l.a.blob()+"/upload", &paced{r: bytes.NewReader(body), t: t, idle: l.t.idle})
 	if err != nil {
-		return err
+		return noRequest, err
 	}
 	req.ContentLength = int64(len(body))
-	req.Header.Set("Authorization", "Nostr "+base64.StdEncoding.EncodeToString(auth))
+	req.Header.Set("Authorization", auth)
 	req.Header.Set("Content-Type", "application/octet-stream")
-	resp, err := c.Do(req)
+	resp, err := l.c.Do(req)
 	if err != nil {
-		return errors.New(netErr(err))
+		return status(err), errors.New(netErr(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("the host answered %d (it said: %s)", resp.StatusCode, words(resp))
+		return resp.StatusCode, fmt.Errorf("the host answered %d (%s)", resp.StatusCode, said(words(resp)))
 	}
+	// The answer is drained to 4 KiB, and not read. The cap fails no
+	// test alone, as the read caps do.
 	io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
-	return nil
+	return resp.StatusCode, nil
+}
+
+// remove deletes a blob with one upload's key (T3). It gives the status
+// and the host's words.
+func (l *link) remove(ctx context.Context, hash, key string, now time.Time) (int, string) {
+	auth, err := l.authorize("delete", hash, key, now)
+	if err != nil {
+		return noRequest, "the authorization could not be signed"
+	}
+	ctx, _, stop := l.blobCtx(ctx)
+	defer stop()
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, l.a.blob()+"/"+hash, nil)
+	if err != nil {
+		return noRequest, "the request could not be made"
+	}
+	req.Header.Set("Authorization", auth)
+	resp, err := l.c.Do(req)
+	if err != nil {
+		return status(err), netErr(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusOK {
+		// Drained to 4 KiB, and not read: no test alone, as above.
+		io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
+		return resp.StatusCode, ""
+	}
+	return resp.StatusCode, words(resp)
 }
 
 // fetch gets a blob by its hash, with no authorization, and reads at most
-// the stated size and one byte (R25). It gives the status, or 0 when no
-// answer came.
-func fetch(ctx context.Context, c *http.Client, a address, hash string, size int64) ([]byte, int, error) {
-	ctx, t, stop := blobCtx(ctx)
+// the stated size and one byte (R25). It gives the status, or noAnswer.
+func (l *link) fetch(ctx context.Context, hash string, size int64) ([]byte, int, error) {
+	ctx, t, stop := l.blobCtx(ctx)
 	defer stop()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.blob()+"/"+hash, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, l.a.blob()+"/"+hash, nil)
 	if err != nil {
-		return nil, 0, err
+		return nil, noAnswer, err
 	}
-	resp, err := c.Do(req)
+	resp, err := l.c.Do(req)
 	if err != nil {
-		return nil, 0, errors.New(netErr(err))
+		return nil, status(err), errors.New(netErr(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, resp.StatusCode, fmt.Errorf("the host answered %d (it said: %s)", resp.StatusCode, words(resp))
+		return nil, resp.StatusCode, fmt.Errorf("the host answered %d (%s)", resp.StatusCode, said(words(resp)))
 	}
-	t.Reset(idleTimeout)
-	b, err := io.ReadAll(io.LimitReader(&paced{r: resp.Body, t: t}, size+1))
+	t.Reset(l.t.idle)
+	b, err := io.ReadAll(io.LimitReader(&paced{r: resp.Body, t: t, idle: l.t.idle}, size+1))
 	if err != nil {
-		return nil, resp.StatusCode, errors.New("the fetch was cut, or made no progress")
+		return nil, noAnswer, errors.New("the fetch was cut, or made no progress")
 	}
 	return b, resp.StatusCode, nil
 }

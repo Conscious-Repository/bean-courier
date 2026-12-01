@@ -1,0 +1,7 @@
+# The host restarts after one wrap, before EOSE (R6).
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+wrap wrap-a
+close 1012

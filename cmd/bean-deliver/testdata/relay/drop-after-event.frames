@@ -1,0 +1,4 @@
+# A socket that ends after the EVENT, with no OK.
+send ["AUTH","a recorded challenge"]
+expect EVENT
+close 1012

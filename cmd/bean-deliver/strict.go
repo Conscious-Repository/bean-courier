@@ -220,6 +220,8 @@ func printable(b []byte, max int) bool {
 	if len(b) > max {
 		return false
 	}
+	// The bound of 0x7e fails no test alone: a DEL stands between
+	// tokens, where JSON refuses it, or in a string that holds to a form.
 	for _, c := range b {
 		if c < 0x20 || c > 0x7e {
 			return false
@@ -303,4 +305,13 @@ func readContact(b []byte) (contactFile, error) {
 		return c, errForm
 	}
 	return contactFile{delivery: d, address: a}, nil
+}
+
+// parseWhole reads a whole number of the client's own files.
+func parseWhole(s string) (int64, bool) {
+	if !wholeForm.MatchString(s) {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	return n, err == nil
 }

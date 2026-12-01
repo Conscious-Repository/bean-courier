@@ -2,8 +2,8 @@
 // bean-courier host: the package to its blob store, and one encrypted
 // notice to its relay. It never runs bean, and it opens no package.
 //
-// This is lap one of the first cut: the whole path, thin. The refusals
-// with their own words, take-back, list and init -plain come in lap two.
+// This is lap two of the first cut: each refusal of the scope with its
+// own words, take-back, list, help and init -plain.
 package main
 
 import (
@@ -28,8 +28,12 @@ const usage = `usage: bean-deliver [-dir <folder>] <command>
   contact add <name> <file>           pins a peer
   send <name> <package> <share id>    uploads a package, and sends one notice
   receive -out <folder>               fetches each new package of a pinned contact
+  take-back <sha256>                  deletes a package of your own from the host
+  list                                shows what the folder holds that is not secret
+  help                                the rules for an assistant
 
-The folder is ~/.bean-deliver unless -dir names another.`
+-dir names the client's folder, and goes before the command. The folder
+is ~/.bean-deliver without it.`
 
 // env is what a command reads from outside: the folder, the output, the
 // person at the terminal, the clock and the roots of TLS. main fills it
@@ -42,13 +46,14 @@ type env struct {
 	now    func() time.Time
 	roots  *x509.CertPool // nil: the system's
 	factor byte           // 0: writeFactor. A test writes a cheap key.
+	wait   *timeouts      // nil: standard. A test waits less.
+	plain  bool           // the key is delivery.nsec, with no passphrase
+	named  bool           // the folder was named with -dir
+	verb   string         // what a refusal says was not done: sent, fetched...
 	p      *printer
 }
 
 func main() {
-	// N7: a certificate from a file is no root of this client.
-	os.Unsetenv("SSL_CERT_FILE")
-	os.Unsetenv("SSL_CERT_DIR")
 	e := &env{out: os.Stdout, ask: askTerminal, now: time.Now}
 	os.Exit(run(e, os.Args[1:]))
 }
@@ -60,9 +65,22 @@ func (e errUse) Error() string { return e.msg }
 
 func useErr(format string, a ...any) error { return errUse{fmt.Sprintf(format, a...)} }
 
+// more is a failure with lines that follow its first: what is left, and
+// what to do.
+type more struct {
+	error
+	lines []string
+}
+
+func (m more) Unwrap() error { return m.error }
+
 // run runs one command, and gives its exit code: 0 done, 1 failed or
 // refused, 2 an error of use.
 func run(e *env, args []string) int {
+	// N7: a certificate from a file is no root of this client. Go reads
+	// the two variables at the first dial, which comes after this.
+	os.Unsetenv("SSL_CERT_FILE")
+	os.Unsetenv("SSL_CERT_DIR")
 	e.p = &printer{w: e.out}
 	fs := flag.NewFlagSet("bean-deliver", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -71,16 +89,27 @@ func run(e *env, args []string) int {
 		e.p.line(usage)
 		return 2
 	}
-	e.dir = *dir
+	e.dir, e.named = *dir, *dir != ""
 	if e.dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			e.p.line("bean-deliver: there is no home folder: name a folder with -dir")
+			e.p.line("%s: there is no home folder: name a folder with -dir, before the command", fs.Arg(0))
 			return 2
 		}
 		e.dir = filepath.Join(home, ".bean-deliver")
 	}
 	cmd, rest := fs.Arg(0), fs.Args()[1:]
+	for _, a := range rest {
+		if a == "-dir" || a == "--dir" || strings.HasPrefix(a, "-dir=") || strings.HasPrefix(a, "--dir=") {
+			e.p.line("%s: -dir goes before the command: bean-deliver -dir <folder> %s ...", cmd, cmd)
+			return 2
+		}
+	}
+	// What a refusal after the passphrase says was not done.
+	e.verb = map[string]string{"host": "stored", "contact": "pinned", "send": "sent", "receive": "fetched", "take-back": "taken back", "me": "written"}[cmd]
+	if e.verb == "" {
+		e.verb = "done"
+	}
 	var err error
 	switch cmd {
 	case "init":
@@ -95,7 +124,12 @@ func run(e *env, args []string) int {
 		err = cmdSend(e, rest)
 	case "receive":
 		err = cmdReceive(e, rest)
-	// Lap two: take-back, list, help and init -plain.
+	case "take-back":
+		err = cmdTakeBack(e, rest)
+	case "list":
+		err = cmdList(e, rest)
+	case "help":
+		err = cmdHelp(e, rest)
 	default:
 		e.p.line(usage)
 		return 2
@@ -104,6 +138,12 @@ func run(e *env, args []string) int {
 		return 0
 	}
 	e.p.line("%s: %s", cmd, err)
+	var m more
+	if errors.As(err, &m) {
+		for _, l := range m.lines {
+			e.p.line("  %s", l)
+		}
+	}
 	var u errUse
 	if errors.As(err, &u) {
 		return 2

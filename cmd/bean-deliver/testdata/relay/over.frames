@@ -1,0 +1,7 @@
+# An answer past 1000 (R7).
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+repeat 1001 wrap-b
+send ["EOSE","{sub}"]

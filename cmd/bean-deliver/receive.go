@@ -8,23 +8,23 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 )
 
-// cmdReceive fetches each new package of a pinned contact (3.5).
+// cmdReceive fetches each new package of a pinned contact (3.5). The
+// order is the order of the rows R1 to R31, but for the first half of
+// R28, which comes before the fetch. A wrap goes on seen-wraps only at an
+// end that no later run can change: refused for what it is, a file of
+// those bytes that is there, and a package written.
 //
-// The name of the out folder is safe to copy (R1), before any prompt.
-//
-// Lap two holds each row of 3.5 with its test: the words for a 403, a refused AUTH and a close (R3, R5,
-// R6), an answer of 1000 (R8), a count for each class of refusal (R30),
-// the list of shares seen before (R22), the line before the first fetch
-// (R23), and the check for a file before the fetch (R28). Lap one
-// refuses what does not hold, and gives one count for all. A torn line of
-// seen-wraps stops it before the prompt.
+// It exits 0 when each notice ended as a package written, one seen
+// before, or one in the folder already. Any other end exits 1, after
+// the count of each class.
 func cmdReceive(e *env, args []string) error {
 	fs := flag.NewFlagSet("receive", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -39,18 +39,38 @@ func cmdReceive(e *env, args []string) error {
 	if !outForm.MatchString(*flagOut) || !outForm.MatchString(out) {
 		return useErr("name the out folder with letters, digits and . _ / + @ - only, and not with - first, so that the printed command is safe to copy. Or go into the folder, and name it as a dot. Nothing was fetched")
 	}
+	// A .. is cleaned by its letters, and lands elsewhere when the part
+	// before it is a link.
+	for _, part := range strings.Split(*flagOut, "/") {
+		if part == ".." {
+			return useErr("name the out folder with no .. in it: go to the folder first, or name it from the top. Nothing was fetched")
+		}
+	}
 	if fi, err := os.Stat(out); err != nil || !fi.IsDir() {
 		return useErr("%s is not a folder. Nothing was fetched", out)
 	}
 	if err := e.needKey(); err != nil {
 		return err
 	}
+	unlock, err := e.lockDir()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	// Before the prompt, and before the relay is dialed.
-	seen, err := seenIDs(e)
+	now := e.now()
+	seen, err := e.seenWraps(now)
+	if err != nil {
+		return err
+	}
+	shares, nShares, err := e.seenShares()
 	if err != nil {
 		return err
 	}
 	if err := e.needHost("fetched"); err != nil {
+		return err
+	}
+	if err := e.needPins(); err != nil {
 		return err
 	}
 	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
@@ -70,78 +90,309 @@ func cmdReceive(e *env, args []string) error {
 	for _, p := range pins {
 		byKey[p.delivery] = p
 	}
-	now := e.now()
-	c := newClient(e.roots)
+	l := e.link(a)
 	ctx := context.Background()
-	raws, err := fetchWraps(ctx, c, a.relay(), sk, pk, now)
+	raws, full, err := l.fetchWraps(ctx, sk, pk, now)
 	if err != nil {
 		return fmt.Errorf("%s. Nothing was fetched", err)
 	}
-	var got, skipped, refused int
+	// The first line at the margin: what follows belongs to it.
+	e.p.line("receive: the relay gave %s", count(len(raws), "notice", "notices"))
+
+	r := &reading{e: e, out: out, shares: shares, nShares: nShares, count: map[refusal]int{}, same: map[string]bool{}}
+	type todo struct {
+		o opened
+		p pin
+	}
+	var todos []todo
+	var size int64
+	waits := map[string]bool{} // R23 counts a package once, by its hash
+	met := map[string]bool{}   // R14 within one answer too
 	for _, raw := range raws {
-		o, err := openWrap(raw, sk, pk, now.Unix())
+		w, exp, err := checkWrap(raw, pk, now.Unix())
 		if err != nil {
-			refused++
+			r.refuse(err, opened{})
 			continue
 		}
-		if seen[o.id] {
-			skipped++
+		if seen[w.ID] || met[w.ID] {
+			r.skipped++
 			continue
 		}
-		// R19: only a pinned key causes a fetch.
+		met[w.ID] = true
+		o, err := openLayers(w, exp, sk)
+		if err != nil {
+			r.refuse(err, o)
+			continue
+		}
+		// R19: only a pinned key causes a fetch. The wrap stays off the
+		// list, so that a pin put right later finds it.
 		p, ok := byKey[o.sender]
 		if !ok {
-			refused++
+			r.refuse(rStranger, opened{})
 			continue
 		}
-		f, err := e.take(ctx, c, a, o, p.name, out)
-		if err != nil {
-			refused++
+		if r.seenShare(p, o) {
 			continue
 		}
-		got++
-		e.p.line("received %s", f)
-		e.p.line("  %d bytes from %s, SHA-256 %s, from the key pinned as %s", o.n.size, a.shown(), o.n.sha256, p.name)
-		e.p.line("  The notice names a share whose id starts %s. That shows only what the key pinned as %s named.", o.n.share[7:19], p.name)
-		e.p.line("  Run this at your own terminal. An assistant does not run it for you.")
-		e.p.line(`  bean check-bundle -key <your key file> -signer "%s" -share <the share id from the sender> "%s"`, p.words, f)
+		todos = append(todos, todo{o, p})
+		// By its hash, once, and only what will be fetched: a file of
+		// that name is there already, whatever its bytes.
+		if _, err := os.Lstat(filepath.Join(out, o.n.sha256+".bean")); !waits[o.n.sha256] && os.IsNotExist(err) {
+			waits[o.n.sha256] = true
+			size += o.n.size
+		}
 	}
-	e.p.line("receive: notices from the relay: %d. Packages received: %d. Seen before, and skipped: %d. Refused or not fetched, and nothing of them is shown: %d.", len(raws), got, skipped, refused)
-	return nil
+	// R23: what waits, before the first fetch. It asks nothing.
+	if len(waits) > 0 {
+		verb := "wait"
+		if len(waits) == 1 {
+			verb = "waits"
+		}
+		// What the notices name, not what the host holds.
+		e.p.line("receive: %s %s, %d bytes in all, as the notices name them", count(len(waits), "package", "packages"), verb, size)
+	}
+	for _, t := range todos {
+		r.take(ctx, l, t.o, t.p)
+	}
+	return r.end(len(raws), full)
 }
 
 // outForm is trial 1's rule for the name of the out folder (R1).
 var outForm = regexp.MustCompile(`^[A-Za-z0-9._/+@][A-Za-z0-9._/+@-]*$`)
 
-// take fetches one package by its hash, checks its size and hash, and
-// writes it as a new file over no file. Only then does the wrap go on
-// seen-wraps, and the share on seen-shares.
-func (e *env) take(ctx context.Context, c *http.Client, a address, o opened, from, out string) (string, error) {
-	b, _, err := fetch(ctx, c, a, o.n.sha256, o.n.size)
-	if err != nil {
-		return "", err
+// reading is one run of receive: its counts, and the shares written.
+type reading struct {
+	e       *env
+	out     string
+	shares  map[string]shareLine
+	nShares int             // the lines of seen-shares
+	same    map[string]bool // a file in the folder of a hash's bytes: one look in each run
+	count   map[refusal]int
+	got     int
+	skipped int
+	already int
+}
+
+// refuse counts a refusal. A wrap whose id holds goes on seen-wraps when
+// its class is an end.
+func (r *reading) refuse(err error, o opened) {
+	var c refusal
+	if !errors.As(err, &c) {
+		c = rForm
+	}
+	r.count[c]++
+	if o.id != "" && (c == rForm || c == rNoOpen || c == rForged) {
+		r.end1(o)
+	}
+}
+
+// end1 puts a wrap on seen-wraps. A line that is not written costs a
+// second look at the next run, and no more: R28 finds the file.
+func (r *reading) end1(o opened) {
+	if appendLine(r.e.path(seenWraps), fmt.Sprintf("%s %d %d", o.id, o.exp, r.e.now().Unix())) != nil {
+		r.e.p.line("  %s could not be written. The next run looks at this notice again.", r.e.path(seenWraps))
+	}
+}
+
+// seenShare is R22: a notice whose contact and share id are on
+// seen-shares. If that line names the notice's hash, and the file of
+// that hash in the out folder holds those bytes, the package is in the
+// folder already: an end, and no refusal. Else nothing is fetched, the
+// wrap stays off seen-wraps, and the words name the line to remove.
+func (r *reading) seenShare(p pin, o opened) bool {
+	s, ok := r.shares[p.name+" "+o.n.share]
+	if !ok {
+		return false
+	}
+	f := filepath.Join(r.out, o.n.sha256+".bean")
+	if s.hash == o.n.sha256 && r.sameBytes(f, o.n) {
+		r.already++
+		r.end1(o)
+		r.e.p.line("  %s is there already, from a share received at %s. Nothing was written.", f, stamp(time.Unix(s.at, 0)))
+		return true
+	}
+	r.count[rShareSeen]++
+	r.e.p.line("  a share seen before, from the key pinned as %s: it was received at %s as %s.bean.", p.name, stamp(time.Unix(s.at, 0)), s.hash)
+	r.e.p.line("  To take it again, the person removes line %d of %s, and runs receive again.", s.n, r.e.path(seenShares))
+	return true
+}
+
+// take fetches one package by its hash (R24 to R27), checks its size and
+// hash, and writes it as a new file over no file (R28, R29). Only then
+// does the wrap go on seen-wraps, and the share on seen-shares.
+func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
+	if r.seenShare(p, o) { // one written earlier in this run
+		return
+	}
+	f := filepath.Join(r.out, o.n.sha256+".bean")
+	// R28, first half: no request for a name that is taken.
+	if r.there(f, o, p) {
+		return
+	}
+	b, st, err := l.fetch(ctx, o.n.sha256, o.n.size)
+	switch {
+	case st == 404:
+		r.count[rGone]++
+		return
+	case st == noAnswer || st == noRequest:
+		r.count[rNoAnswer]++
+		return
+	case err != nil:
+		r.count[rHostRefused]++
+		return
 	}
 	sum := sha256.Sum256(b)
 	if int64(len(b)) != o.n.size || hex.EncodeToString(sum[:]) != o.n.sha256 {
-		return "", errForm
+		r.count[rOtherBytes]++
+		return
 	}
-	f := filepath.Join(out, o.n.sha256+".bean")
 	if err := writeLinked(f, b); err != nil {
-		return "", err
+		delete(r.same, o.n.sha256) // a file came since the look: look again
+		if errors.Is(err, fs.ErrExist) && r.there(f, o, p) {
+			return
+		}
+		r.count[rUnwritten]++
+		return
 	}
-	now := e.now().Unix()
-	if err := appendLine(e.path(seenWraps), fmt.Sprintf("%s %d %d", o.id, o.exp, now)); err != nil {
-		return "", err
+	r.same[o.n.sha256] = true
+	r.end1(o)
+	r.got++
+	r.e.p.line("received: %s", f)
+	r.e.p.line("  %d bytes from %s, SHA-256 %s, from the key pinned as %s", o.n.size, l.a.shown(), o.n.sha256, p.name)
+	r.remember(o, p)
+	r.check(f, o, p)
+}
+
+// remember puts the share of a package fetched on seen-shares. A package
+// that was in the folder already, and was not fetched, goes on no line.
+func (r *reading) remember(o opened, p pin) {
+	now := r.e.now().Unix()
+	if appendLine(r.e.path(seenShares), fmt.Sprintf("%s %s %s %d", p.name, o.n.share, o.n.sha256, now)) != nil {
+		r.e.p.line("  %s could not be written.", r.e.path(seenShares))
+	} else {
+		r.nShares++
+		r.shares[p.name+" "+o.n.share] = shareLine{n: r.nShares, hash: o.n.sha256, at: now}
 	}
-	if err := appendLine(e.path(seenShares), fmt.Sprintf("%s %s %s %d", from, o.n.share, o.n.sha256, now)); err != nil {
-		return "", err
+}
+
+// check prints the check that the person runs.
+func (r *reading) check(f string, o opened, p pin) {
+	e := r.e
+	e.p.line("  The notice names a share whose id starts %s. That shows only what the key pinned as %s named.", o.n.share[7:19], p.name)
+	e.p.line("  Run this at your own terminal. An assistant does not run it for you.")
+	e.p.line(`  bean check-bundle -key <your key file> -signer "%s" -share <the share id from the sender> "%s"`, p.words, f)
+	e.p.line("  If this package is a reply to a share of yours, run instead:")
+	e.p.line(`  bean accept -key <your key file> -label=%s "%s"`, p.name, f)
+}
+
+// there looks at the name of a package in the out folder (R28). A file
+// of the notice's bytes is an end: the package is there, and the check
+// is printed as for a package received. A file of other bytes, or a
+// name that is no file, is not: it may be a file cut by a stop, which
+// the person moves away.
+func (r *reading) there(f string, o opened, p pin) bool {
+	if _, err := os.Lstat(f); os.IsNotExist(err) {
+		return false
 	}
-	return f, nil
+	if r.sameBytes(f, o.n) {
+		r.already++
+		r.end1(o)
+		r.e.p.line("  %s is there already, with the bytes that the key pinned as %s named. Nothing was written.", f, p.name)
+		r.check(f, o, p)
+		return true
+	}
+	r.count[rThereOther]++
+	r.e.p.line("  %s is there with other bytes, or is no file. The person moves it away, and runs receive again.", f)
+	return true
+}
+
+// sameBytes looks once in each run at a file of a hash's name.
+func (r *reading) sameBytes(f string, n notice) bool {
+	if same, ok := r.same[n.sha256]; ok {
+		return same
+	}
+	r.same[n.sha256] = sameBytes(f, n)
+	return r.same[n.sha256]
+}
+
+// sameBytes is a file, and no link or folder, of the notice's size and
+// hash.
+func sameBytes(f string, n notice) bool {
+	fi, err := os.Lstat(f)
+	// The size spares the read of a large file. It fails no test alone:
+	// the hash holds the same.
+	return err == nil && fi.Mode().IsRegular() && fi.Size() == n.size && hashFile(f, n.size) == n.sha256
+}
+
+// hashFile is the SHA-256 of a file whose size was just found to be the
+// notice's. Its read keeps its own bound, the size and one byte. The
+// bound fails no test alone: no test grows a file after the look.
+func hashFile(f string, size int64) string {
+	h, err := os.Open(f)
+	if err != nil {
+		return ""
+	}
+	defer h.Close()
+	s := sha256.New()
+	if _, err := io.Copy(s, io.LimitReader(h, size+1)); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(s.Sum(nil))
+}
+
+// The words of each class, in the order of the count.
+var classWords = []struct {
+	c refusal
+	w string
+}{
+	{rForm, "not well formed"},
+	{rExpired, "expired, by this machine's clock"},
+	{rNotMine, "not for this delivery key"},
+	{rNoOpen, "do not open with this delivery key"},
+	{rForged, "forged: the seal's signer is not the key that the notice names"},
+	{rStranger, "from a key that is not pinned, and the next run looks again"},
+	{rShareSeen, "a share seen before, as the lines above say"},
+	{rGone, "the host has no blob under that hash. It may have been taken back, or its 7 days by the host's stated rule are over. The person asks the sender to share again"},
+	{rNoAnswer, "the host did not answer, and the next run tries again"},
+	{rHostRefused, "the host did not serve the blob, and the next run tries again"},
+	{rOtherBytes, "the host served other bytes than the notice names, and the next run tries again"},
+	{rThereOther, "a file of that name is there with other bytes, or is no file. The person moves it away, and the next run tries again"},
+	{rUnwritten, "could not be written in the out folder, and the next run tries again"},
+}
+
+// end prints the count of each class (R30), and gives the exit.
+func (r *reading) end(total int, full bool) error {
+	e := r.e
+	e.p.line("receive: notices from the relay: %d. Packages received: %d. Seen before, and skipped: %d. In the folder already: %d.", total, r.got, r.skipped, r.already)
+	if full {
+		e.p.line("  The relay's answer holds 1000 notices, the most of one answer. More may wait, and this client does not ask for them.")
+	}
+	n := 0
+	for _, c := range r.count {
+		n += c
+	}
+	if n == 0 {
+		return nil
+	}
+	e.p.line("  refused or not fetched, and nothing of them is shown:")
+	for _, cw := range classWords {
+		if k := r.count[cw.c]; k > 0 {
+			e.p.line("  %d %s", k, cw.w)
+		}
+	}
+	if r.count[rForm]+r.count[rNotMine]+r.count[rNoOpen]+r.count[rForged]+r.count[rExpired] > 0 {
+		e.p.line("  If a refused one should have come from the person's contact, the person asks them by another way to send again. For an expired one, the person checks this machine's clock too.")
+	}
+	if r.count[rStranger] > 0 {
+		e.p.line("  For a key that is not pinned: the person checks their contact's delivery key by another way, and never pins a key from a notice.")
+	}
+	return fmt.Errorf("%d of %d notices were refused or not fetched", n, total)
 }
 
 // writeLinked writes a temporary file in the out folder, then links it to
 // its name. A link fails when the name is taken, so no file is written
-// over.
+// over. In a folder with no hard links it writes a new file of that name,
+// over no file.
 func writeLinked(f string, b []byte) error {
 	tmp, err := os.CreateTemp(filepath.Dir(f), ".receive-")
 	if err != nil {
@@ -159,27 +410,87 @@ func writeLinked(f string, b []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Link(tmp.Name(), f)
+	if hardLink(tmp.Name(), f) == nil {
+		return nil
+	}
+	// The name is taken, or the folder takes no hard link: O_EXCL
+	// refuses a name that is taken too.
+	return writeNew(f, b)
 }
 
-// seenIDs reads the ids of seen-wraps. A file that is not there is an
-// empty list. A file that does not read as whole lines is refused, not
-// guessed at: the next line would join a torn one.
-func seenIDs(e *env) (map[string]bool, error) {
-	m := map[string]bool{}
-	ls, err := lines(e.path(seenWraps), 16<<20)
-	switch {
-	case os.IsNotExist(err):
-		return m, nil
-	case errors.Is(err, errNoEnd):
-		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Remove that last line. Nothing was fetched", e.path(seenWraps))
-	case err != nil:
-		return nil, fmt.Errorf("%s could not be read. Nothing was fetched", e.path(seenWraps))
+// hardLink is os.Link. A test plays a folder that takes no hard link.
+var hardLink = os.Link
+
+// seenWraps reads the ids of seen-wraps. A line goes at its expiration,
+// or 8 days after it was added, whichever is first (3.2). The file is
+// written again only when a line goes.
+func (e *env) seenWraps(now time.Time) (map[string]bool, error) {
+	ls, err := e.readLines(seenWraps, "Nothing was fetched")
+	if err != nil {
+		return nil, err
 	}
+	m := map[string]bool{}
+	var keep []string
 	for _, l := range ls {
-		if id, _, ok := strings.Cut(l, " "); ok {
-			m[id] = true
+		f := fields(l)
+		if len(f) != 3 || !hex64.MatchString(f[0]) {
+			continue
+		}
+		// A time that does not read is 0, which the bounds below drop.
+		exp, _ := parseWhole(f[1])
+		added, _ := parseWhole(f[2])
+		if exp <= now.Unix() || added+8*24*3600 <= now.Unix() {
+			continue
+		}
+		m[f[0]] = true
+		keep = append(keep, l)
+	}
+	if len(keep) != len(ls) {
+		if err := writeLines(e.path(seenWraps), keep); err != nil {
+			return nil, fmt.Errorf("%s could not be written. Nothing was fetched", e.path(seenWraps))
 		}
 	}
 	return m, nil
+}
+
+// shareLine is one line of seen-shares: its number, the hash and the
+// time.
+type shareLine struct {
+	n    int
+	hash string
+	at   int64
+}
+
+// seenShares reads seen-shares by its contact and share id (3.10). It is
+// never pruned.
+func (e *env) seenShares() (map[string]shareLine, int, error) {
+	ls, err := e.readLines(seenShares, "Nothing was fetched")
+	if err != nil {
+		return nil, 0, err
+	}
+	m := map[string]shareLine{}
+	for i, l := range ls {
+		f := fields(l)
+		// A name or a share id of another form is held to no form here: it
+		// can never meet a pin and a notice, which hold to theirs.
+		if len(f) != 4 || !hex64.MatchString(f[2]) {
+			continue
+		}
+		at, ok := parseWhole(f[3])
+		if !ok {
+			continue
+		}
+		if _, dup := m[f[0]+" "+f[1]]; !dup {
+			m[f[0]+" "+f[1]] = shareLine{n: i + 1, hash: f[2], at: at}
+		}
+	}
+	return m, len(ls), nil
+}
+
+// count says a number with the word that goes with it.
+func count(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

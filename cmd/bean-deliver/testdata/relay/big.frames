@@ -1,0 +1,7 @@
+# A message of 64 KiB and one byte (R7).
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+pad 65537 wrap-a
+send ["EOSE","{sub}"]

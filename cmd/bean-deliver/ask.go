@@ -43,6 +43,9 @@ func askTerminal(prompt string, hidden bool) (string, error) {
 			r()
 			return "", errNoEcho
 		}
+		// Drop any buffered lines from an earlier prompt too, such as a
+		// second line pasted after the host's address.
+		stdin.Reset(os.Stdin)
 		restore = r
 	}
 	fmt.Fprintln(os.Stderr, prompt)
@@ -65,7 +68,7 @@ func askTerminal(prompt string, hidden bool) (string, error) {
 func terminalErr(err error) error {
 	switch err {
 	case errNoTerminal:
-		return errors.New("nothing was done: this command asks at a terminal, and there is none. Run it yourself, at a terminal, and redirect neither standard input nor standard error. No flag takes an answer")
+		return errors.New("nothing was done: this command asks at a terminal, and there is none. The person runs it at their own terminal, and redirects neither standard input nor standard error. No flag takes an answer")
 	case errNoEcho:
 		return errors.New("nothing was done: what you type could not be hidden on this terminal. Run the command at another terminal")
 	case errNoLine:

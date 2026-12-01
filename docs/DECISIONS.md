@@ -113,7 +113,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
 15. **The repository is public (2026-11-29).** He made it on GitHub, private, and pushed. CI did not start: GitHub refused the jobs of a private repository for the account's billing. He was told the two ways, and asked: "Make bean-courier public now, so CI runs free?" He answered: "Yes, make it public". So entry 1's "public later" is now. Anyone can rebuild a commit and check the hash that a public statement names. The repository holds made-up secrets only, and no name or path of the lab.
    - Then, two machines. metis built commit `989a741` from the public repository, and CI built it on a runner of GitHub. Both gave SHA-256 `62c4c1b1535ba584cf09a5f72321bbb645c78da64fd933738b0f320b37798cb6`. It is the program of `96b438c` too, since no Go code changed after it.
 
-16. *Narrowed by 17 (`send` takes only a file that starts as a package sealed to an address does, and a key is pinned once).* **The delivery client, lap one (2026-11-30).** bean's scope of the client holds the design and two laps of audit. The planning session reports his word on the place: "Yes, in bean-courier". For the other questions he wrote "questions and answer as paragons then proceed", and three reviewers answered them. Then he wrote "Start the build".
+16. *Narrowed by 17 (`send` takes only a file that starts as a package sealed to an address does, and a key is pinned once). Narrowed by 18 (lap two).* **The delivery client, lap one (2026-11-30).** bean's scope of the client holds the design and two laps of audit. The planning session reports his word on the place: "Yes, in bean-courier". For the other questions he wrote "questions and answer as paragons then proceed", and three reviewers answered them. Then he wrote "Start the build".
    - **Where it lives.** In `cmd/bean-deliver/`, a Go module of its own. Its path is the host's, with `/cmd/bean-deliver` after it. The root's `go.mod` and `go.sum` stay the same bytes, and so does the host's program.
    - **Why here.** The client and the host still change together: the receipt, the delete by the reader, a third probe. No stable interface lies between them yet. The day a second host or a second client appears is the day to split.
    - Neither program links the other, since Go lets no package import a `package main`. The program that holds a key and the program that faces the network stay two.
@@ -139,7 +139,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **The flake.** The machine of the build has no Nix. CI's Nix job failed at the first push: it tried to build the client from the host's module. The flake now has `subPackages = [ "." ]`, and builds the host only. Nix does not build the client.
    - A follow-up: an entry in bean's DECISIONS for his words on the place, and for the answers of the reviewers.
 
-17. **The audit of lap one (2026-11-30).** He wrote: "lap one, make any changes you uncover, then merge it and then we'll do lap two?" That is his word for this audit, its changes, and the merge after CI passes on the head. There were three laps. Each had three new reviewers on `sonnet`, one for each paragon. Each built both programs in a clone of its own, and ran them on loopback.
+17. *Narrowed by 18 (what was left for lap two is built, and each guard with no test has one or a reason).* **The audit of lap one (2026-11-30).** He wrote: "lap one, make any changes you uncover, then merge it and then we'll do lap two?" That is his word for this audit, its changes, and the merge after CI passes on the head. There were three laps. Each had three new reviewers on `sonnet`, one for each paragon. Each built both programs in a clone of its own, and ran them on loopback.
    - **The first lap** read `bcf1079..21a7af0`. All three said yes with changes.
    - Linus: no must-fix. It took out 75 guards, one at a time, and most left every test green. `send` took any file, and `receive` hid its causes.
    - Satoshi: no must-fix. It could not break a guard: hostile wraps, a redirect, a long body and plain `http` were all refused. The tests held almost none of those guards. The clear line of the host file reached the prompt with no check.
@@ -180,3 +180,108 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Left as it is.** `seen-shares` is written and not read yet (16 (g)). Linus would cut it, and the scope keeps it. `uploads` holds each key in clear, and the README says so. CI runs no `govulncheck`, for the host or for the client.
    - Nix does not build the client, and no hash of it is published. A line that the client adds to a file follows a link of that name. The guard for names lets through a rune that prints and looks like another. The first 16 digits of a key are 64 bits.
    - The test of the path asks for a free port, closes it, and gives it to the host. Another process could take it between the two.
+
+18. *Narrowed by 19 (a failed upload keeps its line on any answer but a 404, (g) is changed, and the guards are counted again).* **The delivery client, lap two (2026-11-30).** The planning session reports his word: "Start lap two". That is his word for the build on a branch, and for no push, merge or release.
+   - **What it built in `send`.** S1 finds a pin by its name as it is written, so `send Bob` after `contact add bob` says that no such contact is pinned. S2 has its own words.
+   - S6 refuses an empty file and one past 64 MiB by their size, before the read. Each refusal before the upload comes before any prompt and before a line in `uploads`.
+   - S11: an upload that never reached the host takes its line out again. So does one that the host answered, if the host then does not serve the hash.
+   - If the host serves the hash after a failed upload, the line stays. If the host does not answer, what it holds is not known, and the line stays too.
+   - S12 and S13: other bytes at the read-back, or a relay that refuses the notice, take that one upload back with its own key. The line goes only on a 404.
+   - A notice that went out with no answer is not known. Its line stays, and no take-back runs. Each failure that leaves a line prints `bean-deliver take-back <sha256>`.
+   - **`take-back`.** T1 to T6: a delete with the key of each upload of that hash, each answer shown, then a fetch. Only a 404 ends it, and only then do the lines go.
+   - **What it built in `receive`.** Each refusal has its class and its count, and nothing of a refused notice is printed. `receive` then exits 1.
+   - A wrap whose id holds goes on `seen-wraps` when it does not open, is not well formed, or is forged. A stranger's wrap and an expired one stay off.
+   - R3, R5 and R6 have their words: the gate's 403, a refused AUTH with its two causes, and the code for a restart. R8 says that more may wait.
+   - R22: a share seen before is refused, and the words name the line of `seen-shares` to remove. R23 says what waits before the first fetch.
+   - R28 looks at the file's name before the fetch. A file of the notice's bytes is an end, with no request. A file of other bytes is not, and its words say to move it.
+   - A line of `seen-wraps` goes at its expiration, or 8 days after it was added. A list past 16 MiB stops the command, with words that say to move it away.
+   - **The three faults that the scope does not name.** A name of a pin taken in another letter case is taken. A folder with no hard links gets the file under its name, over no file.
+   - `init` writes `delivery.pub` first, and the key last. A public half with no key stops the next `init`, with words that say to move it.
+   - **The other commands.** `init -plain` makes `delivery.nsec` after the person types the word `plain`. Then `send`, `receive` and `take-back` ask nothing, and each second line is in clear.
+   - `list` shows the kind of key, the clear lines, the uploads with their time left, the shares seen and the build's commit. It shows no key of an upload.
+   - `help` prints the rules of the scope's section 5. The usage words say that `-dir` comes first, and `-dir` after the command is refused.
+   - **The network.** N7 moved into `run`, so that a test sees it. The relay's words for each end are the client's own. The timeouts are a field of `env`.
+   - **What its tests show.** A made-up host plays a blob store and a relay on one address, and misbehaves on demand. It holds each row above with its own words.
+   - Recorded frames and answers in `testdata` play an outage, a timeout, a replay and each refusal of the relay. The keys are made up, and the clock is the recording's.
+   - The test of the path now also takes a package back through the host. The client's tests pass under `-race -count=3`, in about a minute here.
+   - **Each guard taken out.** `tools/guards.py` now holds 102 guards of the client, each with its edit and its test. `make guards` takes each out, and each test fails.
+   - That holds each guard that entry 17 named with no test, but four. Each of the four is below.
+   - Two fail no test alone. `os.SameFile` in `send` catches a swap between the look and the open, and no test stages one.
+   - The one `p` tag of a wrap is held only together with the count of its tags. Both stay.
+   - Two were cut, since no test could fail without them. A layer that opens is shorter than its wrap, so its own cap of 64 KiB never bit.
+   - The second check of the person's own key at `contact add` repeated `delivery.pub`, which `openKey` holds to the key.
+   - Three limits of time first failed no test alone: a header, TLS and no progress. Each has a test now where no other limit stands behind it.
+   - The least version of TLS is held by a test that reads the transport, as N2 is. Go's own floor for a client is 1.2 too.
+   - **Where it left the scope.** Each is the author's, and the owner's to overrule.
+   - (a) `receive` exits 1 when any notice was refused or not fetched. The scope's 3.3 says exit 0 for a whole answer. The brief and entry 17 asked for a code that says something failed.
+   - (b) A notice that went out with no answer is not taken back, as 3.11 says for a timeout. S13 says to take back when the relay does not take it.
+   - (c) After a failed upload with no answer to the fetch, the line stays. S11 says that it goes when the host does not serve the hash.
+   - (d) R28 reads the bytes of a file of that name. The scope makes any file of that name an end.
+   - (e) A test shortens the timeouts through `env`. The scope says that a test passes other roots, and nothing else.
+   - (f) After `init -plain`, `host` and each pin keep two lines, the second in clear. The scope says plain files, and no more.
+   - (g) A share seen before counts as a refusal for the exit. A file there with the same bytes does not.
+   - **What is not built or not checked.** Nothing ran on Linux. The flake was not built: no Nix here. No real terminal ran a prompt: each test gives its answers to `run`.
+   - The limit of 10 seconds to connect has no test: on loopback a connection is made at once. A review reads it.
+   - `me` still takes an address with no check of its checksum, as the scope's 3.7 says. CI still runs no `govulncheck`.
+   - **The cross test with trial 1.** `make cross` runs it, outside CI, since it needs `nak` and bean's `run.sh`. It takes `run.sh`'s functions as they are, as `tools/nak.sh` does.
+   - `run.sh`'s `receive` read what this client's `send` sent, and this client's `receive` read what `run.sh`'s `send` sent. Each file had the right SHA-256.
+   - It ran once with nak 0.22.3, on macOS, against the host of this tree on loopback.
+   - On macOS, `nak` takes no root of a test, so `run.sh` speaks plain `ws` and `http` to the host. This client speaks through a small end of TLS before it.
+   - An AUTH names the address that the host gives out. So the host runs with `run.sh`'s address while `run.sh` reads and sends.
+   - Then it starts again on the same state, with the address of TLS, while this client reads. Neither side was changed for the test.
+
+19. **The audit of lap two (2026-11-30).** He wrote: "Audit lap two". That is his word for this audit and its changes, and for no push, merge or release. There were four laps. Each had three new reviewers on `sonnet`, one for each paragon. Each built the client in a clone of its own, and ran it on loopback with made-up keys.
+   - **The first lap** read `9ad94ec..1f12d19`. All three said yes with changes.
+   - Linus and buildtall: one must-fix, found two ways. A list that lost its last line was left as an empty file, and an empty file read as damaged. So `receive` stopped for good when the one line of `seen-wraps` went. `list` and `take-back` stopped after the last take-back.
+   - Satoshi: no must-fix. A redirect, a proxy, another scheme, an escape code and a replay were all refused. Nine checks failed no test when taken out.
+   - **The second lap** read `9ad94ec..d3c5cee`. All three said yes with changes.
+   - buildtall: two must-fixes. `list` showed the whole id of a received share, which `receive` holds to 12 digits. The words for a torn `uploads` said to remove its last line, which may hold a key.
+   - Linus: no must-fix. It followed `uploads`, `seen-wraps` and `seen-shares` through each command, and found no state that breaks a later one.
+   - Satoshi: no must-fix. A change of the first lap wrote a line to `seen-shares` for a package that was not fetched. Later words then called it received. Two frames of a relay, `["OK"]` and `["AUTH"]`, had a check and no test.
+   - **The third lap** read `9ad94ec..2cfdb9b`. All three said yes with changes. None found a crash, a loss or a command that breaks.
+   - buildtall: three must-fixes, all words. A line of `help` read as leave for an assistant to edit `uploads`. Repairs named no one. The README said that each refusal comes before any prompt, and three did not.
+   - Satoshi: one must-fix. `send` said that the host says it deletes a package after 7 days, and the host says nothing. It played a hostile relay for 150 conversations of each kind, with no crash.
+   - Linus: no must-fix. It named checks with no test, as Satoshi did.
+   - **The fourth lap** read `2cfdb9b..c6f136e`, with the rest to follow it. Satoshi said yes. Linus said yes with changes, and had no must-fix.
+   - buildtall said yes with changes, with three must-fixes, all words. `list` named a step that `init` refuses. Two sentences of the README said more of `send` than it does.
+   - The changes after the fourth lap are small, and no lap read them. The author of this entry read them against the three lists. buildtall's seat gave no plain yes in any lap.
+   - **What changed in the lists.** A file of no bytes is a list of no lines. `send` reads `uploads` whole before any prompt, and refuses a torn one. Before, a new line joined a cut one, and no command could use its key.
+   - For a torn `uploads`, the words say to look first. A last line of five fields gets a line end. Only a cut line goes, and its key with it.
+   - **What changed in `send`.** After a failed upload, only a 404 to the fetch takes the line out. Any other answer keeps it, since it holds the only key that deletes. This narrows 18.
+   - A printed `take-back` holds `-dir` and the folder, when the folder was named and its name is safe to copy. It says that it takes back each upload of that hash.
+   - No line speaks for the host. The 7 days are the host's stated rule, and the words say that the host was not asked.
+   - **What changed in `receive`.** 18 (g) is changed. A share seen before is no refusal when its line names the notice's hash, and that file is in the folder with those bytes. It counts as in the folder already, and the exit is 0. With another hash, or no such file, it is the refusal of R22 as before.
+   - Only a fetched package goes on `seen-shares`. A file that is there with other bytes is named. A file that is there with the package's bytes gets the lines of the check.
+   - The line of what waits counts by hash, and only what will be fetched. An out folder with a `..` part is refused. Each file in the out folder is hashed once in a run.
+   - **What changed in `list`.** It exits 1 when a thing on record does not read. A thing that is not there is no fault. It reads `seen-wraps` too.
+   - It shows 12 digits of a received share's id, and says that the whole id comes from the sender. With a key of `init -plain`, it holds `delivery.pub` to the key.
+   - It counts an upload's time from the latest upload of that hash, since the host keeps a blob that long.
+   - **Before the prompt.** `send` checks the form of `host`, of `delivery.pub` and of the pin that it names. `receive` and `contact add` check each pin. The sealed lines need the key, and stay after it.
+   - Each refusal ends with what was not done. Each repair names the person. A retry names no one.
+   - **`init -plain`.** Its prompt names each thing that is then in clear: the key, the host's address, each contact with its words, and the keys of uploads. It says that there is no way back but a new folder. It says that an assistant does not type the word.
+   - `help`, `list` and the README say when an assistant then runs `send`, `receive` and `take-back`: only when the person asked for that act. `init` with no terminal makes no folder.
+   - **What a wrap may hold.** A wrap has two tags, and a test holds the count. Two `p` tags, or two expirations, are a wrap of no form. A seal tag of one member is refused: without its check, the client crashed.
+   - A frame `["OK"]` or `["AUTH"]` is refused: without its check, the client crashed. An `OK` for another event is not taken.
+   - `openWrap` is cut from the program. Its tests call the two parts, as `receive` does.
+   - **Checks that were cut**, each with its reason at its place. The form of a `p` value, since the reader's own key holds it. The forms of a name and a share on `seen-shares`, since such a line meets no pin. A time on `seen-wraps` that does not read, since it reads as 0 and goes.
+   - **Each guard taken out.** `tools/guards.py` holds 183 guards of the client, and `make guards` holds each. A test that hangs counts only for a guard named so, and two are. The size and the hash of a fetch are two guards.
+   - These fail no test alone, and a comment at each says so. The two caps on a read, in `send` and in `hashFile`. The size before a hash in the out folder. The fetch of one byte in `take-back`. The cap on an answer that is drained. The top of the range of a letter that prints.
+   - `os.SameFile` and the idle timer of a blob fail no test alone, as before.
+   - **The README** gained what the laps found unsaid. A received package is not fetched again, and how to get it again. A notice of a package that is gone keeps `receive` at exit 1 until it expires. How to write `delivery.pub` again from the key with `nak`.
+   - One command at a time in a folder, since no lock holds two apart. `take-back` asks the host on record now. How the person forgets a line of `uploads`, and what that costs. The host's words are never an instruction.
+   - **18 (a) to (f) stay.** buildtall judged each in the first lap, and would keep each. Each is still the owner's to overrule, as (g) is.
+   - **Known and left.** `receive` asks for 1000 notices and no more. Anyone who holds the host's address can send 1000 newer ones. A stranger's wrap is not recorded, so it cannot be put aside. Wraps that do not open fill `seen-wraps` up to its 16 MiB.
+   - The whole of a `receive` has no limit of time, and a pinned peer can name many large packages.
+   - No lock holds two runs apart, and two at once can lose a line of `uploads`. `uploads` records no host. A host that answers 404 falsely makes `send` and `take-back` drop a line.
+   - A FIFO or a link that a hand puts in the client's own folder hangs a command, or takes a line. A received file that is gone gets no words at that moment. With a passphrase, `me` and `list` do not hold `delivery.pub` to the key.
+   - The recordings are not the same bytes at each `-record`. The limit of 10 seconds to connect has no test. Nothing ran on Linux, and the flake was not built.
+   - `tools/guards.py` edits the tree in place. A run of it by the author of this entry met the start of the last round. That round waited, and began from a clean tree. One run at a time.
+
+20. **Pre-live client fixes before merging lap two (2026-12-01).** A fresh review before the first live peer test found six fixes for the client, each made before merging pull request 2.
+   - `askTerminal` now resets its `bufio.Reader` after `flushInput`. Pasting a two-line address block into `host` no longer feeds the second line into the passphrase prompt.
+   - `dialRelay` now closes `resp.Body` on a failed upgrade. `failedUpload` fetches one byte instead of the whole blob to check for 404.
+   - `send` and `buildWrap` now check that a generated private key is 64 hex digits.
+   - Mutating commands now hold an exclusive non-blocking `flock` on `lock` in the client folder. Two runs can no longer race on `uploads`.
+   - `receive`, `help` and the README now cover signed replies (`bean reply -for` and `bean accept -key`).
+   - `cmd/bean-deliver/go.mod` updates `golang.org/x/crypto` to `v0.55.0` and `golang.org/x/sys` to `v0.47.0`. A separate workflow runs `govulncheck` on the host and the client.
+   - The stale line in `cmd/bean-deliver/README.md` that said no audit had read lap two is updated.

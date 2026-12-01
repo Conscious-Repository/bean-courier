@@ -1,0 +1,6 @@
+# A CLOSED is no empty inbox (R4).
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+send ["CLOSED","{sub}","restricted: ask for kind 1059 by the p tag of your own key after AUTH"]

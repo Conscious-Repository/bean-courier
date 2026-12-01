@@ -1,0 +1,4 @@
+# The relay refuses the AUTH (R5).
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",false,"restricted: sign the challenge of this connection with the relay address exactly as the operator gave it"]

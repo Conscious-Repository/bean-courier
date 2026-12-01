@@ -1,0 +1,7 @@
+# An EVENT of three members.
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+send ["EVENT","{sub}",{wrap-a},"x"]
+send ["EOSE","{sub}"]

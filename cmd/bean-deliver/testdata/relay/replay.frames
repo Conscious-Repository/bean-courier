@@ -1,0 +1,11 @@
+# The same wrap twice in one answer, a second wrap of the same notice,
+# and a wrap of another package (R14, R22).
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","{id}",true,""]
+expect REQ
+wrap wrap-a
+wrap wrap-a
+wrap wrap-a2
+wrap wrap-b
+send ["EOSE","{sub}"]

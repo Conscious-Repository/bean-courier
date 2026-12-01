@@ -94,6 +94,9 @@ func buildWrap(sk, pk, reader string, n notice, exp int64, now time.Time) (nostr
 		return w, err
 	}
 	one := nostr.GeneratePrivateKey() // made for this wrap, and dropped
+	if len(one) != 64 {
+		return w, errors.New("the random source failed")
+	}
 	ck, err = nip44.GenerateConversationKey(reader, one)
 	if err != nil {
 		return w, err
@@ -109,7 +112,8 @@ func buildWrap(sk, pk, reader string, n notice, exp int64, now time.Time) (nostr
 	return w, w.Sign(one)
 }
 
-// opened is what a wrap gives when each layer holds.
+// opened is what a wrap gives when each layer holds. id and exp are set
+// as soon as the wrap's id and signature hold.
 type opened struct {
 	id     string // the wrap's
 	exp    int64
@@ -117,56 +121,91 @@ type opened struct {
 	n      notice
 }
 
-// openWrap reads a wrap from the relay through its three layers (R9 to
-// R21). Lap one gives one refusal for all. Lap two gives each class its
-// count and its test.
-func openWrap(raw []byte, sk, me string, now int64) (opened, error) {
-	var o opened
+// refusal is the class of a notice that ended with no package (R30).
+type refusal int
+
+const (
+	rForm        refusal = iota // not well formed
+	rExpired                    // by this machine's clock
+	rNotMine                    // the p tag is another key
+	rNoOpen                     // a layer does not open with the delivery key
+	rForged                     // the seal's key is not the rumor's
+	rStranger                   // the seal's key is pinned by no contact
+	rShareSeen                  // the contact and the share id are on seen-shares
+	rGone                       // 404
+	rNoAnswer                   // no answer to the fetch
+	rHostRefused                // another code
+	rOtherBytes                 // bytes of another size or hash
+	rThereOther                 // a file of that name with other bytes
+	rUnwritten                  // the write failed
+)
+
+func (r refusal) Error() string { return "refused" }
+
+// checkWrap reads a wrap from the relay (R9 to R13). The wrap that it
+// gives has an id that is its hash, and a signature that holds.
+func checkWrap(raw []byte, me string, now int64) (nostr.Event, int64, error) {
+	var w nostr.Event
 	if len(raw) > maxEvent {
-		return o, errForm
+		return w, 0, rForm
 	}
 	w, err := readEvent(raw, true)
 	if err != nil || w.Kind != nostr.KindGiftWrap {
-		return o, errForm
+		return w, 0, rForm
 	}
 	p, exp, ok := twoTags(w.Tags)
-	if !ok || p != me {
-		return o, errForm
+	if !ok {
+		return w, 0, rForm
 	}
-	if exp <= now {
-		return o, errors.New("expired")
+	if p != me {
+		return w, 0, rNotMine
 	}
 	if !w.CheckID() {
-		return o, errForm
+		return w, 0, rForm
 	}
 	if ok, _ := w.CheckSignature(); !ok {
-		return o, errForm
+		return w, 0, rForm
 	}
+	if exp <= now {
+		return w, 0, rExpired
+	}
+	return w, exp, nil
+}
+
+// openLayers opens the seal and the rumor of a wrap that checkWrap gave
+// (R15 to R21). The opened that it gives holds the wrap's id and
+// expiration, also with a refusal.
+func openLayers(w nostr.Event, exp int64, sk string) (opened, error) {
+	o := opened{id: w.ID, exp: exp}
 	sealJSON, err := open44(w.Content, sk, w.PubKey)
 	if err != nil {
-		return o, err
+		return o, rNoOpen
 	}
 	s, err := readEvent([]byte(sealJSON), true)
 	if err != nil || s.Kind != nostr.KindSeal || len(s.Tags) != 1 || len(s.Tags[0]) != 2 ||
 		s.Tags[0][0] != "expiration" || s.Tags[0][1] != strconv.FormatInt(exp, 10) || !s.CheckID() {
-		return o, errForm
+		return o, rForm
 	}
 	if ok, _ := s.CheckSignature(); !ok {
-		return o, errForm
+		return o, rForm
 	}
 	rumorText, err := open44(s.Content, sk, s.PubKey)
 	if err != nil {
-		return o, err
+		return o, rNoOpen
 	}
 	r, err := readEvent([]byte(rumorText), false)
-	if err != nil || r.Kind != noticeKind || len(r.Tags) != 0 || r.PubKey != s.PubKey {
-		return o, errForm
+	if err != nil || r.Kind != noticeKind || len(r.Tags) != 0 {
+		return o, rForm
+	}
+	if r.PubKey != s.PubKey {
+		return o, rForged
 	}
 	n, err := readNotice([]byte(r.Content))
 	if err != nil {
-		return o, err
+		return o, rForm
 	}
-	return opened{id: w.ID, exp: exp, sender: s.PubKey, n: n}, nil
+	o.sender, o.n = s.PubKey, n
+	return o, nil
 }
 
 // twoTags reads exactly one p tag and one expiration tag of a wrap.
@@ -178,25 +217,31 @@ func twoTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 		switch {
 		case len(t) != 2:
 			return "", 0, false
-		case t[0] == "p" && p == "" && hex64.MatchString(t[1]):
+		// A p of another form is not the reader's own key, which checkWrap
+		// holds it to.
+		case t[0] == "p":
 			p = t[1]
-		case t[0] == "expiration" && exp == 0 && wholeForm.MatchString(t[1]):
+		case t[0] == "expiration" && wholeForm.MatchString(t[1]):
 			exp, _ = strconv.ParseInt(t[1], 10, 64)
 		default:
 			return "", 0, false
 		}
 	}
+	// Two p tags leave no expiration, and two expirations no p: each is
+	// a wrap of no form, and no wrap for another key or a past one.
 	return p, exp, p != "" && exp > 0
 }
 
 func open44(content, sk, from string) (string, error) {
 	ck, err := nip44.GenerateConversationKey(from, sk)
 	if err != nil {
-		return "", errForm
+		return "", rNoOpen
 	}
+	// What opens is shorter than the wrap that held it, so no cap of its
+	// own is needed: the wrap is 64 KiB at most.
 	s, err := nip44.Decrypt(content, ck)
-	if err != nil || len(s) > maxEvent {
-		return "", errForm
+	if err != nil {
+		return "", rNoOpen
 	}
 	return s, nil
 }
