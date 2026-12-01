@@ -64,13 +64,17 @@ func run(listen, public, secretFile, state string) error {
 	}
 	srv := server(h, lim)
 	srv.Addr = listen
-	go h.Run()
+	swept := make(chan struct{})
+	go func() { h.Run(); close(swept) }()
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	done := make(chan error, 1)
 	go func() { done <- srv.ListenAndServe() }()
 	select {
 	case err := <-done:
+		h.Close()
+		<-swept
+		h.Unlock()
 		return err
 	case <-stop:
 	}
@@ -78,6 +82,8 @@ func run(listen, public, secretFile, state string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), lim.Shutdown)
 	defer cancel()
 	srv.Shutdown(ctx)
+	<-swept
+	h.Unlock()
 	lg.Printf("stop")
 	return nil
 }

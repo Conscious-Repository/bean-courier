@@ -180,8 +180,11 @@ func (h *Host) Close() {
 	}
 	h.mu.Unlock()
 	wg.Wait()
-	h.store.lock.Close()
 }
+
+// Unlock releases the lock on the state folder, after the HTTP server and
+// the sweep loop have stopped.
+func (h *Host) Unlock() { h.store.lock.Close() }
 
 // track adds or removes a socket. It is false after Close.
 func (h *Host) track(c *websocket.Conn, on bool) bool {

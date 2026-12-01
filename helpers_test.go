@@ -86,7 +86,7 @@ func start(t *testing.T, lim Limits, public string) *fixture {
 	f.h = h
 	srv.Config = server(h, lim)
 	srv.Start()
-	t.Cleanup(func() { h.Close(); srv.Close() })
+	t.Cleanup(func() { h.Close(); srv.Close(); h.Unlock() })
 	f.relay = "ws://" + addr + "/" + testSecret
 	f.blob = "http://" + addr + "/" + testSecret
 	return f

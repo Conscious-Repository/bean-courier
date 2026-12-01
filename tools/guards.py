@@ -212,6 +212,14 @@ GUARDS = [
      [("blob.go", '"only a key that uploaded this blob can delete it"', '"forbidden: only a key that uploaded this blob can delete it"')]),
     ("B11 the words in X-Reason", "TestB2B3Hash",
      [("host.go", '	w.Header().Set("X-Reason", why)\n', "")]),
+    ("B6 expired upload is 404 on delete", "TestB6DeleteExpired",
+     [("store.go", "any = any || r.death > now", "any = true")]),
+    ("B6 expired own upload is not mine on delete", "TestB6DeleteExpired",
+     [("store.go", "mine = mine || r.death > now", "mine = true")]),
+    ("Commit rolls back blob on put error", "TestCommitRollback",
+     [("store.go", "if had != nil && os.Remove(blob) == nil {", "if false {")]),
+    ("Close keeps lock until Unlock", "TestCloseHoldsLock",
+     [("host.go", "\th.mu.Unlock()\n\twg.Wait()\n}", "\th.mu.Unlock()\n\twg.Wait()\n\th.store.lock.Close()\n}")]),
 ]
 
 # The client's guards (DECISIONS 18). Each name starts with C, and each
