@@ -42,7 +42,7 @@ func TestRecordedRelay(t *testing.T) {
 		{"big.frames", "", "receive: the relay sent a message past 64 KiB. Nothing was fetched"},
 		{"over.frames", "", "receive: the relay sent more than the 1000 notices that one answer holds. Nothing was fetched"},
 		{"three-members.frames", "", "receive: the relay sent a message that is not of its form. Nothing was fetched"},
-		{"", "gate-403", "receive: the relay answered 403 at the upgrade (it said: not this address, ask the operator for the current one). The address on record is not current, or was pasted wrong: ask the operator for the current one, move the file host away, and run bean-deliver host. Nothing was fetched"},
+		{"", "gate-403", "receive: the relay answered 403 at the upgrade (it said: not this address, ask the operator for the current one). The address on record is not current, or was pasted wrong. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal. Nothing was fetched"},
 		{"", "busy-503", "receive: the relay answered 503 at the upgrade (it said: the host has too many connections, try again later). Try again later. Nothing was fetched"},
 	} {
 		p, si, out := inbox(t, c.frames)
@@ -72,7 +72,7 @@ func TestRecordedReplay(t *testing.T) {
 	p.must([]string{testPass}, "receive", "-out", out)
 	said := p.out.String()[before:]
 	for _, want := range []string{
-		"receive: 2 packages wait, 1300 bytes in all\n",
+		"receive: 2 packages wait, 1300 bytes in all, as the notices name them\n",
 		"  " + filepath.Join(out, a.hash+".bean") + " is there already, from a share received at ",
 		"receive: notices from the relay: 4. Packages received: 2. Seen before, and skipped: 1. In the folder already: 1.\n",
 	} {
@@ -250,7 +250,7 @@ func TestRecordedFetch(t *testing.T) {
 		mu.Lock()
 		first := at
 		mu.Unlock()
-		if i := strings.Index(said, "receive: 2 packages wait, 1300 bytes in all\n"); i < 0 || first < 0 || before+i >= first {
+		if i := strings.Index(said, "receive: 2 packages wait, 1300 bytes in all, as the notices name them\n"); i < 0 || first < 0 || before+i >= first {
 			t.Fatalf("%s: the line of what waits is not before the first fetch:\n%s", c.name, said)
 		}
 		// A good run then fetches what was not taken.

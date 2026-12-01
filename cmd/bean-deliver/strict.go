@@ -220,6 +220,8 @@ func printable(b []byte, max int) bool {
 	if len(b) > max {
 		return false
 	}
+	// The bound of 0x7e fails no test alone: a DEL stands between
+	// tokens, where JSON refuses it, or in a string that holds to a form.
 	for _, c := range b {
 		if c < 0x20 || c > 0x7e {
 			return false

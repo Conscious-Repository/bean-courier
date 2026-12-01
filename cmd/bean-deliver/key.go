@@ -98,7 +98,10 @@ func (e *env) openKey(prompt string) (sk, pk string, err error) {
 	sk = hex.EncodeToString(raw)
 	pk, _ = nostr.GetPublicKey(sk)
 	want, err := e.readPub()
-	if err != nil || pk != want {
+	if err != nil {
+		return "", "", fmt.Errorf("%s. Nothing was %s", err, e.verb)
+	}
+	if pk != want {
 		return "", "", fmt.Errorf("the delivery key does not match %s. Nothing was %s", pubFile, e.verb)
 	}
 	return sk, pk, nil
@@ -136,13 +139,16 @@ func nsec(sk string) (string, error) {
 
 // readPub reads delivery.pub: 64 hex digits, a point of the curve.
 func (e *env) readPub() (string, error) {
+	// A key with no public half: init refuses a folder with a key, so
+	// the next step is to write the public half again from the key.
+	again := "The person writes it again from the delivery key, as the client's README says under delivery.pub"
 	b, err := readSmall(e.path(pubFile), 100)
 	if err != nil {
-		return "", fmt.Errorf("%s could not be read", pubFile)
+		return "", fmt.Errorf("%s could not be read. %s", e.path(pubFile), again)
 	}
 	pk := string(bytes.TrimSuffix(b, []byte("\n")))
 	if !nostr.IsValidPublicKey(pk) {
-		return "", fmt.Errorf("%s is not a public key", pubFile)
+		return "", fmt.Errorf("%s is not a public key. %s", e.path(pubFile), again)
 	}
 	return pk, nil
 }
@@ -162,7 +168,7 @@ func (e *env) keyString() (string, error) {
 	}
 	b, err := readSmall(e.path(name), max)
 	if os.IsNotExist(err) {
-		return "", fmt.Errorf("there is no delivery key in %s. Run bean-deliver init first", e.dir)
+		return "", fmt.Errorf("there is no delivery key in %s. The person runs bean-deliver init first, at their own terminal", e.dir)
 	}
 	if err != nil {
 		return "", errors.New("the delivery key file could not be read")

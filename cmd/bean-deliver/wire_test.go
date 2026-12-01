@@ -129,25 +129,26 @@ func TestOpenWrap(t *testing.T) {
 	}
 
 	cases := map[string]func(*hand){
-		"a wrap of another kind":         func(h *hand) { h.wrapKind = 1 },
-		"a wrap with a wrong id":         func(h *hand) { h.wrap = func(w *nostr.Event) { w.ID = flip(w.ID) } },
-		"a wrap with a wrong signature":  func(h *hand) { h.wrap = func(w *nostr.Event) { w.Sig = flip(w.Sig) } },
-		"a seal with a wrong id":         func(h *hand) { h.seal = func(s *nostr.Event) { s.ID = flip(s.ID) } },
-		"a seal with a wrong signature":  func(h *hand) { h.seal = func(s *nostr.Event) { s.Sig = flip(s.Sig) } },
-		"a seal signed by another key":   func(h *hand) { h.sealSigner = other },
-		"a rumor of another key":         func(h *hand) { h.rumorKey = opk },
-		"a seal of another expiration":   func(h *hand) { h.sealTags = nostr.Tags{{"expiration", strconv.FormatInt(exp+3600, 10)}} },
-		"a seal with no tag":             func(h *hand) { h.sealTags = nostr.Tags{} },
-		"a seal with two tags":           func(h *hand) { h.sealTags = nostr.Tags{{"expiration", e}, {"expiration", e}} },
-		"a seal of another kind":         func(h *hand) { h.sealKind = nostr.KindSeal + 1 },
-		"a rumor with a tag":             func(h *hand) { h.rumorTags = nostr.Tags{{"p", rpk}} },
-		"a rumor of another kind":        func(h *hand) { h.rumorKind = noticeKind + 1 },
-		"a wrap to another key":          func(h *hand) { h.wrapTags = nostr.Tags{{"p", opk}, {"expiration", e}} },
-		"a wrap with a third tag":        func(h *hand) { h.wrapTags = append(h.wrapTags, nostr.Tag{"t", "x"}) },
-		"a p tag of three members":       func(h *hand) { h.wrapTags = nostr.Tags{{"p", rpk, "x"}, {"expiration", e}} },
-		"two p tags":                     func(h *hand) { h.wrapTags = nostr.Tags{{"p", rpk}, {"p", rpk}} },
-		"a wrap past 64 KiB":             func(h *hand) { h.raw = func(b []byte) []byte { return pad(b, maxEvent) } },
-		"a wrap of 64 KiB and one again": func(h *hand) { h.raw = func(b []byte) []byte { return pad(b, maxEvent+1-len(b)) } },
+		"a wrap of another kind":            func(h *hand) { h.wrapKind = 1 },
+		"a wrap with a wrong id":            func(h *hand) { h.wrap = func(w *nostr.Event) { w.ID = flip(w.ID) } },
+		"a wrap with a wrong signature":     func(h *hand) { h.wrap = func(w *nostr.Event) { w.Sig = flip(w.Sig) } },
+		"a seal with a wrong id":            func(h *hand) { h.seal = func(s *nostr.Event) { s.ID = flip(s.ID) } },
+		"a seal with a wrong signature":     func(h *hand) { h.seal = func(s *nostr.Event) { s.Sig = flip(s.Sig) } },
+		"a seal signed by another key":      func(h *hand) { h.sealSigner = other },
+		"a rumor of another key":            func(h *hand) { h.rumorKey = opk },
+		"a seal of another expiration":      func(h *hand) { h.sealTags = nostr.Tags{{"expiration", strconv.FormatInt(exp+3600, 10)}} },
+		"a seal with no tag":                func(h *hand) { h.sealTags = nostr.Tags{} },
+		"a seal with two tags":              func(h *hand) { h.sealTags = nostr.Tags{{"expiration", e}, {"expiration", e}} },
+		"a seal whose tag is no expiration": func(h *hand) { h.sealTags = nostr.Tags{{"x", e}} },
+		"a seal of another kind":            func(h *hand) { h.sealKind = nostr.KindSeal + 1 },
+		"a rumor with a tag":                func(h *hand) { h.rumorTags = nostr.Tags{{"p", rpk}} },
+		"a rumor of another kind":           func(h *hand) { h.rumorKind = noticeKind + 1 },
+		"a wrap to another key":             func(h *hand) { h.wrapTags = nostr.Tags{{"p", opk}, {"expiration", e}} },
+		"a wrap with a third tag":           func(h *hand) { h.wrapTags = append(h.wrapTags, nostr.Tag{"t", "x"}) },
+		"a p tag of three members":          func(h *hand) { h.wrapTags = nostr.Tags{{"p", rpk, "x"}, {"expiration", e}} },
+		"two p tags":                        func(h *hand) { h.wrapTags = nostr.Tags{{"p", rpk}, {"p", rpk}} },
+		"a wrap past 64 KiB":                func(h *hand) { h.raw = func(b []byte) []byte { return pad(b, maxEvent) } },
+		"a wrap of 64 KiB and one again":    func(h *hand) { h.raw = func(b []byte) []byte { return pad(b, maxEvent+1-len(b)) } },
 	}
 	for name, change := range cases {
 		h := good()
@@ -187,4 +188,14 @@ func TestExpiration(t *testing.T) {
 	if exp := expiration(time.Unix(hour, 0)); exp != hour+int64(keep/time.Second) {
 		t.Errorf("on the hour: %d", exp)
 	}
+}
+
+// openWrap reads a wrap through its three layers, as receive does:
+// checkWrap, then openLayers (R9 to R21).
+func openWrap(raw []byte, sk, me string, now int64) (opened, error) {
+	w, exp, err := checkWrap(raw, me, now)
+	if err != nil {
+		return opened{}, err
+	}
+	return openLayers(w, exp, sk)
 }

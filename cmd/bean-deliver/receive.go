@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -37,6 +38,13 @@ func cmdReceive(e *env, args []string) error {
 	out := filepath.Clean(*flagOut)
 	if !outForm.MatchString(*flagOut) || !outForm.MatchString(out) {
 		return useErr("name the out folder with letters, digits and . _ / + @ - only, and not with - first, so that the printed command is safe to copy. Or go into the folder, and name it as a dot. Nothing was fetched")
+	}
+	// A .. is cleaned by its letters, and lands elsewhere when the part
+	// before it is a link.
+	for _, part := range strings.Split(*flagOut, "/") {
+		if part == ".." {
+			return useErr("name the out folder with no .. in it: go to the folder first, or name it from the top. Nothing was fetched")
+		}
 	}
 	if fi, err := os.Stat(out); err != nil || !fi.IsDir() {
 		return useErr("%s is not a folder. Nothing was fetched", out)
@@ -80,6 +88,8 @@ func cmdReceive(e *env, args []string) error {
 	if err != nil {
 		return fmt.Errorf("%s. Nothing was fetched", err)
 	}
+	// The first line at the margin: what follows belongs to it.
+	e.p.line("receive: the relay gave %s", count(len(raws), "notice", "notices"))
 
 	r := &reading{e: e, out: out, shares: shares, nShares: nShares, count: map[refusal]int{}}
 	type todo struct {
@@ -124,7 +134,12 @@ func cmdReceive(e *env, args []string) error {
 	}
 	// R23: what waits, before the first fetch. It asks nothing.
 	if len(waits) > 0 {
-		e.p.line("receive: %s wait, %d bytes in all", count(len(waits), "package", "packages"), size)
+		verb := "wait"
+		if len(waits) == 1 {
+			verb = "waits"
+		}
+		// What the notices name, not what the host holds.
+		e.p.line("receive: %s %s, %d bytes in all, as the notices name them", count(len(waits), "package", "packages"), verb, size)
 	}
 	for _, t := range todos {
 		r.take(ctx, l, t.o, t.p)
@@ -229,14 +244,15 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 	}
 	r.end1(o)
 	r.got++
-	r.e.p.line("received %s", f)
+	r.e.p.line("received: %s", f)
 	r.e.p.line("  %d bytes from %s, SHA-256 %s, from the key pinned as %s", o.n.size, l.a.shown(), o.n.sha256, p.name)
+	r.remember(o, p)
 	r.check(f, o, p)
 }
 
-// check puts the share on seen-shares, and prints the check that the
-// person runs.
-func (r *reading) check(f string, o opened, p pin) {
+// remember puts the share of a package fetched on seen-shares. A package
+// that was in the folder already, and was not fetched, goes on no line.
+func (r *reading) remember(o opened, p pin) {
 	now := r.e.now().Unix()
 	if appendLine(r.e.path(seenShares), fmt.Sprintf("%s %s %s %d", p.name, o.n.share, o.n.sha256, now)) != nil {
 		r.e.p.line("  %s could not be written.", r.e.path(seenShares))
@@ -244,6 +260,10 @@ func (r *reading) check(f string, o opened, p pin) {
 		r.nShares++
 		r.shares[p.name+" "+o.n.share] = shareLine{n: r.nShares, hash: o.n.sha256, at: now}
 	}
+}
+
+// check prints the check that the person runs.
+func (r *reading) check(f string, o opened, p pin) {
 	e := r.e
 	e.p.line("  The notice names a share whose id starts %s. That shows only what the key pinned as %s named.", o.n.share[7:19], p.name)
 	e.p.line("  Run this at your own terminal. An assistant does not run it for you.")
@@ -275,20 +295,22 @@ func (r *reading) there(f string, o opened, p pin) bool {
 // hash.
 func sameBytes(f string, n notice) bool {
 	fi, err := os.Lstat(f)
-	return err == nil && fi.Mode().IsRegular() && fi.Size() == n.size && hashFile(f) == n.sha256
+	// The size spares the read of a large file. It fails no test alone:
+	// the hash holds the same.
+	return err == nil && fi.Mode().IsRegular() && fi.Size() == n.size && hashFile(f, n.size) == n.sha256
 }
 
 // hashFile is the SHA-256 of a file whose size was just found to be the
-// notice's. It reads no cap of its own: a file that grows after the look
-// has another hash.
-func hashFile(f string) string {
+// notice's. Its read keeps its own bound, the size and one byte. The
+// bound fails no test alone: no test grows a file after the look.
+func hashFile(f string, size int64) string {
 	h, err := os.Open(f)
 	if err != nil {
 		return ""
 	}
 	defer h.Close()
 	s := sha256.New()
-	if _, err := io.Copy(s, h); err != nil {
+	if _, err := io.Copy(s, io.LimitReader(h, size+1)); err != nil {
 		return ""
 	}
 	return hex.EncodeToString(s.Sum(nil))
@@ -379,7 +401,7 @@ var hardLink = os.Link
 // or 8 days after it was added, whichever is first (3.2). The file is
 // written again only when a line goes.
 func (e *env) seenWraps(now time.Time) (map[string]bool, error) {
-	ls, err := e.readLines(seenWraps, "fetched")
+	ls, err := e.readLines(seenWraps, "Nothing was fetched")
 	if err != nil {
 		return nil, err
 	}
@@ -390,9 +412,10 @@ func (e *env) seenWraps(now time.Time) (map[string]bool, error) {
 		if len(f) != 3 || !hex64.MatchString(f[0]) {
 			continue
 		}
-		exp, ok1 := parseWhole(f[1])
-		added, ok2 := parseWhole(f[2])
-		if !ok1 || !ok2 || exp <= now.Unix() || added+8*24*3600 <= now.Unix() {
+		// A time that does not read is 0, which the bounds below drop.
+		exp, _ := parseWhole(f[1])
+		added, _ := parseWhole(f[2])
+		if exp <= now.Unix() || added+8*24*3600 <= now.Unix() {
 			continue
 		}
 		m[f[0]] = true
@@ -417,14 +440,16 @@ type shareLine struct {
 // seenShares reads seen-shares by its contact and share id (3.10). It is
 // never pruned.
 func (e *env) seenShares() (map[string]shareLine, int, error) {
-	ls, err := e.readLines(seenShares, "fetched")
+	ls, err := e.readLines(seenShares, "Nothing was fetched")
 	if err != nil {
 		return nil, 0, err
 	}
 	m := map[string]shareLine{}
 	for i, l := range ls {
 		f := fields(l)
-		if len(f) != 4 || !nameForm.MatchString(f[0]) || !shareForm.MatchString(f[1]) || !hex64.MatchString(f[2]) {
+		// A name or a share id of another form is held to no form here: it
+		// can never meet a pin and a notice, which hold to theirs.
+		if len(f) != 4 || !hex64.MatchString(f[2]) {
 			continue
 		}
 		at, ok := parseWhole(f[3])

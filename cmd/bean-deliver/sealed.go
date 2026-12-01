@@ -81,15 +81,15 @@ func hostName(e *env) string {
 func openHost(e *env, sk, pk string) (address, error) {
 	clear, sealed, err := twoLines(e.path(hostFile))
 	if err != nil {
-		return address{}, fmt.Errorf("the host file %s does not read as two lines. Move it away, then run bean-deliver host again", e.path(hostFile))
+		return address{}, fmt.Errorf("the host file %s does not read as two lines. Move it away, then the person runs bean-deliver host again, at their own terminal", e.path(hostFile))
 	}
 	plain, err := e.unseal(sk, pk, sealed)
 	if err != nil {
-		return address{}, fmt.Errorf("the sealed line of the host file does not open with the delivery key. Move %s away, then run bean-deliver host again", e.path(hostFile))
+		return address{}, fmt.Errorf("the sealed line of the host file does not open with the delivery key. Move %s away, then the person runs bean-deliver host again, at their own terminal", e.path(hostFile))
 	}
 	a, err := parseAddress(plain)
 	if err != nil || a.base != clear {
-		return address{}, fmt.Errorf("the clear line of the host file says another thing than its sealed line. Move %s away, then run bean-deliver host again", e.path(hostFile))
+		return address{}, fmt.Errorf("the clear line of the host file says another thing than its sealed line. Move %s away, then the person runs bean-deliver host again, at their own terminal", e.path(hostFile))
 	}
 	return a, nil
 }

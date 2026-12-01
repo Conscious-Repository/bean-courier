@@ -135,7 +135,7 @@ func TestCross(t *testing.T) {
 	goer.must([]string{testPass}, "receive", "-out", out)
 	got := goer.out.String()[before:]
 	t.Logf("this client's receive:\n%s", got)
-	if !strings.Contains(got, "received "+filepath.Join(out, hash2+".bean")) || !strings.Contains(got, `-signer "`+trialWords+`"`) {
+	if !strings.Contains(got, "received: "+filepath.Join(out, hash2+".bean")) || !strings.Contains(got, `-signer "`+trialWords+`"`) {
 		t.Fatal("this client's receive did not read what run.sh sent")
 	}
 	if hashOf(sealedFile(t, filepath.Join(out, hash2+".bean"))) != hash2 {

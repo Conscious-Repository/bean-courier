@@ -54,6 +54,7 @@ func TestNoticeForm(t *testing.T) {
 		"a hash in capitals":  strings.Replace(good, `"0123456789abcdef`, `"0123456789ABCDEF`, 1),
 		"a share with no tag": strings.Replace(good, `sha256:0`, `0`, 1),
 		"a tab":               strings.Replace(good, `,"size"`, ",\t\"size\"", 1),
+		"a DEL":               strings.Replace(good, `,"size"`, ",\x7f\"size\"", 1),
 		"bytes after it":      good + ` {}`,
 		"no UTF-8":            good[:len(good)-1] + "\xff}",
 		"a list":              `[` + good + `]`,

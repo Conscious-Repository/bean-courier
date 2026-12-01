@@ -109,10 +109,16 @@ func asciiCut(s string, max int) string {
 			out = append(out, s[i])
 		}
 	}
-	if len(out) == 0 {
-		return "no words"
-	}
 	return string(out)
+}
+
+// said puts a host's words in a line: "it said: ...", or that it gave
+// none.
+func said(why string) string {
+	if why == "" {
+		return "it gave no words"
+	}
+	return "it said: " + why
 }
 
 // link is the one host on record (N6), with the one client.
@@ -144,9 +150,9 @@ func (l *link) dialRelay(ctx context.Context) (*relay, error) {
 		}
 		if resp.StatusCode == http.StatusForbidden {
 			// R3: the gate's answer.
-			return nil, fmt.Errorf("the relay answered 403 at the upgrade (it said: %s). The address on record is not current, or was pasted wrong: ask the operator for the current one, move the file host away, and run bean-deliver host", words(resp))
+			return nil, fmt.Errorf("the relay answered 403 at the upgrade (%s). The address on record is not current, or was pasted wrong. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal", said(words(resp)))
 		}
-		return nil, fmt.Errorf("the relay answered %d at the upgrade (it said: %s). Try again later", resp.StatusCode, words(resp))
+		return nil, fmt.Errorf("the relay answered %d at the upgrade (%s). Try again later", resp.StatusCode, said(words(resp)))
 	}
 	ws.SetReadLimit(maxEvent) // N4
 	return &relay{ws: ws, ctx: ctx}, nil
@@ -239,7 +245,7 @@ func (l *link) publish(ctx context.Context, w nostr.Event) error {
 		return errUnknown{err.Error()}
 	}
 	if !ok {
-		return fmt.Errorf("the relay did not take the notice (it said: %s)", why)
+		return fmt.Errorf("the relay did not take the notice (%s)", said(why))
 	}
 	return nil
 }
@@ -281,7 +287,7 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 	}
 	if !ok {
 		// R5: the two causes.
-		return nil, false, fmt.Errorf("the relay refused the AUTH (it said: %s). The address on record may not be current, or this machine's clock may be more than 10 minutes off. Check the clock first, then ask the operator for the current address", why)
+		return nil, false, fmt.Errorf("the relay refused the AUTH (%s). The address on record may not be current, or this machine's clock may be more than 10 minutes off. Check the clock first, then ask the operator for the current address", said(why))
 	}
 	const sub = "inbox"
 	if err := r.send("REQ", sub, map[string]any{"kinds": []int{nostr.KindGiftWrap}, "#p": []string{pk}, "limit": maxWraps}); err != nil {
@@ -312,7 +318,7 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 			if len(m) == 2 {
 				json.Unmarshal(m[1], &why)
 			}
-			return nil, false, fmt.Errorf("the relay refused the request (it said: %s)", asciiCut(why, 120))
+			return nil, false, fmt.Errorf("the relay refused the request (%s)", said(asciiCut(why, 120)))
 		}
 	}
 }
@@ -389,7 +395,7 @@ func (l *link) upload(ctx context.Context, body []byte, hash, key string, now ti
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return resp.StatusCode, fmt.Errorf("the host answered %d (it said: %s)", resp.StatusCode, words(resp))
+		return resp.StatusCode, fmt.Errorf("the host answered %d (%s)", resp.StatusCode, said(words(resp)))
 	}
 	io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
 	return resp.StatusCode, nil
@@ -416,7 +422,7 @@ func (l *link) remove(ctx context.Context, hash, key string, now time.Time) (int
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
-		return resp.StatusCode, "no words"
+		return resp.StatusCode, ""
 	}
 	return resp.StatusCode, words(resp)
 }
@@ -436,7 +442,7 @@ func (l *link) fetch(ctx context.Context, hash string, size int64) ([]byte, int,
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, resp.StatusCode, fmt.Errorf("the host answered %d (it said: %s)", resp.StatusCode, words(resp))
+		return nil, resp.StatusCode, fmt.Errorf("the host answered %d (%s)", resp.StatusCode, said(words(resp)))
 	}
 	t.Reset(l.t.idle)
 	b, err := io.ReadAll(io.LimitReader(&paced{r: resp.Body, t: t, idle: l.t.idle}, size+1))

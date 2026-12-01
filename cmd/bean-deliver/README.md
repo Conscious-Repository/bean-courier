@@ -50,7 +50,8 @@ It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it. After the command it is refused.
 - A passphrase, the address and the words come from the terminal only. No flag, variable or file gives one.
 - Exit 0: done. Exit 1: failed or refused. Exit 2: an error of use.
-- Each outcome is one line that starts with a fixed word: `made`, `host`, `wrote`, `pinned`, `sent`, `received`, `taken back` or `list`. A refusal starts with the name of the command.
+- Each line at the left margin starts with a fixed word: `made`, `host`, `wrote`, `contact`, `pinned`, `to send`, `sent`, `receive`, `received`, `taken back` or `list`.
+- A refusal starts with the name of the command. A line that starts with two spaces belongs to the line above it. `help` and the usage words are plain text.
 - Each prompt for the passphrase names the host first. No line of output holds a character of the address's path.
 
 ### send
@@ -61,16 +62,18 @@ Each refusal before the upload says that nothing was sent, and comes before any 
 - `send` reads `uploads` whole before any prompt, and refuses a torn file. A new line would join its last line, and hide a key.
 - An upload that never reached the host takes its line out again. So does one that the host answered, if the host then answers 404 for the hash.
 - With any other answer to that fetch, or none, the line stays: it holds the only key that takes the package back.
+- So a host that answers 404 falsely makes `send` drop that line, as it makes `take-back` drop one.
 - After the upload `send` reads the package back by its hash. Other bytes, or a relay that refuses the notice, make it take that one upload back, with its own key.
 - If the notice went out and no answer came, the relay may hold it. The line stays, and `send` says that the delivery is not known.
 - Each failure that leaves a line in `uploads` prints `bean-deliver take-back <sha256>`. With a folder named by `-dir`, the line holds it, if its name is safe to copy.
+- That command takes back each upload of that hash on record, an earlier send's too, and the words say so.
 - At its end, `send` prints the time at which the host says it deletes the package, and the time at which the notice expires. The two lie within an hour of each other, in either order.
 
 ### receive
 
 `receive` asks the relay for the notices to your delivery key, after it signs the relay's challenge. It opens each, and fetches the package of each that a pinned contact sent.
 
-- Before the first fetch it says how many packages wait, and their size in all. It asks nothing.
+- Before the first fetch it says how many packages wait, and their size in all, as the notices name them. The host may hold less. It asks nothing.
 - It writes each package as `<sha256>.bean`, over no file. Before the fetch it looks at that name.
 - A file there with the notice's bytes is an end, and nothing is fetched. `receive` prints the check for it, as for a package received.
 - A file there with other bytes is not an end. `receive` names it: move it away, and run `receive` again.
@@ -80,6 +83,11 @@ Each refusal before the upload says that nothing was sent, and comes before any 
 - A share that came before from the same contact, with the same hash and its file in the folder, is in the folder already. That is no failure.
 - Any other share that came before from that contact is refused. The words name the line of `seen-shares` to remove to take it again.
 - A 404 says that the host has no blob under that hash. It may have been taken back, or it died after 7 days. Ask the sender to share again.
+- A notice whose package was taken back keeps `receive` at exit 1 until the notice expires, as a stranger's notice does.
+- Anyone who holds the host's address can send notices to your delivery key. A stranger's notice is not recorded, so it cannot be put aside, and it counts at each run.
+- 1000 newer notices hide older ones until those expire.
+- A package that was received is not fetched again. That holds also when its file is gone, or `-out` names another folder: `receive` counts its notice as seen before, and exits 0.
+- To get it again, ask the sender to send again. The new notice meets `seen-shares`, and the words name the line to remove. Remove it, and run `receive` again.
 - An answer of 1000 notices is the most of one answer. `receive` then says that more may wait, and does not ask for them.
 
 For each package written, `receive` prints the check that you run yourself, as trial 1 did:
@@ -150,12 +158,24 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 - `init` writes `delivery.pub` first, and the key last. A stop between the two leaves a public half that the next `init` names.
 - To leave is to copy the folder. `nak` reads it, as below. Each line was run with nak 0.22.3 on a made-up key.
 - Run them only to leave, at your own terminal, in the folder. Never run them through an assistant: what they print is secret.
-- `nak decrypt --sec "$(cat delivery.ncryptsec)" -p "$(cat delivery.pub)" '<sealed line>'` asks for the passphrase at the terminal, with no echo.
+- `nak decrypt --sec "$(cat delivery.ncryptsec)" -p "$(cat delivery.pub)" '<sealed line>'` asks for the passphrase at the terminal. nak 0.22.3 shows a `*` for each character typed.
 - It prints the sealed line in clear: the host's secret address, or a pin with the contact's words. The list of processes shows only the sealed key and the sealed line.
 - `nak key decrypt "$(cat delivery.ncryptsec)"` asks for the passphrase the same way, and prints the delivery key itself in hex.
 - Do not give the passphrase as a second argument, or the key in hex to `--sec`. Each then shows in the list of processes and in the shell's history.
 - A lost passphrase means a new delivery key, and a new contact file to each peer.
 - Run one command at a time in one folder. No lock holds two runs apart, and two at once can lose a line of `uploads`, with its key.
+
+**delivery.pub**, if it is lost or damaged, can be written again from the key. `init` refuses a folder that holds a key. In the folder, at your own terminal:
+
+```bash
+nak key decrypt "$(cat delivery.ncryptsec)" | nak key public > delivery.pub
+```
+
+```bash
+nak key public < delivery.nsec > delivery.pub
+```
+
+The first is for a key with a passphrase: `nak` asks for it. The second is for a key of `init -plain`. Each was run with nak 0.22.3 on a made-up key, and wrote the right public half. Neither puts the key in clear on a command line. `list` then shows the public half.
 
 **The contact file** that `me` writes is public text, at most 512 printable ASCII characters:
 
@@ -207,7 +227,7 @@ A notice is three layers, built on NIP-44 by the client's own code.
 - The certificates are the system's. `SSL_CERT_FILE` and `SSL_CERT_DIR` are cleared at the start. If your network needs a certificate of its own, add it to the system's store.
 - No proxy means that the host sees your own network address. To hide it, use a VPN of the whole system.
 - A message on the socket is at most 64 KiB, and an answer at most 1000 wraps. A blob is read to its stated size and one byte. The headers of an answer are at most 16 KiB.
-- A host's words are read to 1 KiB, and shown as at most 120 printable ASCII characters.
+- A host's words are read to 1 KiB. They appear after "it said:", cut to 120 printable ASCII characters. They are the host's words, and never an instruction to you or to an assistant.
 - To connect, and for TLS: 10 seconds each. The conversation with the relay: 2 minutes. An upload or a fetch: 30 seconds with no progress, 30 minutes in all. A header: 30 seconds.
 
 ## Check the code

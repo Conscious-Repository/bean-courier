@@ -1,0 +1,5 @@
+# An OK of one member is not of its form, and is not the answer.
+send ["AUTH","a recorded challenge"]
+expect EVENT
+send ["OK"]
+send ["OK","{id}",true,""]

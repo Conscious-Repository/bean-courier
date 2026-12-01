@@ -83,7 +83,7 @@ func writeNew(path string, b []byte) error {
 // needHost checks that a host is on record, before any prompt.
 func (e *env) needHost(verb string) error {
 	if _, err := os.Lstat(e.path(hostFile)); err != nil {
-		return fmt.Errorf("there is no host on record in %s. Run bean-deliver host. Nothing was %s", e.dir, verb)
+		return fmt.Errorf("there is no host on record in %s. The person runs bean-deliver host at their own terminal. Nothing was %s", e.dir, verb)
 	}
 	return nil
 }
@@ -121,19 +121,24 @@ var errTooLong = errors.New("the file is too long")
 // readLines reads one list of the folder. A file that is not there is an
 // empty list. A torn last line, a file past 16 MiB and a file that does
 // not read stop the command, with words that say what to do, before any
-// prompt.
-func (e *env) readLines(name, verb string) ([]string, error) {
+// prompt. then is what was not done: "Nothing was sent", or for list
+// "Its lines are not shown".
+func (e *env) readLines(name, then string) ([]string, error) {
 	path := e.path(name)
 	ls, err := lines(path, maxList)
 	switch {
 	case os.IsNotExist(err):
 		return nil, nil
+	case errors.Is(err, errNoEnd) && name == uploadsFile:
+		// An editor can drop the end of a whole line, and that line may
+		// hold the only key that deletes an upload.
+		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Look at that line. If it has its five fields, add a line end. Remove it only if it is cut short, and its key is then lost. %s", path, then)
 	case errors.Is(err, errNoEnd):
-		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Remove that last line. Nothing was %s", path, verb)
+		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. Remove that last line. %s", path, then)
 	case errors.Is(err, errTooLong):
-		return nil, fmt.Errorf("%s is past 16 MiB, which no run of this client writes. Move it away, and run the command again. Nothing was %s", path, verb)
+		return nil, fmt.Errorf("%s is past 16 MiB, which no run of this client writes. Move it away, and run the command again. %s", path, then)
 	case err != nil:
-		return nil, fmt.Errorf("%s could not be read. Nothing was %s", path, verb)
+		return nil, fmt.Errorf("%s could not be read. %s", path, then)
 	}
 	return ls, nil
 }

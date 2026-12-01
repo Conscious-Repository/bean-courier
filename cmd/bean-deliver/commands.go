@@ -34,7 +34,7 @@ func cmdInit(e *env, args []string) error {
 		}
 	}
 	if _, err := os.Lstat(e.path(pubFile)); err == nil {
-		return fmt.Errorf("there is a %s in %s with no key: a stop of an earlier init may have left it. Move it away, then run bean-deliver init again", pubFile, e.dir)
+		return fmt.Errorf("there is a %s in %s with no key: a stop of an earlier init may have left it. Move it away, then the person runs bean-deliver init again, at their own terminal", pubFile, e.dir)
 	}
 	var enc, pk, file string
 	if *plain {
@@ -117,7 +117,7 @@ func cmdHost(e *env, args []string) error {
 		return err
 	}
 	if _, err := os.Lstat(e.path(hostFile)); err == nil {
-		return fmt.Errorf("there is a host on record in %s. To replace it, move that file away, then run bean-deliver host again. Nothing was changed", e.path(hostFile))
+		return fmt.Errorf("there is a host on record in %s. To replace it, move that file away, then the person runs bean-deliver host again, at their own terminal. Nothing was changed", e.path(hostFile))
 	}
 	line, err := e.askFor("Paste the host's address, the wss:// line or the https:// line that the operator gave, then Enter. Nothing shows as you paste:", true)
 	if err != nil {
@@ -148,9 +148,12 @@ func cmdMe(e *env, args []string) error {
 	if fs.Parse(args) != nil || fs.NArg() != 0 || *addr == "" || *out == "" {
 		return useErr("me -address <your age1 address> -out <file>")
 	}
+	if _, err := e.keyString(); err != nil {
+		return err
+	}
 	pk, err := e.readPub()
 	if err != nil {
-		return fmt.Errorf("%s. Run bean-deliver init first", err)
+		return err
 	}
 	c := contactFile{delivery: pk, address: *addr}
 	if _, err := readContact(c.bytes()); err != nil {

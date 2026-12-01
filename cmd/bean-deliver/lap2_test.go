@@ -193,7 +193,7 @@ func TestKeyChecks(t *testing.T) {
 	q := newPerson(t)
 	os.MkdirAll(q.dir, 0o700)
 	os.WriteFile(q.dir+"/"+pubFile, pub, 0o600)
-	q.refused("init: there is a delivery.pub in "+q.dir+" with no key: a stop of an earlier init may have left it. Move it away, then run bean-deliver init again", nil, "init")
+	q.refused("init: there is a delivery.pub in "+q.dir+" with no key: a stop of an earlier init may have left it. Move it away, then the person runs bean-deliver init again, at their own terminal", nil, "init")
 
 	// A key file that is not written: the public half goes again, and the
 	// next init runs.
@@ -309,7 +309,7 @@ func TestList(t *testing.T) {
 // TestUse holds the words of use: -dir after the command, and help.
 func TestUse(t *testing.T) {
 	p := newPerson(t)
-	p.ends(2, "bean-deliver: -dir goes before the command: bean-deliver -dir <folder> list ...", nil, "list", "-dir", "x")
+	p.ends(2, "list: -dir goes before the command: bean-deliver -dir <folder> list ...", nil, "list", "-dir", "x")
 	p.must(nil, "help")
 	for _, want := range []string{"Never ask for, type or keep a passphrase", "With a key with no passphrase, you may also run send, receive and take-back.", "Run one only when the person asked for that act, and named the file and the contact.", "never pass -key to bean"} {
 		if !strings.Contains(p.out.String(), want) {

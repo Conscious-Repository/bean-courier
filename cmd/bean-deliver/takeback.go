@@ -22,8 +22,8 @@ type upload struct {
 // readUploads reads uploads. A line that is not of its form stays in the
 // file, and its number is given: it may hold a key. A file that is not
 // there is no upload. A torn file stops the command, before any prompt.
-func readUploads(e *env, verb string) (ups []upload, bad []int, err error) {
-	ls, err := e.readLines(uploadsFile, verb)
+func readUploads(e *env, then string) (ups []upload, bad []int, err error) {
+	ls, err := e.readLines(uploadsFile, then)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -85,7 +85,7 @@ func cmdTakeBack(e *env, args []string) error {
 		return err
 	}
 	// T2: before any prompt.
-	ups, bad, err := readUploads(e, "taken back")
+	ups, bad, err := readUploads(e, "Nothing was taken back")
 	if err != nil {
 		return err
 	}
@@ -114,9 +114,11 @@ func cmdTakeBack(e *env, args []string) error {
 	ctx := context.Background()
 	// T3: a delete with the key of each upload on record. Each answer is
 	// shown, and none ends it.
+	// They are printed under the line of the outcome, which comes first.
+	var answers []string
 	for _, u := range mine {
 		st, why := l.remove(ctx, hash, u.key, e.now())
-		e.p.line("  the delete with the key of the upload at %s: the host answered %s (it said: %s)", stamp(time.Unix(u.at, 0)), answered(st), why)
+		answers = append(answers, fmt.Sprintf("the delete with the key of the upload at %s: the host answered %s (%s)", stamp(time.Unix(u.at, 0)), answered(st), said(why)))
 	}
 	// T4, T5, T6
 	_, st, ferr := l.fetch(ctx, hash, 1)
@@ -130,20 +132,31 @@ func cmdTakeBack(e *env, args []string) error {
 			return fmt.Errorf("the host answers 404 for %s, but %s could not be written. Its lines stay", hash, e.path(uploadsFile))
 		}
 		e.p.line("taken back: the host answers 404 for %s", hash)
+		for _, l := range answers {
+			e.p.line("  %s", l)
+		}
 		e.p.line("  The notice stays on the relay until it expires. Your contact's client then says that the host has no blob under that hash.")
 		for _, l := range e.badLines(bad) {
 			e.p.line("  %s", l)
 		}
 		return nil
 	case st == 403:
-		return more{fmt.Errorf("NOT taken back: %s. The address on record may not be current: ask the operator for the current one, move the file host away, and run bean-deliver host", ferr), append([]string{
+		return more{fmt.Errorf("NOT taken back: %s. The address on record may not be current. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal", ferr), concat(answers, []string{
 			"The keys of its uploads stay in " + e.path(uploadsFile) + ".",
-		}, e.badLines(bad)...)}
+		}, e.badLines(bad))}
 	}
-	return more{fmt.Errorf("NOT taken back: the host answers %s for %s", answered(st), hash), append(append([]string{
+	return more{fmt.Errorf("NOT taken back: the host answers %s for %s", answered(st), hash), concat(answers, []string{
 		"The keys of its uploads stay in " + e.path(uploadsFile) + ". This tries again, later:",
-	}, e.takeBackLine(hash)...), e.badLines(bad)...)}
+	}, e.takeBackLine(hash), e.badLines(bad))}
 }
 
 // fields splits a line at each space.
 func fields(l string) []string { return strings.Split(l, " ") }
+
+func concat(ls ...[]string) []string {
+	var out []string
+	for _, l := range ls {
+		out = append(out, l...)
+	}
+	return out
+}

@@ -51,7 +51,7 @@ func cmdSend(e *env, args []string) error {
 	}
 	// uploads is read whole before any prompt: a line added to a torn
 	// file would join its last line, and hide the key of this upload.
-	if _, _, err := readUploads(e, "sent"); err != nil {
+	if _, _, err := readUploads(e, "Nothing was sent"); err != nil {
 		return err
 	}
 	// S7: what goes where, before the prompt.
@@ -101,7 +101,7 @@ func cmdSend(e *env, args []string) error {
 		if errors.As(err, &u) {
 			return more{fmt.Errorf("the notice went out, and then: %s. Whether the relay holds it is not known", err), append([]string{
 				"The package is on the host, and the key of its upload stays in " + e.path(uploadsFile) + ".",
-				"If your contact gets nothing, this takes the package back:",
+				"If your contact gets nothing, this takes back each upload of that hash, an earlier send's too:",
 			}, e.takeBackLine(n.sha256)...)}
 		}
 		// S13
@@ -111,7 +111,7 @@ func cmdSend(e *env, args []string) error {
 	e.p.line("  the relay took a notice for the key pinned as %s", name)
 	e.p.line("  the host says that it deletes the package 7 days after the upload: about %s", stamp(now.Add(keep)))
 	e.p.line("  the notice expires at %s", stamp(time.Unix(exp, 0)))
-	e.p.line("  The key of this upload is kept in %s. This takes the package back:", e.path(uploadsFile))
+	e.p.line("  The key of this upload is kept in %s. This takes back each upload of that hash, an earlier send's too:", e.path(uploadsFile))
 	for _, l := range e.takeBackLine(n.sha256) {
 		e.p.line("  %s", l)
 	}
@@ -127,7 +127,7 @@ func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, 
 	gone := func(why string) error {
 		if dropLine(e.path(uploadsFile), line) != nil {
 			return more{fmt.Errorf("the host did not take the package: %s. Nothing was sent", why), append([]string{
-				"Its line in " + e.path(uploadsFile) + " could not be removed. This tries to take it back:",
+				"Its line in " + e.path(uploadsFile) + " could not be removed. This tries to take back each upload of that hash, an earlier send's too:",
 			}, e.takeBackLine(n.sha256)...)}
 		}
 		return fmt.Errorf("the host did not take the package: %s. Nothing was sent", why)
@@ -141,11 +141,11 @@ func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, 
 		return gone(err.Error())
 	case 200:
 		return more{fmt.Errorf("the upload did not end well (%s), and the host serves %s, perhaps from an earlier upload. Nothing was sent to the relay", err, n.sha256), append([]string{
-			"The key of the upload stays in " + e.path(uploadsFile) + ". This takes the package back:",
+			"The key of the upload stays in " + e.path(uploadsFile) + ". This takes back each upload of that hash, an earlier send's too:",
 		}, e.takeBackLine(n.sha256)...)}
 	}
 	return more{fmt.Errorf("the upload did not end well (%s), and the host answered %s to a fetch, so what it holds is not known. Nothing was sent to the relay", err, answered(got)), append([]string{
-		"The key of the upload stays in " + e.path(uploadsFile) + ". Once the host answers 200 or 404, this takes the package back:",
+		"The key of the upload stays in " + e.path(uploadsFile) + ". Once the host answers 200 or 404, this takes back each upload of that hash, an earlier send's too:",
 	}, e.takeBackLine(n.sha256)...)}
 }
 
@@ -160,7 +160,7 @@ func (e *env) undo(ctx context.Context, l *link, hash, line, why string) error {
 	}
 	return more{errors.New(why), append([]string{
 		fmt.Sprintf("This upload was not taken back: the host answers %s for %s. The key of the upload stays in %s.", answered(st), hash, e.path(uploadsFile)),
-		"The host may also serve it for an earlier upload of the same file. This takes back each upload of it:",
+		"The host may also serve it for an earlier upload of the same file. This takes back each upload of that hash, an earlier send's too:",
 	}, e.takeBackLine(hash)...)}
 }
 
@@ -205,10 +205,10 @@ func readPackage(file string) ([]byte, error) {
 	if err != nil || !os.SameFile(fi, open) {
 		return nil, notFile
 	}
-	// No cap of its own: the look found at most 64 MiB, and SameFile
-	// holds this to the same file. A file that grows after the look makes
-	// a notice of no form, which buildWrap refuses before the upload.
-	b, err := io.ReadAll(f)
+	// A read keeps its own bound, also behind the look at the size. This
+	// cap fails no test alone, as os.SameFile does: no test grows a file
+	// between the look and the read.
+	b, err := io.ReadAll(io.LimitReader(f, maxBlob+1))
 	if err != nil {
 		return nil, useErr("%s could not be read. Nothing was sent", file)
 	}

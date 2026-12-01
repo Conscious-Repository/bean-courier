@@ -205,15 +205,6 @@ func openLayers(w nostr.Event, exp int64, sk string) (opened, error) {
 	return o, nil
 }
 
-// openWrap reads a wrap through its three layers (R9 to R21).
-func openWrap(raw []byte, sk, me string, now int64) (opened, error) {
-	w, exp, err := checkWrap(raw, me, now)
-	if err != nil {
-		return opened{}, err
-	}
-	return openLayers(w, exp, sk)
-}
-
 // twoTags reads exactly one p tag and one expiration tag of a wrap.
 func twoTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 	if len(tags) != 2 {
@@ -223,9 +214,11 @@ func twoTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 		switch {
 		case len(t) != 2:
 			return "", 0, false
-		case t[0] == "p" && p == "" && hex64.MatchString(t[1]):
+		// Two p tags, or two expiration tags, leave the other one unset:
+		// the count of two holds each one once.
+		case t[0] == "p" && hex64.MatchString(t[1]):
 			p = t[1]
-		case t[0] == "expiration" && exp == 0 && wholeForm.MatchString(t[1]):
+		case t[0] == "expiration" && wholeForm.MatchString(t[1]):
 			exp, _ = strconv.ParseInt(t[1], 10, 64)
 		default:
 			return "", 0, false

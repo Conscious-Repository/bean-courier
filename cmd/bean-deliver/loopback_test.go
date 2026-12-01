@@ -127,6 +127,21 @@ func TestLoopback(t *testing.T) {
 	// list asks nothing, and shows no secret.
 	bob.must(nil, "list")
 
+	// Each line at the left margin starts with a fixed word, as help and
+	// the README say. A line with two spaces first belongs to the one
+	// above it.
+	for _, p := range []*person{alice, bob, carol} {
+		for _, l := range strings.Split(strings.TrimSuffix(p.out.String(), "\n"), "\n") {
+			if strings.HasPrefix(l, "  ") {
+				continue
+			}
+			word, _, _ := strings.Cut(l, ":")
+			if !strings.Contains(" made host wrote contact pinned to send sent receive received taken back list take-back send ", " "+word+" ") {
+				t.Errorf("a line at the margin starts with no fixed word: %q", l)
+			}
+		}
+	}
+
 	// No line of output, no prompt and no line of the host's log holds
 	// the secret (S18, R31).
 	for who, s := range map[string]string{

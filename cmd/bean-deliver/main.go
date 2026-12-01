@@ -93,7 +93,7 @@ func run(e *env, args []string) int {
 	if e.dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			e.p.line("bean-deliver: there is no home folder: name a folder with -dir")
+			e.p.line("%s: there is no home folder: name a folder with -dir, before the command", fs.Arg(0))
 			return 2
 		}
 		e.dir = filepath.Join(home, ".bean-deliver")
@@ -101,7 +101,7 @@ func run(e *env, args []string) int {
 	cmd, rest := fs.Arg(0), fs.Args()[1:]
 	for _, a := range rest {
 		if a == "-dir" || a == "--dir" || strings.HasPrefix(a, "-dir=") || strings.HasPrefix(a, "--dir=") {
-			e.p.line("bean-deliver: -dir goes before the command: bean-deliver -dir <folder> %s ...", cmd)
+			e.p.line("%s: -dir goes before the command: bean-deliver -dir <folder> %s ...", cmd, cmd)
 			return 2
 		}
 	}

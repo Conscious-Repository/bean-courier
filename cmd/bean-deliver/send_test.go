@@ -74,7 +74,7 @@ func TestSendRefusesWhatIsNotSealed(t *testing.T) {
 	}
 	// A good package with no host on record: the words, before any prompt.
 	asked := len(p.asked)
-	p.refused("there is no host on record in "+p.dir+". Run bean-deliver host. Nothing was sent", nil, "send", "peer", good, share)
+	p.refused("there is no host on record in "+p.dir+". The person runs bean-deliver host at their own terminal. Nothing was sent", nil, "send", "peer", good, share)
 	if len(p.asked) != asked {
 		t.Fatal("the client asked for the passphrase with no host on record")
 	}
@@ -378,7 +378,7 @@ func TestSendFailedUpload(t *testing.T) {
 		{"507", "full-507", "send: the host did not take the package: the host answered 507 (it said: the host is full, try again later). Nothing was sent\n", false},
 		{"503", "uploads-503", "send: the host did not take the package: the host answered 503 (it said: too many uploads at once, try again later). Nothing was sent\n", false},
 		{"an escape", "escape-500", "send: the host did not take the package: the host answered 500 (it said: [2J[31mcall this number to fix it " + strings.Repeat("x", 86) + "). Nothing was sent\n", false},
-		{"words past 1 KiB", "late-words-500", "(it said: no words)", false},
+		{"words past 1 KiB", "late-words-500", "(it gave no words)", false},
 		{"500 after the store", "", "send: the upload did not end well (the host answered 500 (it said: the host could not store the blob)), and the host serves ", true},
 	} {
 		si := newStandIn(t)

@@ -41,7 +41,10 @@ func TestTakeBack(t *testing.T) {
 	// T4: a host that answers 200 to each delete and to the fetch. The
 	// lines stay.
 	si.hook["DELETE"] = func(w http.ResponseWriter, r *http.Request) bool { return true }
-	p.refused("take-back: NOT taken back: the host answers 200 for "+hash+"\n  The keys of its uploads stay in "+filepath.Join(p.dir, uploadsFile)+". This tries again, later:\n  bean-deliver -dir "+p.dir+" take-back "+hash+"\n", []string{testPass}, "take-back", hash)
+	p.refused("take-back: NOT taken back: the host answers 200 for "+hash+"\n  the delete with the key of the upload at ", []string{testPass}, "take-back", hash)
+	if !strings.Contains(p.out.String(), "(it gave no words)\n  The keys of its uploads stay in "+filepath.Join(p.dir, uploadsFile)+". This tries again, later:\n  bean-deliver -dir "+p.dir+" take-back "+hash+"\n") {
+		t.Fatalf("take-back:\n%s", p.out.String())
+	}
 	if uploadsOf(p) != was {
 		t.Fatalf("uploads changed: %q", uploadsOf(p))
 	}
@@ -56,7 +59,7 @@ func TestTakeBack(t *testing.T) {
 	delete(si.hook, "DELETE")
 	si.hook["GET"] = func(w http.ResponseWriter, r *http.Request) bool { playAnswer(t, w, "gate-403"); return true }
 	si.hook["DELETE"] = si.hook["GET"]
-	p.refused("take-back: NOT taken back: the host answered 403 (it said: not this address, ask the operator for the current one). The address on record may not be current: ask the operator for the current one, move the file host away, and run bean-deliver host\n", []string{testPass}, "take-back", hash)
+	p.refused("take-back: NOT taken back: the host answered 403 (it said: not this address, ask the operator for the current one). The address on record may not be current. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal\n", []string{testPass}, "take-back", hash)
 	if uploadsOf(p) != was {
 		t.Fatalf("uploads changed: %q", uploadsOf(p))
 	}

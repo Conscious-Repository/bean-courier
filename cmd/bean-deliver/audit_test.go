@@ -64,7 +64,7 @@ func TestTornUploads(t *testing.T) {
 	path := filepath.Join(p.dir, uploadsFile)
 	os.WriteFile(path, []byte("abc def"), 0o600)
 	asked := len(p.asked)
-	p.refused("send: "+path+" does not read as whole lines: its last line has no end. Remove that last line. Nothing was sent", nil, "send", "peer", f, "sha256:"+goodHash)
+	p.refused("send: "+path+" does not read as whole lines: its last line has no end. Look at that line. If it has its five fields, add a line end. Remove it only if it is cut short, and its key is then lost. Nothing was sent", nil, "send", "peer", f, "sha256:"+goodHash)
 	if len(p.asked) != asked || len(si.log) != 0 {
 		t.Fatal("send asked, or reached the host")
 	}
@@ -261,7 +261,13 @@ func TestOtherOK(t *testing.T) {
 func TestHostFileLines(t *testing.T) {
 	p, _, out := inbox(t, "two.frames")
 	p.edit(hostFile, func(s string) string { return s + "a third line\n" })
-	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines. Move it away, then run bean-deliver host again\n", []string{testPass}, "receive", "-out", out)
+	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines. Move it away, then the person runs bean-deliver host again, at their own terminal\n", []string{testPass}, "receive", "-out", out)
+	// Two lines past 4 KiB do not read either.
+	p.edit(hostFile, func(s string) string {
+		ls := strings.SplitN(s, "\n", 3)
+		return ls[0] + "\n" + ls[1] + strings.Repeat(" ", 5000) + "\n"
+	})
+	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines.", []string{testPass}, "receive", "-out", out)
 }
 
 // TestOutcomeWords holds that each outcome starts with its fixed word,

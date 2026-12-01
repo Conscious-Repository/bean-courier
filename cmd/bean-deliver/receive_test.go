@@ -157,7 +157,7 @@ func TestTornSeenWraps(t *testing.T) {
 	p.must([]string{testPass, testPass}, "init")
 	out := t.TempDir()
 	// No seen-wraps, and no host: the host's words, before any prompt.
-	p.refused("there is no host on record in "+p.dir+". Run bean-deliver host. Nothing was fetched", nil, "receive", "-out", out)
+	p.refused("there is no host on record in "+p.dir+". The person runs bean-deliver host at their own terminal. Nothing was fetched", nil, "receive", "-out", out)
 	if len(p.asked) != 2 {
 		t.Fatal("the client asked for the passphrase with no host on record")
 	}
