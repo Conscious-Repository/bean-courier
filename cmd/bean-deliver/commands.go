@@ -26,9 +26,8 @@ func cmdInit(e *env, args []string) error {
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
 		return useErr("init takes no argument")
 	}
-	if err := os.MkdirAll(e.dir, 0o700); err != nil {
-		return fmt.Errorf("the folder %s could not be made", e.dir)
-	}
+	// The folder is made only after the answers: with no terminal, init
+	// makes nothing.
 	for _, f := range []string{keyFile, plainFile} {
 		if _, err := os.Lstat(e.path(f)); err == nil {
 			return fmt.Errorf("there is a delivery key in %s already. A new key needs a new folder, and a new contact file to each peer", e.dir)
@@ -39,7 +38,7 @@ func cmdInit(e *env, args []string) error {
 	}
 	var enc, pk, file string
 	if *plain {
-		w, err := e.askFor(fmt.Sprintf("This makes a delivery key with no passphrase, in %s. Any program that runs as you can then read it and the host's address, and send, receive and take back under this key. No package opens without bean's key file. To make it, type the word plain, then Enter:", e.path(plainFile)), false)
+		w, err := e.askFor(fmt.Sprintf("This makes a delivery key with no passphrase, in %s. Any program that runs as you can then read the key, the host's address, each contact with its delivery key, address and identity words, and the keys of your uploads. It can send, receive and take back under this key. No package opens without bean's key file. There is no way back to a passphrase but a new init in a new folder, and a new contact file to each peer. Type it yourself. An assistant does not type it for you. To make it, type the word plain, then Enter:", e.path(plainFile)), false)
 		if err != nil {
 			return err
 		}
@@ -79,6 +78,9 @@ func cmdInit(e *env, args []string) error {
 			return err
 		}
 		file = keyFile
+	}
+	if err := os.MkdirAll(e.dir, 0o700); err != nil {
+		return fmt.Errorf("no key was made: the folder %s could not be made", e.dir)
 	}
 	if err := writeNew(e.path(pubFile), []byte(pk+"\n")); err != nil {
 		return fmt.Errorf("no key was made: %s could not be written", e.path(pubFile))

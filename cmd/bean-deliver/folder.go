@@ -52,6 +52,9 @@ func lines(path string, max int64) ([]string, error) {
 		return nil, err
 	}
 	s := string(b)
+	if s == "" {
+		return nil, nil // a list whose last line went
+	}
 	if !strings.HasSuffix(s, "\n") {
 		return nil, errNoEnd
 	}

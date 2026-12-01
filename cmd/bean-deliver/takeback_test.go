@@ -41,7 +41,7 @@ func TestTakeBack(t *testing.T) {
 	// T4: a host that answers 200 to each delete and to the fetch. The
 	// lines stay.
 	si.hook["DELETE"] = func(w http.ResponseWriter, r *http.Request) bool { return true }
-	p.refused("take-back: NOT taken back: the host answers 200 for "+hash+"\n  The keys of its uploads stay in "+filepath.Join(p.dir, uploadsFile)+". Run bean-deliver take-back "+hash+" again later.\n", []string{testPass}, "take-back", hash)
+	p.refused("take-back: NOT taken back: the host answers 200 for "+hash+"\n  The keys of its uploads stay in "+filepath.Join(p.dir, uploadsFile)+". This tries again, later:\n  bean-deliver -dir "+p.dir+" take-back "+hash+"\n", []string{testPass}, "take-back", hash)
 	if uploadsOf(p) != was {
 		t.Fatalf("uploads changed: %q", uploadsOf(p))
 	}

@@ -25,6 +25,8 @@ type person struct {
 	clock   func() time.Time
 	wait    *timeouts
 	secrets []string // no output holds one (S18, R31)
+	noTerm  bool     // the person runs it with no terminal
+	noDir   bool     // run with no -dir: $HOME names the folder
 	mu      sync.Mutex
 }
 
@@ -57,6 +59,9 @@ func (p *person) run(answers []string, args ...string) int {
 	e := &env{
 		out: locked{p},
 		ask: func(prompt string, hidden bool) (string, error) {
+			if p.noTerm {
+				return "", errNoTerminal
+			}
 			p.asked = append(p.asked, prompt)
 			p.atAsk = append(p.atAsk, p.len())
 			if len(p.answers) == 0 {
@@ -74,7 +79,10 @@ func (p *person) run(answers []string, args ...string) int {
 	if e.now == nil {
 		e.now = time.Now
 	}
-	code := run(e, append([]string{"-dir", p.dir}, args...))
+	if !p.noDir {
+		args = append([]string{"-dir", p.dir}, args...)
+	}
+	code := run(e, args)
 	if len(p.answers) != 0 {
 		p.t.Fatalf("%v: %d answers were not asked for", args, len(p.answers))
 	}

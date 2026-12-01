@@ -184,7 +184,7 @@ func TestKeyChecks(t *testing.T) {
 	pub, _ := os.ReadFile(p.dir + "/" + pubFile)
 	_, other := testKey()
 	os.WriteFile(p.dir+"/"+pubFile, []byte(other+"\n"), 0o600)
-	p.refused("the delivery key does not match delivery.pub. Nothing was sent or fetched", []string{"wss://127.0.0.1:1/" + madeUpSecret, testPass}, "host")
+	p.refused("the delivery key does not match delivery.pub. Nothing was stored", []string{"wss://127.0.0.1:1/" + madeUpSecret, testPass}, "host")
 	os.WriteFile(p.dir+"/"+pubFile, pub, 0o600)
 	os.WriteFile(p.dir+"/"+plainFile, []byte("nsec1made-up\n"), 0o600)
 	p.refused("there are two delivery keys in "+p.dir, nil, "host")
@@ -268,7 +268,7 @@ func TestPlain(t *testing.T) {
 	p.must(nil, "send", "peer", f, "sha256:"+goodHash)
 	p.must(nil, "take-back", hash)
 	p.must(nil, "list")
-	if !strings.Contains(p.out.String(), "  key: with no passphrase, in delivery.nsec. An assistant may run send, receive and take-back.\n") {
+	if !strings.Contains(p.out.String(), "  key: with no passphrase, in delivery.nsec. An assistant may run send, receive and take-back, when the person asked for that act and named the file and the contact.\n") {
 		t.Fatalf("list:\n%s", p.out.String())
 	}
 	// A sealed host file does not open as a plain one.
@@ -294,7 +294,7 @@ func TestList(t *testing.T) {
 		"  host: " + si.s.URL + "/…\n",
 		"  contact peer: delivery key ",
 		"  upload " + hash + ": share sha256:" + goodHash + ", to peer, at ",
-		"The host says it deletes it in about 168 hours\n",
+		"If the host holds it, it deletes it in about 168 hours\n",
 		"  build: ",
 	} {
 		if !strings.Contains(said, want) {
@@ -311,7 +311,7 @@ func TestUse(t *testing.T) {
 	p := newPerson(t)
 	p.ends(2, "bean-deliver: -dir goes before the command: bean-deliver -dir <folder> list ...", nil, "list", "-dir", "x")
 	p.must(nil, "help")
-	for _, want := range []string{"Never ask for, type or keep a passphrase", "With a key with no passphrase, also run send, receive and take-back.", "never pass -key to bean"} {
+	for _, want := range []string{"Never ask for, type or keep a passphrase", "With a key with no passphrase, you may also run send, receive and take-back.", "Run one only when the person asked for that act, and named the file and the contact.", "never pass -key to bean"} {
 		if !strings.Contains(p.out.String(), want) {
 			t.Fatalf("help does not say %q", want)
 		}

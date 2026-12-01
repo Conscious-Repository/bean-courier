@@ -106,6 +106,7 @@ func TestEventForm(t *testing.T) {
 		"a kind as a float":   strings.Replace(good, `"kind":1059`, `"kind":1059.0`, 1),
 		"a tag of a number":   strings.Replace(good, `["p",`, `["p",1,`, 1),
 		"a time below zero":   strings.Replace(good, `"created_at":1700000000`, `"created_at":-1`, 1),
+		"a time past 2^32":    strings.Replace(good, `"created_at":1700000000`, `"created_at":4294967297`, 1),
 		"a name in capitals":  strings.Replace(good, `"content"`, `"Content"`, 1),
 		"an id in capitals":   strings.Replace(good, `"id":"`+e.ID, `"id":"`+strings.ToUpper(e.ID), 1),
 		"tags that is a list": strings.Replace(good, `"tags":[`, `"tags":[[[]],`, 1),

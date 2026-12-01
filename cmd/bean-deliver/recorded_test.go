@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -8,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/nbd-wtf/go-nostr"
 )
 
 // The tests that play recorded exchanges (3.11). A stand-in plays a file
@@ -59,23 +62,19 @@ func TestRecordedRelay(t *testing.T) {
 	}
 }
 
-// TestRecordedReplay holds R14 and R22. The same wrap twice in one answer
-// is fetched once. A second wrap of the same notice is a share seen
-// before: nothing is fetched for it, its wrap stays off seen-wraps, and
-// the words name the line to remove. With that line gone and the file
-// moved away, the next run fetches it.
+// TestRecordedReplay holds R14 and the share seen before in one answer.
+// The same wrap twice is fetched once. A second wrap of the same notice
+// finds its package in the folder already, and is an end.
 func TestRecordedReplay(t *testing.T) {
 	p, si, out := inbox(t, "replay.frames")
 	a, b := recording(t, "a"), recording(t, "b")
 	before := p.out.Len()
-	p.refused("receive: 1 of 4 notices were refused or not fetched", []string{testPass}, "receive", "-out", out)
+	p.must([]string{testPass}, "receive", "-out", out)
 	said := p.out.String()[before:]
 	for _, want := range []string{
 		"receive: 2 packages wait, 1300 bytes in all\n",
-		"  a share seen before, from the key pinned as sender: it was received at ",
-		"  To take it again, remove line 1 of " + filepath.Join(p.dir, seenShares) + ", and run receive again.\n",
-		"receive: notices from the relay: 4. Packages received: 2. Seen before, and skipped: 1. In the folder already: 0.\n",
-		"  1 a share seen before, as the lines above say\n",
+		"  " + filepath.Join(out, a.hash+".bean") + " is there already, from a share received at ",
+		"receive: notices from the relay: 4. Packages received: 2. Seen before, and skipped: 1. In the folder already: 1.\n",
 	} {
 		if !strings.Contains(said, want) {
 			t.Fatalf("receive does not say %q:\n%s", want, said)
@@ -85,26 +84,83 @@ func TestRecordedReplay(t *testing.T) {
 		t.Fatalf("the fetches: %v", si.log)
 	}
 	seen, _ := os.ReadFile(filepath.Join(p.dir, seenWraps))
-	if n := strings.Count(string(seen), "\n"); n != 2 {
-		t.Fatalf("seen-wraps holds %d lines, want the two packages written:\n%s", n, seen)
+	if n := strings.Count(string(seen), "\n"); n != 3 {
+		t.Fatalf("seen-wraps holds %d lines, want three:\n%s", n, seen)
 	}
-	// A second run: two wraps seen before, and the share seen before
-	// again, since its wrap stayed off the list.
-	before = p.out.Len()
-	p.refused("receive: 1 of 4 notices were refused or not fetched", []string{testPass}, "receive", "-out", out)
-	if said := p.out.String()[before:]; !strings.Contains(said, "Packages received: 0. Seen before, and skipped: 3.") || strings.Contains(said, "wait") {
-		t.Fatalf("a second run:\n%s", p.out.String()[before:])
-	}
-	// The line removed, and the file moved away: the next run fetches.
-	p.edit(seenShares, func(s string) string { _, rest, _ := strings.Cut(s, "\n"); return rest })
-	os.Rename(filepath.Join(out, a.hash+".bean"), filepath.Join(t.TempDir(), "moved"))
 	before = p.out.Len()
 	p.must([]string{testPass}, "receive", "-out", out)
-	if !strings.Contains(p.out.String()[before:], "Packages received: 1. Seen before, and skipped: 3.") {
-		t.Fatalf("a run with the line removed:\n%s", p.out.String()[before:])
+	if said := p.out.String()[before:]; !strings.Contains(said, "Packages received: 0. Seen before, and skipped: 4.") || strings.Contains(said, "wait") {
+		t.Fatalf("a second run:\n%s", said)
 	}
-	if si.logged("GET "+a.hash) != 2 {
-		t.Fatalf("the fetches: %v", si.log)
+}
+
+// again is a new wrap of a notice from the sender of the recordings to
+// their reader, at the recorded clock.
+func again(t *testing.T, n notice) json.RawMessage {
+	spk, _ := nostr.GetPublicKey(senderSK)
+	rpk, _ := nostr.GetPublicKey(readerSK)
+	now := time.Unix(recordedAt, 0)
+	w, err := buildWrap(senderSK, spk, rpk, n, expiration(now), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := w.MarshalJSON()
+	return b
+}
+
+// TestSeenShare holds R22 and its one end. A share on seen-shares whose
+// line names the notice's hash, with that file in the folder, is in the
+// folder already: an end, and exit 0. With the file gone, of other bytes,
+// or with another hash, it is refused: nothing is fetched, the wrap stays
+// off seen-wraps, and the words name the line to remove. With that line
+// gone, the next run fetches.
+func TestSeenShare(t *testing.T) {
+	p, si, out := inbox(t, "")
+	a, b := recording(t, "a"), recording(t, "b")
+	file := filepath.Join(out, a.hash+".bean")
+	na := notice{sha256: a.hash, size: int64(len(a.body)), share: a.share}
+	si.wraps = []json.RawMessage{readTestdata(t, "relay", "wrap-a.json")}
+	p.must([]string{testPass}, "receive", "-out", out)
+	si.wraps = []json.RawMessage{readTestdata(t, "relay", "wrap-a2.json")}
+	before := p.out.Len()
+	p.must([]string{testPass}, "receive", "-out", out)
+	if said := p.out.String()[before:]; !strings.Contains(said, "  "+file+" is there already, from a share received at ") || !strings.Contains(said, "In the folder already: 1.") {
+		t.Fatalf("the same share and its file:\n%s", said)
+	}
+	lines := func() int {
+		b, _ := os.ReadFile(filepath.Join(p.dir, seenWraps))
+		return strings.Count(string(b), "\n")
+	}
+	if lines() != 2 {
+		t.Fatal("the wrap of a share in the folder is not on seen-wraps")
+	}
+	refused := func(name string, w json.RawMessage) {
+		t.Helper()
+		si.wraps = []json.RawMessage{w}
+		gets, before := si.logged("GET"), p.out.Len()
+		p.refused("receive: 1 of 1 notices were refused or not fetched", []string{testPass}, "receive", "-out", out)
+		said := p.out.String()[before:]
+		// A share seen before is not among the packages that wait (R23).
+		if !strings.Contains(said, "  To take it again, remove line 1 of "+filepath.Join(p.dir, seenShares)+", and run receive again.\n") || strings.Contains(said, "wait") || si.logged("GET") != gets || lines() != 2 {
+			t.Fatalf("%s:\n%s", name, said)
+		}
+	}
+	w3 := again(t, na)
+	os.Rename(file, filepath.Join(t.TempDir(), "moved"))
+	refused("the file gone", w3)
+	os.WriteFile(file, make([]byte, len(a.body)), 0o600)
+	refused("a file of other bytes", w3)
+	// Another hash, with the file of that hash in the folder.
+	os.WriteFile(filepath.Join(out, b.hash+".bean"), b.body, 0o600)
+	refused("another hash", again(t, notice{sha256: b.hash, size: int64(len(b.body)), share: a.share}))
+	// The line removed, and the file moved away: the next run fetches.
+	os.Remove(file)
+	p.edit(seenShares, func(s string) string { _, rest, _ := strings.Cut(s, "\n"); return rest })
+	si.wraps = []json.RawMessage{w3}
+	before = p.out.Len()
+	p.must([]string{testPass}, "receive", "-out", out)
+	if !strings.Contains(p.out.String()[before:], "Packages received: 1.") || si.logged("GET "+a.hash) != 2 {
+		t.Fatalf("a run with the line removed:\n%s", p.out.String()[before:])
 	}
 }
 

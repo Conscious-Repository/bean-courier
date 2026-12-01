@@ -113,7 +113,7 @@ func cmdReceive(e *env, args []string) error {
 			r.refuse(rStranger, opened{})
 			continue
 		}
-		if r.seenShare(p.name, o) {
+		if r.seenShare(p, o) {
 			continue
 		}
 		todos = append(todos, todo{o, p})
@@ -124,7 +124,7 @@ func cmdReceive(e *env, args []string) error {
 	}
 	// R23: what waits, before the first fetch. It asks nothing.
 	if len(waits) > 0 {
-		e.p.line("receive: %d packages wait, %d bytes in all", len(waits), size)
+		e.p.line("receive: %s wait, %d bytes in all", count(len(waits), "package", "packages"), size)
 	}
 	for _, t := range todos {
 		r.take(ctx, l, t.o, t.p)
@@ -169,15 +169,24 @@ func (r *reading) end1(o opened) {
 }
 
 // seenShare is R22: a notice whose contact and share id are on
-// seen-shares. Nothing is fetched, the wrap stays off seen-wraps, and the
-// line says which line of seen-shares to remove.
-func (r *reading) seenShare(name string, o opened) bool {
-	s, ok := r.shares[name+" "+o.n.share]
+// seen-shares. If that line names the notice's hash, and the file of
+// that hash in the out folder holds those bytes, the package is in the
+// folder already: an end, and no refusal. Else nothing is fetched, the
+// wrap stays off seen-wraps, and the words name the line to remove.
+func (r *reading) seenShare(p pin, o opened) bool {
+	s, ok := r.shares[p.name+" "+o.n.share]
 	if !ok {
 		return false
 	}
+	f := filepath.Join(r.out, o.n.sha256+".bean")
+	if s.hash == o.n.sha256 && sameBytes(f, o.n) {
+		r.already++
+		r.end1(o)
+		r.e.p.line("  %s is there already, from a share received at %s. Nothing was written.", f, stamp(time.Unix(s.at, 0)))
+		return true
+	}
 	r.count[rShareSeen]++
-	r.e.p.line("  a share seen before, from the key pinned as %s: it was received at %s as %s.bean.", name, stamp(time.Unix(s.at, 0)), s.hash)
+	r.e.p.line("  a share seen before, from the key pinned as %s: it was received at %s as %s.bean.", p.name, stamp(time.Unix(s.at, 0)), s.hash)
 	r.e.p.line("  To take it again, remove line %d of %s, and run receive again.", s.n, r.e.path(seenShares))
 	return true
 }
@@ -186,7 +195,7 @@ func (r *reading) seenShare(name string, o opened) bool {
 // hash, and writes it as a new file over no file (R28, R29). Only then
 // does the wrap go on seen-wraps, and the share on seen-shares.
 func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
-	if r.seenShare(p.name, o) { // one written earlier in this run
+	if r.seenShare(p, o) { // one written earlier in this run
 		return
 	}
 	f := filepath.Join(r.out, o.n.sha256+".bean")
@@ -219,6 +228,15 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 		return
 	}
 	r.end1(o)
+	r.got++
+	r.e.p.line("received %s", f)
+	r.e.p.line("  %d bytes from %s, SHA-256 %s, from the key pinned as %s", o.n.size, l.a.shown(), o.n.sha256, p.name)
+	r.check(f, o, p)
+}
+
+// check puts the share on seen-shares, and prints the check that the
+// person runs.
+func (r *reading) check(f string, o opened, p pin) {
 	now := r.e.now().Unix()
 	if appendLine(r.e.path(seenShares), fmt.Sprintf("%s %s %s %d", p.name, o.n.share, o.n.sha256, now)) != nil {
 		r.e.p.line("  %s could not be written.", r.e.path(seenShares))
@@ -226,42 +244,51 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 		r.nShares++
 		r.shares[p.name+" "+o.n.share] = shareLine{n: r.nShares, hash: o.n.sha256, at: now}
 	}
-	r.got++
 	e := r.e
-	e.p.line("received %s", f)
-	e.p.line("  %d bytes from %s, SHA-256 %s, from the key pinned as %s", o.n.size, l.a.shown(), o.n.sha256, p.name)
 	e.p.line("  The notice names a share whose id starts %s. That shows only what the key pinned as %s named.", o.n.share[7:19], p.name)
 	e.p.line("  Run this at your own terminal. An assistant does not run it for you.")
 	e.p.line(`  bean check-bundle -key <your key file> -signer "%s" -share <the share id from the sender> "%s"`, p.words, f)
 }
 
 // there looks at the name of a package in the out folder (R28). A file
-// of the notice's bytes is an end: the package is there. A file of other
-// bytes, or a name that is no file, is not: it may be a file cut by a
-// stop, which the person moves away.
+// of the notice's bytes is an end: the package is there, and the check
+// is printed as for a package received. A file of other bytes, or a
+// name that is no file, is not: it may be a file cut by a stop, which
+// the person moves away.
 func (r *reading) there(f string, o opened, p pin) bool {
-	fi, err := os.Lstat(f)
-	if os.IsNotExist(err) {
+	if _, err := os.Lstat(f); os.IsNotExist(err) {
 		return false
 	}
-	if err == nil && fi.Mode().IsRegular() && fi.Size() == o.n.size && hashFile(f, o.n.size) == o.n.sha256 {
+	if sameBytes(f, o.n) {
 		r.already++
 		r.end1(o)
 		r.e.p.line("  %s is there already, with the bytes that the key pinned as %s named. Nothing was written.", f, p.name)
+		r.check(f, o, p)
 		return true
 	}
 	r.count[rThereOther]++
+	r.e.p.line("  %s is there with other bytes, or is no file. Move it away, and run receive again.", f)
 	return true
 }
 
-func hashFile(f string, size int64) string {
+// sameBytes is a file, and no link or folder, of the notice's size and
+// hash.
+func sameBytes(f string, n notice) bool {
+	fi, err := os.Lstat(f)
+	return err == nil && fi.Mode().IsRegular() && fi.Size() == n.size && hashFile(f) == n.sha256
+}
+
+// hashFile is the SHA-256 of a file whose size was just found to be the
+// notice's. It reads no cap of its own: a file that grows after the look
+// has another hash.
+func hashFile(f string) string {
 	h, err := os.Open(f)
 	if err != nil {
 		return ""
 	}
 	defer h.Close()
 	s := sha256.New()
-	if _, err := io.Copy(s, io.LimitReader(h, size+1)); err != nil {
+	if _, err := io.Copy(s, h); err != nil {
 		return ""
 	}
 	return hex.EncodeToString(s.Sum(nil))
@@ -409,4 +436,12 @@ func (e *env) seenShares() (map[string]shareLine, int, error) {
 		}
 	}
 	return m, len(ls), nil
+}
+
+// count says a number with the word that goes with it.
+func count(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

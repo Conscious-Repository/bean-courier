@@ -301,7 +301,7 @@ func TestSendBeforeThePrompt(t *testing.T) {
 	// S7: what goes where, before the prompt. S8: a wrong passphrase
 	// sends nothing.
 	asked := len(p.asked)
-	p.refused("send: the passphrase does not open the delivery key. Nothing was sent or fetched", []string{"a wrong passphrase"}, "send", "peer", f, share)
+	p.refused("send: the passphrase does not open the delivery key. Nothing was sent", []string{"a wrong passphrase"}, "send", "peer", f, share)
 	if said := p.out.String()[:p.atAsk[asked]]; !strings.Contains(said, "to send: "+f+"\n") || !strings.Contains(said, "  share id "+share+"\n") || !strings.Contains(said, "  to the key pinned as peer, through "+si.s.URL+"/…\n") {
 		t.Fatalf("the lines before the prompt:\n%s", said)
 	}
@@ -360,7 +360,7 @@ func TestSendRecordFirst(t *testing.T) {
 	if !strings.HasPrefix(seen, hash+" sha256:"+goodHash+" peer ") {
 		t.Fatalf("uploads when the upload came: %q", seen)
 	}
-	if !strings.Contains(p.out.String(), "  bean-deliver take-back "+hash+"\n") {
+	if !strings.Contains(p.out.String(), "  bean-deliver -dir "+p.dir+" take-back "+hash+"\n") {
 		t.Fatalf("send does not print the take-back:\n%s", p.out.String())
 	}
 }
@@ -401,10 +401,10 @@ func TestSendFailedUpload(t *testing.T) {
 		if strings.ContainsRune(said, 0x1b) {
 			t.Fatalf("%s: an escape reaches the terminal", c.name)
 		}
-		if c.keep != strings.Contains(uploadsOf(p), hash) {
+		if ups := uploadsRead(t, p); c.keep != (len(ups) == 1 && ups[0].hash == hash) {
 			t.Fatalf("%s: uploads %q", c.name, uploadsOf(p))
 		}
-		if c.keep && !strings.Contains(said, "  bean-deliver take-back "+hash+"\n") {
+		if c.keep && !strings.Contains(said, "  bean-deliver -dir "+p.dir+" take-back "+hash+"\n") {
 			t.Fatalf("%s: no take-back:\n%s", c.name, said)
 		}
 		if si.logged("UPGRADE") != 0 {
@@ -418,7 +418,7 @@ func TestSendFailedUpload(t *testing.T) {
 	f, _ := pkgFile(t, 5000)
 	si.s.Close()
 	p.refused("send: the host did not take the package: nothing answered at the host's name. Nothing was sent\n", []string{testPass}, "send", "peer", f, share)
-	if uploadsOf(p) != "" {
+	if len(uploadsRead(t, p)) != 0 {
 		t.Fatalf("uploads: %q", uploadsOf(p))
 	}
 }
@@ -457,7 +457,7 @@ func TestSendUndo(t *testing.T) {
 	first := uploadsOf(p)
 	si.ok = []any{false, "blocked: made-up"}
 	p.refused("send: the relay did not take the notice (it said: blocked: made-up)\n  This upload was not taken back: the host answers 200 for "+hash+".", []string{testPass}, "send", "peer", f, share)
-	if !strings.Contains(p.out.String(), "  bean-deliver take-back "+hash+"\n") {
+	if !strings.Contains(p.out.String(), "  bean-deliver -dir "+p.dir+" take-back "+hash+"\n") {
 		t.Fatalf("no take-back:\n%s", p.out.String())
 	}
 	if si.logged("DELETE") != 1 || !strings.HasPrefix(uploadsOf(p), first) || strings.Count(uploadsOf(p), "\n") != 2 {
@@ -490,7 +490,7 @@ func TestSendRelayRecorded(t *testing.T) {
 		si.frames = c.frames
 		f, hash := pkgFile(t, 5000)
 		p.refused(c.want, []string{testPass}, "send", "peer", f, share)
-		if !strings.Contains(p.out.String(), "  bean-deliver take-back "+hash+"\n") || si.logged("DELETE") != 0 || !strings.Contains(uploadsOf(p), hash) {
+		if !strings.Contains(p.out.String(), "  bean-deliver -dir "+p.dir+" take-back "+hash+"\n") || si.logged("DELETE") != 0 || !strings.Contains(uploadsOf(p), hash) {
 			t.Fatalf("%s: requests %v, uploads %q\n%s", c.frames, si.log, uploadsOf(p), p.out.String())
 		}
 	}
@@ -511,11 +511,22 @@ func TestSendUploadStalls(t *testing.T) {
 	si.hook["PUT"], si.hook["GET"] = stall, stall
 	f, hash := pkgFile(t, 8<<20)
 	start := time.Now()
-	p.refused("send: the upload did not end well (the host did not answer in time), and the host did not answer a fetch, so what it holds is not known. Nothing was sent to the relay\n", []string{testPass}, "send", "peer", f, "sha256:"+goodHash)
+	p.refused("send: the upload did not end well (the host did not answer in time), and the host answered nothing to a fetch, so what it holds is not known. Nothing was sent to the relay\n", []string{testPass}, "send", "peer", f, "sha256:"+goodHash)
 	if d := time.Since(start); d > 4*time.Second {
 		t.Fatalf("the limits took %v", d)
 	}
-	if !strings.Contains(uploadsOf(p), hash) || !strings.Contains(p.out.String(), "  bean-deliver take-back "+hash+"\n") {
+	if !strings.Contains(uploadsOf(p), hash) || !strings.Contains(p.out.String(), "  bean-deliver -dir "+p.dir+" take-back "+hash+"\n") {
 		t.Fatalf("uploads %q:\n%s", uploadsOf(p), p.out.String())
 	}
+}
+
+// uploadsRead reads uploads through the client, as list and take-back
+// read it: a file that does not read fails the test.
+func uploadsRead(t *testing.T, p *person) []upload {
+	t.Helper()
+	ups, bad, err := readUploads(&env{dir: p.dir}, "read")
+	if err != nil || len(bad) != 0 {
+		t.Fatalf("uploads does not read: %v, lines %v", err, bad)
+	}
+	return ups
 }

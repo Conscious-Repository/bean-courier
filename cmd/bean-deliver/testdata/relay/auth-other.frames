@@ -1,0 +1,8 @@
+# An OK of another event comes before the OK of the AUTH.
+send ["AUTH","a recorded challenge"]
+expect AUTH
+send ["OK","0000000000000000000000000000000000000000000000000000000000000000",false,"restricted: another event"]
+send ["OK","{id}",true,""]
+expect REQ
+wrap wrap-a
+send ["EOSE","{sub}"]

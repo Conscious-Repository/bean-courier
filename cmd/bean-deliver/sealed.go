@@ -81,7 +81,7 @@ func hostName(e *env) string {
 func openHost(e *env, sk, pk string) (address, error) {
 	clear, sealed, err := twoLines(e.path(hostFile))
 	if err != nil {
-		return address{}, fmt.Errorf("there is no host on record in %s. Run bean-deliver host", e.dir)
+		return address{}, fmt.Errorf("the host file %s does not read as two lines. Move it away, then run bean-deliver host again", e.path(hostFile))
 	}
 	plain, err := e.unseal(sk, pk, sealed)
 	if err != nil {

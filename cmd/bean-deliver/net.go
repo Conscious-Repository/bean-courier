@@ -81,7 +81,7 @@ func netErr(err error) string {
 	case dialed(err):
 		return "nothing answered at the host's name"
 	}
-	return "the connection failed"
+	return "the connection failed: check this machine's network, then run the command again"
 }
 
 // dialed is a fault before any byte of a request went out: nothing

@@ -48,6 +48,8 @@ type env struct {
 	factor byte           // 0: writeFactor. A test writes a cheap key.
 	wait   *timeouts      // nil: standard. A test waits less.
 	plain  bool           // the key is delivery.nsec, with no passphrase
+	named  bool           // the folder was named with -dir
+	verb   string         // what a refusal says was not done: sent, fetched...
 	p      *printer
 }
 
@@ -87,7 +89,7 @@ func run(e *env, args []string) int {
 		e.p.line(usage)
 		return 2
 	}
-	e.dir = *dir
+	e.dir, e.named = *dir, *dir != ""
 	if e.dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -102,6 +104,11 @@ func run(e *env, args []string) int {
 			e.p.line("bean-deliver: -dir goes before the command: bean-deliver -dir <folder> %s ...", cmd)
 			return 2
 		}
+	}
+	// What a refusal after the passphrase says was not done.
+	e.verb = map[string]string{"host": "stored", "contact": "pinned", "send": "sent", "receive": "fetched", "take-back": "taken back"}[cmd]
+	if e.verb == "" {
+		e.verb = "done"
 	}
 	var err error
 	switch cmd {

@@ -1,0 +1,5 @@
+# An OK of another event comes first: it is not the answer (waitOK).
+send ["AUTH","a recorded challenge"]
+expect EVENT
+send ["OK","0000000000000000000000000000000000000000000000000000000000000000",false,"blocked: another event"]
+send ["OK","{id}",true,""]

@@ -13,58 +13,76 @@ import (
 // key, the host's name, each contact, each upload with its time left, the
 // shares seen, and the build's commit (3.3). It asks nothing, needs no
 // terminal and dials nothing. It reads the clear lines only: they are
-// shown in their form, or as a line that does not read.
+// shown in their form, or as a line that does not read. It exits 1 when
+// anything on record does not read. What is not there is no failure.
 func cmdList(e *env, args []string) error {
 	if len(args) != 0 {
 		return useErr("list takes no argument")
 	}
+	bad := 0
+	fault := func(format string, a ...any) {
+		bad++
+		e.p.line(format, a...)
+	}
 	e.p.line("list: the client's folder %s", e.dir)
 	if _, err := e.keyString(); err != nil {
-		e.p.line("  key: %s", err)
+		if _, err1 := os.Lstat(e.path(keyFile)); err1 != nil {
+			if _, err2 := os.Lstat(e.path(plainFile)); err2 != nil {
+				e.p.line("  key: none. The person runs bean-deliver init.")
+				goto pub
+			}
+		}
+		fault("  key: %s", err)
 	} else if e.plain {
-		e.p.line("  key: with no passphrase, in %s. An assistant may run send, receive and take-back.", plainFile)
+		e.p.line("  key: with no passphrase, in %s. An assistant may run send, receive and take-back, when the person asked for that act and named the file and the contact.", plainFile)
 	} else {
 		e.p.line("  key: with a passphrase, in %s. send, receive and take-back ask for it at a terminal.", keyFile)
 	}
+pub:
 	if pk, err := e.readPub(); err == nil {
 		e.p.line("  its public half: %s, whose first 16 digits are %s", pk, pk[:16])
+	} else if _, err := os.Lstat(e.path(pubFile)); err == nil {
+		fault("  its public half: %s does not read", e.path(pubFile))
 	}
 	if h := hostName(e); h != "" {
 		e.p.line("  host: %s", h)
 	} else if _, err := os.Lstat(e.path(hostFile)); err == nil {
-		e.p.line("  host: the file %s does not read", e.path(hostFile))
+		fault("  host: the file %s does not read", e.path(hostFile))
 	} else {
 		e.p.line("  host: none on record. The person runs bean-deliver host.")
 	}
 
 	names, err := e.pinNames()
 	if err != nil {
-		e.p.line("  contacts: %s", err)
+		fault("  contacts: %s", err)
 	}
 	var sorted []string
 	for n := range names {
 		sorted = append(sorted, n)
 	}
 	sort.Strings(sorted)
-	if len(sorted) == 0 {
+	if err == nil && len(sorted) == 0 {
 		e.p.line("  contacts: none pinned")
 	}
 	for _, n := range sorted {
 		clear, _, err := twoLines(e.path(contactsDir, n))
 		f := fields(clear)
 		if err != nil || len(f) != 2 || !hex64.MatchString(f[0]) || !ageForm.MatchString(f[1]) {
-			e.p.line("  contact %s: the file does not read", n)
+			fault("  contact %s: the file does not read", n)
 			continue
 		}
 		e.p.line("  contact %s: delivery key %s, address %s", n, f[0], f[1])
 	}
 
 	now := e.now()
-	ups, err := readUploads(e, "shown")
+	ups, badUps, err := readUploads(e, "shown")
 	if err != nil {
-		e.p.line("  uploads: %s", err)
-	} else if len(ups) == 0 {
+		fault("  uploads: %s", err)
+	} else if len(ups)+len(badUps) == 0 {
 		e.p.line("  uploads: none on record")
+	}
+	for _, n := range badUps {
+		fault("  upload, line %d: does not read. It may hold a key: look at it yourself", n)
 	}
 	for _, u := range ups {
 		e.p.line("  upload %s: share %s, to %s, at %s. %s", u.hash, u.share, u.name, stamp(time.Unix(u.at, 0)), left(time.Unix(u.at, 0).Add(keep), now))
@@ -72,7 +90,7 @@ func cmdList(e *env, args []string) error {
 
 	ls, err := e.readLines(seenShares, "shown")
 	if err != nil {
-		e.p.line("  shares seen: %s", err)
+		fault("  shares seen: %s", err)
 	} else if len(ls) == 0 {
 		e.p.line("  shares seen: none")
 	}
@@ -83,23 +101,27 @@ func cmdList(e *env, args []string) error {
 			at, ok = parseWhole(f[3])
 		}
 		if !ok || !nameForm.MatchString(f[0]) || !shareForm.MatchString(f[1]) || !hex64.MatchString(f[2]) {
-			e.p.line("  share seen, line %d: does not read", i+1)
+			fault("  share seen, line %d: does not read", i+1)
 			continue
 		}
 		e.p.line("  share seen, line %d: %s, from %s, as %s.bean, at %s", i+1, f[1], f[0], f[2], stamp(time.Unix(at, 0)))
 	}
 	e.p.line("  build: %s", commit())
 	e.p.line("  The clear lines of host and of each contact are not checked here. send and receive read the sealed lines.")
+	if bad > 0 {
+		return fmt.Errorf("%s on record %s not read, as the lines above say", count(bad, "thing", "things"), map[bool]string{true: "does", false: "do"}[bad == 1])
+	}
 	return nil
 }
 
-// left says the time left of an upload, by the host's 7 days.
+// left says the time left of an upload, by the host's 7 days. The upload
+// may never have reached the host.
 func left(death, now time.Time) string {
 	d := death.Sub(now)
 	if d <= 0 {
-		return "Its 7 days are over"
+		return "Its 7 days are over: take-back clears its line"
 	}
-	return fmt.Sprintf("The host says it deletes it in about %d hours", int(d.Hours()+0.5))
+	return fmt.Sprintf("If the host holds it, it deletes it in about %d hours", int(d.Hours()+0.5))
 }
 
 // commit is the build's commit, from the stamp of a build in a clone.
@@ -145,7 +167,8 @@ The rules for an assistant:
 - Never ask for, type or keep a passphrase, the host's address or a delivery key.
 - With a key that has a passphrase, run list and me. The person runs the rest.
   Each of those asks at a terminal, so this is held by more than a rule.
-- With a key with no passphrase, also run send, receive and take-back.
+- With a key with no passphrase, you may also run send, receive and take-back.
+  Run one only when the person asked for that act, and named the file and the contact.
   list says which kind of key the folder holds.
 - The person runs init, host and contact add, with either kind of key.
 - Never choose a key with no passphrase for the person. That choice is theirs.
@@ -159,5 +182,14 @@ The steps for one package:
 - Then: bean-deliver send <name> <file> <id>.
   The sender tells the peer the share id by another way than the host.
 - The reader runs bean-deliver receive -out <folder>, then the printed check.
-- Each outcome is one line that starts with a fixed word: sent, received, taken back, or the command's name.
+
+What to know:
+- Run one command at a time in one folder. No lock holds two runs apart.
+  Two at once can lose a line of uploads, and with it the key that takes a package back.
+- take-back asks the host on record now. uploads does not record the host.
+  After a change of host, a 404 says nothing of the old one.
+- If a host is gone for good, you may remove a line of uploads by hand.
+  Its key is then lost, so nothing can take that package back from that host.
+- Each outcome is one line that starts with a fixed word: made, host, wrote, pinned, sent, received, taken back or list.
+  A refusal starts with the name of the command.
 - Exit 0: done. Exit 1: failed or refused. Exit 2: an error of use.`

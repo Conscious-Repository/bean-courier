@@ -92,14 +92,14 @@ func (e *env) openKey(prompt string) (sk, pk string, err error) {
 		}
 		raw, err = nip49.DecryptToBytes(s, pass)
 		if err != nil || len(raw) != 32 {
-			return "", "", errors.New("the passphrase does not open the delivery key. Nothing was sent or fetched")
+			return "", "", fmt.Errorf("the passphrase does not open the delivery key. Nothing was %s", e.verb)
 		}
 	}
 	sk = hex.EncodeToString(raw)
 	pk, _ = nostr.GetPublicKey(sk)
 	want, err := e.readPub()
 	if err != nil || pk != want {
-		return "", "", fmt.Errorf("the delivery key does not match %s. Nothing was sent or fetched", pubFile)
+		return "", "", fmt.Errorf("the delivery key does not match %s. Nothing was %s", pubFile, e.verb)
 	}
 	return sk, pk, nil
 }

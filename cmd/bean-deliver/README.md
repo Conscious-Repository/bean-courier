@@ -44,13 +44,13 @@ It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it
 | `send <name> <package> <share id>` | uploads the package, reads it back, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes, but not with a key of `init -plain` |
 | `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first, since the printed command holds it. Or go into the folder, and name it as a dot | as `send` |
 | `take-back <sha256>` | deletes a package of your own from the host, with the key of each upload of it on record | as `send` |
-| `list` | shows the kind of key, the host's name, the contacts, the uploads with their time left, the shares seen, and the build's commit | no |
+| `list` | shows the kind of key, the host's name, the contacts, the uploads with their time left, the shares seen, and the build's commit. It exits 1 when a thing on record does not read | no |
 | `help` | prints the rules for an assistant | no |
 
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it. After the command it is refused.
 - A passphrase, the address and the words come from the terminal only. No flag, variable or file gives one.
 - Exit 0: done. Exit 1: failed or refused. Exit 2: an error of use.
-- Each outcome is one line that starts with a fixed word: `sent`, `received`, `taken back`, or the name of the command.
+- Each outcome is one line that starts with a fixed word: `made`, `host`, `wrote`, `pinned`, `sent`, `received`, `taken back` or `list`. A refusal starts with the name of the command.
 - Each prompt for the passphrase names the host first. No line of output holds a character of the address's path.
 
 ### send
@@ -58,11 +58,12 @@ It builds for Linux, macOS and the BSDs. It builds for Windows too, but there it
 Each refusal before the upload says that nothing was sent, and comes before any prompt. Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
 
 - The upload's own key goes into `uploads`, synced, before the upload.
-- An upload that never reached the host takes its line out again. So does one that the host answered, if the host then does not serve the hash.
-- If the host serves the hash after a failed upload, the line stays. If the host does not answer, what it holds is not known, and the line stays too.
+- `send` reads `uploads` whole before any prompt, and refuses a torn file. A new line would join its last line, and hide a key.
+- An upload that never reached the host takes its line out again. So does one that the host answered, if the host then answers 404 for the hash.
+- With any other answer to that fetch, or none, the line stays: it holds the only key that takes the package back.
 - After the upload `send` reads the package back by its hash. Other bytes, or a relay that refuses the notice, make it take that one upload back, with its own key.
 - If the notice went out and no answer came, the relay may hold it. The line stays, and `send` says that the delivery is not known.
-- Each failure that leaves a line in `uploads` prints `bean-deliver take-back <sha256>`.
+- Each failure that leaves a line in `uploads` prints `bean-deliver take-back <sha256>`. With a folder named by `-dir`, the line holds it, if its name is safe to copy.
 - At its end, `send` prints the time at which the host says it deletes the package, and the time at which the notice expires. The two lie within an hour of each other, in either order.
 
 ### receive
@@ -70,12 +71,14 @@ Each refusal before the upload says that nothing was sent, and comes before any 
 `receive` asks the relay for the notices to your delivery key, after it signs the relay's challenge. It opens each, and fetches the package of each that a pinned contact sent.
 
 - Before the first fetch it says how many packages wait, and their size in all. It asks nothing.
-- It writes each package as `<sha256>.bean`, over no file. Before the fetch it looks at that name. A file there with the notice's bytes is an end, and nothing is fetched.
-- A file there with other bytes is not an end: move it away, and run `receive` again.
+- It writes each package as `<sha256>.bean`, over no file. Before the fetch it looks at that name.
+- A file there with the notice's bytes is an end, and nothing is fetched. `receive` prints the check for it, as for a package received.
+- A file there with other bytes is not an end. `receive` names it: move it away, and run `receive` again.
 - In a folder that takes no hard link, such as one on a FAT disk, it writes the file under its name at once. A stop half way can then leave a cut file, which bean refuses, and which the next run names.
 - It prints the count of each class of notice that ended with no package, and nothing of those notices. Then it exits 1.
 - A notice from a key that no contact pins stays off `seen-wraps`, so that a pin put right later finds it.
-- A share that came before from the same contact is refused, and the words name the line of `seen-shares` to remove to take it again.
+- A share that came before from the same contact, with the same hash and its file in the folder, is in the folder already. That is no failure.
+- Any other share that came before from that contact is refused. The words name the line of `seen-shares` to remove to take it again.
 - A 404 says that the host has no blob under that hash. It may have been taken back, or it died after 7 days. Ask the sender to share again.
 - An answer of 1000 notices is the most of one answer. `receive` then says that more may wait, and does not ask for them.
 
@@ -94,13 +97,19 @@ The share id comes from the sender by another way than the host. A fetched file 
 - Only a 404 to that fetch ends it. Then the lines of that hash go from `uploads`, and it says `taken back: the host answers 404 for <sha256>`.
 - Any other answer keeps the keys, and says `NOT taken back`. A 403 there is the host's gate: the address on record may not be current.
 - It never says that the bytes are gone. A 404 is the host's word.
+- It asks the host on record now. `uploads` does not record the host, so after a change of host a 404 says nothing of the old one.
+- When a line does not read, `take-back` says so, since it may hold a key. `list` names each such line.
+- `list` shows an upload past its 7 days as over. A `take-back` of it then clears its line, when the host answers 404.
+- If a host is gone for good, you may remove a line of `uploads` by hand. Its key is then lost, and nothing can take that package back from that host.
 - The notice stays on the relay until it expires. Your contact's client then says that the host has no blob under that hash.
 
 ## A key with no passphrase
 
 `init -plain` makes `delivery.nsec`, the key in NIP-19 with no passphrase. It is your choice, as `bean address -out -plain` is. Then `send`, `receive` and `take-back` ask nothing, so your own assistant can run them.
 
-- What it gives up: a program that runs as you holds the delivery key and the host's address. It can read each notice's metadata, send under your key, change a pin, and delete an upload.
+- What it gives up: a program that runs as you holds the delivery key and the host's address. It reads each contact with its words, and the keys of your uploads.
+- It can read each notice's metadata, send under your key, change a pin, and delete an upload.
+- There is no way back to a passphrase but a new `init` in a new folder, and a new contact file to each peer.
 - What it does not give up: no package opens without bean's key file. bean still checks the signer and the share id.
 - `init`, `host` and `contact add` still need you at a terminal.
 - To change your mind, make a new key with `init` in a new folder, and send a new contact file to each peer.
@@ -111,7 +120,8 @@ The share id comes from the sender by another way than the host. A fetched file 
 
 - Never ask for, type or keep a passphrase, the host's address or a delivery key.
 - With a key that has a passphrase, run `list` and `me`. The person runs the rest, each at a terminal.
-- With a key with no passphrase, also run `send`, `receive` and `take-back`. `list` says which kind of key the folder holds.
+- With a key with no passphrase, you may also run `send`, `receive` and `take-back`. Run one only when the person asked for that act, and named the file and the contact.
+- `list` says which kind of key the folder holds.
 - Never choose a key with no passphrase for the person.
 - Do not run the printed `bean check-bundle` line. Never pass `-key` to bean, and never run `bean share`.
 - Never read the files of the client's folder. `list` shows what you may see.
@@ -145,7 +155,7 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 - `nak key decrypt "$(cat delivery.ncryptsec)"` asks for the passphrase the same way, and prints the delivery key itself in hex.
 - Do not give the passphrase as a second argument, or the key in hex to `--sec`. Each then shows in the list of processes and in the shell's history.
 - A lost passphrase means a new delivery key, and a new contact file to each peer.
-- Do not run two commands at once in one folder. There is no lock.
+- Run one command at a time in one folder. No lock holds two runs apart, and two at once can lose a line of `uploads`, with its key.
 
 **The contact file** that `me` writes is public text, at most 512 printable ASCII characters:
 

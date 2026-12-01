@@ -49,6 +49,11 @@ func cmdSend(e *env, args []string) error {
 	if err := e.needHost("sent"); err != nil {
 		return err
 	}
+	// uploads is read whole before any prompt: a line added to a torn
+	// file would join its last line, and hide the key of this upload.
+	if _, _, err := readUploads(e, "sent"); err != nil {
+		return err
+	}
 	// S7: what goes where, before the prompt.
 	shown := hostName(e)
 	e.p.line("to send: %s", file)
@@ -94,11 +99,10 @@ func cmdSend(e *env, args []string) error {
 	if err := l.publish(ctx, w); err != nil {
 		var u errUnknown
 		if errors.As(err, &u) {
-			return more{fmt.Errorf("the notice went out, and then: %s. Whether the relay holds it is not known", err), []string{
+			return more{fmt.Errorf("the notice went out, and then: %s. Whether the relay holds it is not known", err), append([]string{
 				"The package is on the host, and the key of its upload stays in " + e.path(uploadsFile) + ".",
 				"If your contact gets nothing, this takes the package back:",
-				"bean-deliver take-back " + n.sha256,
-			}}
+			}, e.takeBackLine(n.sha256)...)}
 		}
 		// S13
 		return e.undo(ctx, l, n.sha256, line, err.Error())
@@ -108,21 +112,23 @@ func cmdSend(e *env, args []string) error {
 	e.p.line("  the host says that it deletes the package 7 days after the upload: about %s", stamp(now.Add(keep)))
 	e.p.line("  the notice expires at %s", stamp(time.Unix(exp, 0)))
 	e.p.line("  The key of this upload is kept in %s. This takes the package back:", e.path(uploadsFile))
-	e.p.line("  bean-deliver take-back %s", n.sha256)
+	for _, l := range e.takeBackLine(n.sha256) {
+		e.p.line("  %s", l)
+	}
 	e.p.line("  Tell %s the share id by another way than the host.", name)
 	return nil
 }
 
 // failedUpload is S11. A request that never went out leaves nothing on
-// the host, so its line goes. Else the host is asked for the hash: if it
-// serves it, the line stays; if it answers no, the line goes; with no
-// answer, what the host holds is not known, and the line stays.
+// the host, so its line goes. Else the host is asked for the hash. Only a
+// 404 says that it holds nothing, and then the line goes. With any other
+// answer, or none, the line stays: it holds the only key that deletes.
 func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, st int, err error) error {
 	gone := func(why string) error {
 		if dropLine(e.path(uploadsFile), line) != nil {
-			return more{fmt.Errorf("the host did not take the package: %s. Nothing was sent", why), []string{
-				"Its line in " + e.path(uploadsFile) + " could not be removed. This tries to take it back: bean-deliver take-back " + n.sha256,
-			}}
+			return more{fmt.Errorf("the host did not take the package: %s. Nothing was sent", why), append([]string{
+				"Its line in " + e.path(uploadsFile) + " could not be removed. This tries to take it back:",
+			}, e.takeBackLine(n.sha256)...)}
 		}
 		return fmt.Errorf("the host did not take the package: %s. Nothing was sent", why)
 	}
@@ -131,18 +137,16 @@ func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, 
 	}
 	_, got, _ := l.fetch(ctx, n.sha256, n.size)
 	switch got {
+	case 404:
+		return gone(err.Error())
 	case 200:
-		return more{fmt.Errorf("the upload did not end well (%s), and the host serves %s, perhaps from an earlier upload. Nothing was sent to the relay", err, n.sha256), []string{
+		return more{fmt.Errorf("the upload did not end well (%s), and the host serves %s, perhaps from an earlier upload. Nothing was sent to the relay", err, n.sha256), append([]string{
 			"The key of the upload stays in " + e.path(uploadsFile) + ". This takes the package back:",
-			"bean-deliver take-back " + n.sha256,
-		}}
-	case noAnswer, noRequest:
-		return more{fmt.Errorf("the upload did not end well (%s), and the host did not answer a fetch, so what it holds is not known. Nothing was sent to the relay", err), []string{
-			"The key of the upload stays in " + e.path(uploadsFile) + ". Once the host answers, this takes the package back:",
-			"bean-deliver take-back " + n.sha256,
-		}}
+		}, e.takeBackLine(n.sha256)...)}
 	}
-	return gone(err.Error())
+	return more{fmt.Errorf("the upload did not end well (%s), and the host answered %s to a fetch, so what it holds is not known. Nothing was sent to the relay", err, answered(got)), append([]string{
+		"The key of the upload stays in " + e.path(uploadsFile) + ". Once the host answers 200 or 404, this takes the package back:",
+	}, e.takeBackLine(n.sha256)...)}
 }
 
 // undo takes back the one upload that send just made, with its own key
@@ -154,11 +158,10 @@ func (e *env) undo(ctx context.Context, l *link, hash, line, why string) error {
 	if st == 404 && dropLine(e.path(uploadsFile), line) == nil {
 		return more{errors.New(why), []string{"This upload was taken back: the host answers 404 for " + hash + "."}}
 	}
-	return more{errors.New(why), []string{
+	return more{errors.New(why), append([]string{
 		fmt.Sprintf("This upload was not taken back: the host answers %s for %s. The key of the upload stays in %s.", answered(st), hash, e.path(uploadsFile)),
 		"The host may also serve it for an earlier upload of the same file. This takes back each upload of it:",
-		"bean-deliver take-back " + hash,
-	}}
+	}, e.takeBackLine(hash)...)}
 }
 
 // answered names a status for a line.
@@ -202,12 +205,13 @@ func readPackage(file string) ([]byte, error) {
 	if err != nil || !os.SameFile(fi, open) {
 		return nil, notFile
 	}
-	b, err := io.ReadAll(io.LimitReader(f, maxBlob+1))
+	// No cap of its own: the look found at most 64 MiB, and SameFile
+	// holds this to the same file. A file that grows after the look makes
+	// a notice of no form, which buildWrap refuses before the upload.
+	b, err := io.ReadAll(f)
 	if err != nil {
 		return nil, useErr("%s could not be read. Nothing was sent", file)
 	}
-	// A file that grew past 64 MiB since the look makes a notice of no
-	// form, which buildWrap refuses before the upload.
 	if !bytes.HasPrefix(b, []byte(ageHeader)) {
 		return nil, useErr("%s is not a sealed package: it does not start as an age file does. Nothing was sent", file)
 	}
