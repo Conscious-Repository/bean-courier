@@ -123,7 +123,7 @@ For each package written, `receive` prints the check that you run yourself, as t
 
 ```text
 bean check-bundle -key <your key file> -signer "<the contact's eight words>" -share <the share id from the sender> "<file>"
-bean accept -key <your key file> -label=<name> "<file>"
+bean accept -key <your key file> -signer "<eight words>" -reply <the reply id from the sender> -label=<name> "<file>"
 ```
 
 The share or reply id comes from the sender by another way than the host. A fetched file is only bytes until bean checks it.

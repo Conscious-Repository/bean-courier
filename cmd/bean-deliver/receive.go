@@ -282,7 +282,7 @@ func (r *reading) check(f string, o opened, p pin) {
 	e.p.line("  Run this at your own terminal. An assistant does not run it for you.")
 	e.p.line(`  bean check-bundle -key <your key file> -signer "%s" -share <the share id from the sender> "%s"`, p.words, f)
 	e.p.line("  If this package is a reply to a share of yours, run instead:")
-	e.p.line(`  bean accept -key <your key file> -label=%s "%s"`, p.name, f)
+	e.p.line(`  bean accept -key <your key file> -signer "%s" -reply <the reply id from the sender> -label=%s "%s"`, p.words, p.name, f)
 }
 
 // there looks at the name of a package in the out folder (R28). A file

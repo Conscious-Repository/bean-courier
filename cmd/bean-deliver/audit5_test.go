@@ -51,7 +51,7 @@ func TestReplyGuidance(t *testing.T) {
 	before := r.out.Len()
 	r.must([]string{testPass}, "receive", "-out", out)
 	got = r.out.String()[before:]
-	want := `bean accept -key <your key file> -label=sender "` + filepath.Join(out, recording(t, "a").hash+".bean") + `"`
+	want := `bean accept -key <your key file> -signer "one two three four five six seven eight" -reply <the reply id from the sender> -label=sender "` + filepath.Join(out, recording(t, "a").hash+".bean") + `"`
 	if !strings.Contains(got, want) {
 		t.Fatalf("receive did not print reply guidance %q:\n%s", want, got)
 	}
