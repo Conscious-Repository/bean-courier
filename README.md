@@ -1,6 +1,11 @@
 # bean-courier
 
-One program for the delivery of [bean](https://github.com/Conscious-Repository/bean) packages between two people. It holds two parts behind one secret segment of the path:
+This repository holds two programs for the delivery of [bean](https://github.com/Conscious-Repository/bean) packages between two people:
+
+- `bean-courier` is the host. An operator runs it, and no peer installs it. This README is about it.
+- `bean-deliver` is the client. Each peer installs it. See [For peers](#for-peers-bean-deliver).
+
+The host is one program. It holds two parts behind one secret segment of the path:
 
 - a relay at `/<secret>`, for notices: gift wraps of kind 1059 (NIP-59), with AUTH (NIP-42);
 - a blob store under `/<secret>/`, for sealed packages (Blossom): `PUT /upload`, `GET` and `HEAD /<sha256>`, `DELETE /<sha256>`.
@@ -12,7 +17,7 @@ Every other request gets 403. The state is plain files in one folder. The progra
 
 ## For peers (`bean-deliver`)
 
-This repository also includes `bean-deliver`, the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers through any `bean-courier` host.
+`bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers through any `bean-courier` host.
 
 Install `bean-deliver` (requires Go 1.25 or later):
 
