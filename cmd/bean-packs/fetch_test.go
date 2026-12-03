@@ -198,7 +198,12 @@ func TestFetchModes(t *testing.T) {
 	d := sum(fixture(t))
 	out, code := r.run("fetch", d)
 	exitIs(t, code, 1, out)
-	has(t, out, d+": no host served bytes with that SHA-256. Nothing was fetched")
+	has(t, out, d+": no host served bytes with that SHA-256. This pack was not fetched")
+	// The last host's failure names no next host.
+	w := newWorld(t)
+	w.choices("publisher "+r.signer.pk+" a", "host "+r.b.line())
+	out, _ = w.run("fetch", d)
+	hasNot(t, out, "The next host is tried.")
 	if ents, _ := os.ReadDir(r.dir + "/packs"); len(ents) != 0 {
 		t.Fatal("a failed fetch left a file")
 	}

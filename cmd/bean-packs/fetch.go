@@ -85,28 +85,32 @@ func (e *env) fetchOne(lk *link, c *choices, dir, d string) bool {
 	f := filepath.Join(dir, d)
 	switch fi, err := os.Lstat(f); {
 	case err == nil && !fi.Mode().IsRegular():
-		e.p.line("%s: %s is not a file: a link or a folder is refused there. The person removes it. Nothing was fetched", d, f)
+		e.p.line("%s: %s is not a file: a link or a folder is refused there. The person removes it. This pack was not fetched", d, f)
 		return false
 	case err == nil && hashFile(f) == d:
 		e.p.line("%s: it is at %s already, with that SHA-256. It was not fetched again.", d, f)
 		e.forBean(f)
 		return true
 	case err == nil:
-		e.p.line("%s: a file at %s has another SHA-256. The tool replaces nothing: the person removes that file, then fetches again. Nothing was fetched", d, f)
+		e.p.line("%s: a file at %s has another SHA-256. The tool replaces nothing: the person removes that file, then fetches again. This pack was not fetched", d, f)
 		return false
 	case !errors.Is(err, fs.ErrNotExist):
-		e.p.line("%s: %s could not be read. Nothing was fetched", d, f)
+		e.p.line("%s: %s could not be read. This pack was not fetched", d, f)
 		return false
 	}
-	for _, h := range c.hosts {
+	for i, h := range c.hosts {
+		next := ""
+		if i < len(c.hosts)-1 {
+			next = " The next host is tried."
+		}
 		b, err := lk.fetch(context.Background(), h, d)
 		if err != nil {
-			e.p.line("%s: %s: %s. The next host is tried.", d, h, err)
+			e.p.line("%s: %s: %s.%s", d, h, err, next)
 			continue
 		}
 		sum := sha256.Sum256(b)
 		if hex.EncodeToString(sum[:]) != d {
-			e.p.line("%s: %s sent bytes with another SHA-256. They are not kept. The next host is tried.", d, h)
+			e.p.line("%s: %s sent bytes with another SHA-256. They are not kept.%s", d, h, next)
 			continue
 		}
 		if err := writeLinked(f, b); err != nil {
@@ -123,7 +127,7 @@ func (e *env) fetchOne(lk *link, c *choices, dir, d string) bool {
 		e.forBean(f)
 		return true
 	}
-	e.p.line("%s: no host served bytes with that SHA-256. Nothing was fetched", d)
+	e.p.line("%s: no host served bytes with that SHA-256. This pack was not fetched", d)
 	return false
 }
 

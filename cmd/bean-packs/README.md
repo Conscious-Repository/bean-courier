@@ -99,7 +99,7 @@ An announcement is a signed Nostr event of kind 1063. It has exactly one `x` tag
 - A relay that sends more than 1000 events for one request fails. With exactly 1000, more may wait there, and `find` says so.
 - `find -file <path>` reads a file of events, one on each line, with the same checks. It dials nothing. A publisher can serve such a file beside its packs.
 
-A relay or a host can always leave an announcement out. The tool cannot show that it saw every one, or the latest. It shows no date, and reads no word that takes an announcement back: one that its publisher withdrew still shows.
+`find` holds what a relay sends until the relay's answer is whole: at most 1000 messages of 64 KiB for each recorded key. A relay or a host can always leave an announcement out. The tool cannot show that it saw every one, or the latest. It shows no date, and reads no word that takes an announcement back: one that its publisher withdrew still shows.
 
 ## What fetch does
 
@@ -111,6 +111,7 @@ A relay or a host can always leave an announcement out. The tool cannot show tha
 - A folder that takes no hard link gets the file at its name, written new. A crash there can leave a short file. The next `fetch` and `list` name it, and it is removed by hand.
 - A file at `packs/<sha256>` with the right SHA-256 is not fetched again. One with another SHA-256 stops that digest: remove it, then fetch again.
 - `packs/` is made at the first fetch, for its owner only. A folder with no `choices` gets no `packs/`.
+- A fetch that is stopped, such as by Ctrl-C, can leave a file `.fetch-*` in `packs/`. `list` names it, and the person removes it.
 
 `packs/` has the layout that `bean coverage -assets` reads. It holds no secret. It does show which packs you fetched, and that can hint at the tests that you hold.
 

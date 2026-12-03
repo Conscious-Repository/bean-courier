@@ -62,7 +62,7 @@ func cmdList(e *env, args []string) error {
 			e.p.line("  %s is not a file: a link or a folder", d.Name())
 			bad++
 		case hashFile(f) != d.Name():
-			e.p.line("  %s does NOT fit its name: its SHA-256 is another. Remove it, then fetch it again", d.Name())
+			e.p.line("  %s does NOT fit its name: its SHA-256 is another. The person removes it, then fetches it again", d.Name())
 			bad++
 		default:
 			e.p.line("  %s fits its name", d.Name())

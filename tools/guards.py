@@ -739,6 +739,7 @@ GUARDS += [
     packs("choices the words for a tab", "TestChoicesRefusals", "choices.go", "\t\tif l[i] == '\\t' {\n", "\t\tif false {\n"),
     packs("choices a note at the end", "TestChoicesRefusals", "choices.go", '\t\tif strings.HasPrefix(x, "#") {\n', '\t\tif strings.HasPrefix(x, "#") && false {\n'),
     packs("choices no pipe", "TestNoPipe", "choices.go", "err == nil && !fi.Mode().IsRegular() {\n\t\treturn nil, errNotFile", "err == nil && !fi.Mode().IsRegular() && false {\n\t\treturn nil, errNotFile"),
+    packs("fetch no next host after the last", "TestFetchModes", "fetch.go", "\t\tif i < len(c.hosts)-1 {\n", "\t\tif i < len(c.hosts)-1 || true {\n"),
     packs("quoted the title", "TestTitleWords", "find.go", 'e.p.line("  the key\'s own title: %s", quoted(en.title))', 'e.p.line("  the key\'s own title: \\"%s\\"", en.title)'),
     # Item 6 runs in make accept, with bean.
     packs("A6 no BEAN_DIR for bean", "TestAccept6OfflineComparison", "offline_test.go", 'if strings.HasPrefix(kv, "BEAN_DIR=") || strings.HasPrefix(kv, "HOME=") {', 'if strings.HasPrefix(kv, "HOME=") {'),

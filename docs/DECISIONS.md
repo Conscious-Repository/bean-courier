@@ -322,7 +322,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The printer withholds any other line that holds it, and only `help` may name it. This is a filter of a word, and no proof: a title can still ask for the flag in other words.
    - (l) A title, a host's words or a relay's reason that is cut at 120 characters says so.
    - **What bean's own entry must say.** This cut overrides the condition of bean's 313 (d), and narrows 317 (a), 325 (h), 337 (f) and 338 (c). The entry of bean says so. It lands with bean's documents, after ongoing sharing.
-   - **Each guard taken out.** `tools/guards.py` holds 125 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Three hang without their guard, and are named in `HANGS`.
+   - **Each guard taken out.** `tools/guards.py` holds 126 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Three hang without their guard, and are named in `HANGS`.
    - These fail no test alone, as in the client. The cap on a read of a host's words, since the words are cut at 120 characters. The cap on the read of a pack, since its hash then fails.
    - The limit of 10 seconds to connect, and the size cap of `choices`. A relay that fails at a later key gives nothing: the structure of `ask` holds that.
    - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac at the first commit, and 717 at the fourth. Five guards hang, at 60 seconds each. The check job took 9 minutes in CI before this change, and 12 minutes on the first commit of this one. Its limit goes from 20 to 30 minutes. The job `accept` took 34 seconds.
@@ -382,3 +382,10 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Three new guards hold these. No lap read the changes after lap five. The author read them against the three lists.
    - **Asked for in lap five, and not done.** Linus: to cut this entry to its decisions, and the laps to the pull request. The task of the build asked for each lap here.
    - buildtall: softer words for `nsec1` that does not start a word. A false alarm costs a line in a note, and a missed secret costs a key.
+   - **The audit, lap six.** The owner wrote: "merge if the /audit paragons approve". Three new reviewers on `sonnet` read `6214597..aaafab1`, and each was asked whether anything blocks the merge.
+   - Satoshi: nothing blocks it, merge as it is. 200 000 changed copies of the example event gave no accepted change of key, digest, title or signature.
+   - Linus: nothing blocks it, merge with changes. All 125 guards of the module then held in its run, and item 6 passed with a bean that it built at v0.8.9.
+   - buildtall: nothing blocks it, merge with changes.
+   - The changes, made after lap six and read by the author against the three lists. `fetch` names no next host after the last one. A pack that is not fetched says so, and not "nothing". `list` names the person as who removes a pack that does not fit its name.
+   - The README says how much `find` holds before its checks, and that a stopped fetch can leave a file `.fetch-*`. One new guard holds the next host.
+   - **Asked for in lap six, and not done.** Linus: to cut the record of the laps here. The task of the build asked for each lap in this entry.
