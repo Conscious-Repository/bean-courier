@@ -322,11 +322,11 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The printer withholds any other line that holds it, and only `help` may name it. This is a filter of a word, and no proof: a title can still ask for the flag in other words.
    - (l) A title, a host's words or a relay's reason that is cut at 120 characters says so.
    - **What bean's own entry must say.** This cut overrides the condition of bean's 313 (d), and narrows 317 (a), 325 (h), 337 (f) and 338 (c). The entry of bean says so. It lands with bean's documents, after ongoing sharing.
-   - **Each guard taken out.** `tools/guards.py` holds 118 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
+   - **Each guard taken out.** `tools/guards.py` holds 122 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
    - These fail no test alone, as in the client. The cap on a read of a host's words, since the words are cut at 120 characters. The cap on the read of a pack, since its hash then fails.
    - The limit of 10 seconds to connect, and the size cap of `choices`. A relay that fails at a later key gives nothing: the structure of `ask` holds that.
-   - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac, 4 minutes of it the four guards that hang. The check job took 9 minutes in CI before this change, and 12 minutes on the first commit of this one. Its limit goes from 20 to 30 minutes. The job `accept` took 34 seconds.
-   - **Size.** About 1340 lines of Go with no blank line and no comment, of which 71 are the text of `help`. The estimate was 1000 to 1300. About 1670 lines of tests, against an estimate of 1800 to 2400.
+   - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac at the first commit, and 620 at the third. Four guards hang, at 60 seconds each. The check job took 9 minutes in CI before this change, and 12 minutes on the first commit of this one. Its limit goes from 20 to 30 minutes. The job `accept` took 34 seconds.
+   - **Size.** About 1360 lines of Go with no blank line and no comment, of which 72 are the text of `help`. The estimate was 1000 to 1300. About 1700 lines of tests, against an estimate of 1800 to 2400.
    - **Known and left.** No relay of the publisher exists, and nothing was tried on a real relay. No real key exists. No announcement is published.
    - bean's six documents for the tool land after the pull request of ongoing sharing in bean (scope, decision 15). Until then bean's ONBOARDING.md does not hold rules one and two.
    - The tag `cmd/bean-packs/v0.1.0`, which the README names, is the owner's to make. Nothing ran on Linux but CI.
@@ -365,3 +365,12 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Asked for in lap three, and not done.** Satoshi: refuse a host line of an address in digits, of `localhost`, or of one label. The scope's 3.4 takes an address in digits, and TLS is the guard. A pasted block can still make the tool dial a service of the person's own network.
    - Satoshi: a cap on the count of relay and host lines. A block of many lines makes `find` and `fetch` slow, and the scope's weakness 18 accepts that. No rule of thumb becomes a rule of the format.
    - Linus: one function for the five checks of the flag. Each gives words of its own, and the printer is the last one.
+   - **The audit, lap four.** Three new reviewers on `sonnet` read `6214597..ae98b4a`. Linus ran all the guards of the module, and none was missing or passed.
+   - Linus: merge with changes, no must-fix. The test of AUTH could not fail: the stand-in relay logged no message but REQ and CLOSE. It logs each label now, and a guard that answers the challenge fails the test.
+   - Linus, should-fix: the proxy in a test of `fetch` holds little, since Go never proxies a loopback address. A comment says that `TestTransport` holds the rule.
+   - Satoshi: merge with changes, one must-fix. `find -file ""` read as no `-file`, and asked the relays. An empty `-file`, or an empty `-dir`, is an error of use now.
+   - buildtall: merge with changes, no must-fix. `help` failed with no home folder, which is the case of an assistant in a sandbox. `help` needs no folder now.
+   - buildtall, should-fix: `help` and the README name a relay's words beside a host's. Neither is a key, a host or a digest to use. `help` says that a `#` never ends a line.
+   - Satoshi, note: the README says that the tool shows no date, and that an announcement that its publisher withdrew still shows.
+   - Four new guards hold these. A whole `make guards` held each at `ae98b4a`, and `make accept` passed.
+   - Satoshi, should-fix: a check of the modules below go-nostr against Go's list of faults. `govulncheck` 1.10 found no fault in the modules of bean-packs on 2026-12-03. `vuln.yml` runs it on each pull request.

@@ -71,6 +71,8 @@ func TestFetchRequest(t *testing.T) {
 	if len(third.requests()) != 0 {
 		t.Fatal("the redirect was followed")
 	}
+	// Go never proxies a loopback address, so this holds little.
+	// TestTransport holds the rule: the transport takes no proxy.
 	if proxied != 0 {
 		t.Fatal("the proxy of the environment was used")
 	}

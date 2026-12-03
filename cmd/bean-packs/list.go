@@ -72,7 +72,11 @@ func cmdList(e *env, args []string) error {
 		e.p.line("  none")
 	}
 	if bad > 0 {
-		return fmt.Errorf("%s in %s do not hold", count(bad, "file", "files"), dir)
+		verb := "do"
+		if bad == 1 {
+			verb = "does"
+		}
+		return fmt.Errorf("%s in %s %s not hold", count(bad, "file", "files"), dir, verb)
 	}
 	return nil
 }

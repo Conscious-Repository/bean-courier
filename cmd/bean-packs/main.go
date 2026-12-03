@@ -75,6 +75,18 @@ func run(e *env, args []string) int {
 		e.p.line(usage)
 		return 2
 	}
+	// help needs no folder: an assistant with no home folder reads it too.
+	if fs.Arg(0) == "help" {
+		if err := cmdHelp(e, fs.Args()[1:]); err != nil {
+			e.p.line("help: %s", err)
+			return 2
+		}
+		return 0
+	}
+	if named(fs, "dir") && *dir == "" {
+		e.p.line("%s: -dir names no folder. Name one, or leave -dir out for ~/.bean-packs", fs.Arg(0))
+		return 2
+	}
 	e.dir = *dir
 	if e.dir == "" {
 		home, err := os.UserHomeDir()
@@ -105,8 +117,6 @@ func run(e *env, args []string) int {
 		err = cmdFetch(e, rest)
 	case "list":
 		err = cmdList(e, rest)
-	case "help":
-		err = cmdHelp(e, rest)
 	default:
 		e.p.line(usage)
 		return 2
@@ -205,6 +215,13 @@ func quoted(s string) string {
 		return withheld
 	}
 	return b.String()
+}
+
+// named says whether a flag was given, also with an empty value.
+func named(fs *flag.FlagSet, name string) bool {
+	set := false
+	fs.Visit(func(f *flag.Flag) { set = set || f.Name == name })
+	return set
 }
 
 // flagIn says whether a text holds the name of bean's flag for a pack

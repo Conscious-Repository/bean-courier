@@ -192,3 +192,36 @@ func TestNoBeanDir(t *testing.T) {
 	exitIs(t, code, 1, out.String())
 	has(t, out.String(), "there is no file of choices at "+filepath.Join(home, ".bean-packs", "choices"))
 }
+
+// TestEmptyNames: an empty -file is no request to ask the relays, and an
+// empty -dir is no folder. Each is an error of use, before any dial.
+func TestEmptyNames(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	r := newReader(t)
+	for _, args := range [][]string{{"find", "-file", ""}, {"find", "-file="}} {
+		out, code := r.run(args...)
+		exitIs(t, code, 2, out)
+		has(t, out, "-file names no file")
+	}
+	if len(r.relay.requests()) != 0 {
+		t.Fatal("an empty -file asked the relays")
+	}
+	for _, a := range [][]string{{"-dir", "", "list"}, {"-dir=", "list"}} {
+		var out bytes.Buffer
+		code := run(&env{out: &out}, a)
+		exitIs(t, code, 2, out.String())
+		has(t, out.String(), "-dir names no folder")
+	}
+}
+
+// TestHelpNeedsNoFolder: help prints its rules with no home folder, and
+// with a home folder whose name holds the flag.
+func TestHelpNeedsNoFolder(t *testing.T) {
+	for _, home := range []string{"", t.TempDir() + "/x-accept-pack"} {
+		t.Setenv("HOME", home)
+		var out bytes.Buffer
+		code := run(&env{out: &out}, []string{"help"})
+		exitIs(t, code, 0, out.String())
+		has(t, out.String(), "RULES FOR AN ASSISTANT")
+	}
+}

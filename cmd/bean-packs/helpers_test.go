@@ -85,6 +85,7 @@ type standRelay struct {
 	mu     sync.Mutex
 	events map[string][]json.RawMessage // by author
 	reqs   [][]byte
+	labels []string // the label of each message of the tool
 	closes int
 	// first runs on each new socket before any read. play answers one
 	// REQ in place of the default, and gives true when it did.
@@ -146,6 +147,11 @@ func (r *standRelay) serve(w http.ResponseWriter, req *http.Request) {
 		}
 		var m []json.RawMessage
 		var label, sub string
+		if json.Unmarshal(b, &m) == nil && len(m) > 0 && json.Unmarshal(m[0], &label) == nil {
+			r.mu.Lock()
+			r.labels = append(r.labels, label)
+			r.mu.Unlock()
+		}
 		if json.Unmarshal(b, &m) != nil || len(m) < 2 || json.Unmarshal(m[0], &label) != nil || json.Unmarshal(m[1], &sub) != nil {
 			continue
 		}

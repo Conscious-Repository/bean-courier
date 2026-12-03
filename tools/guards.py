@@ -732,6 +732,10 @@ GUARDS += [
     packs("event the order by key", "TestEventOrderTies", "find.go", "\t\t\treturn a.key < b.key\n", "\t\t\treturn a.key > b.key\n"),
     packs("event the order by id", "TestEventOrderTies", "find.go", "\t\treturn a.id < b.id\n", "\t\treturn a.id > b.id\n"),
     packs("fetch the line for bean when it is there", "TestFetchModes", "fetch.go", "It was not fetched again.\", d, f)\n\t\te.forBean(f)\n", "It was not fetched again.\", d, f)\n"),
+    packs("find an empty -file", "TestEmptyNames", "find.go", '\tif named(fs, "file") && *file == "" {\n', "\tif false {\n"),
+    packs("main an empty -dir", "TestEmptyNames", "main.go", '\tif named(fs, "dir") && *dir == "" {\n', "\tif false {\n"),
+    packs("main help needs no folder", "TestHelpNeedsNoFolder", "main.go", '\tif fs.Arg(0) == "help" {\n', "\tif false {\n"),
+    packs("relay no answer to AUTH", "TestRelayAuth", "net.go", "\treturn label, m[1:], nil\n}", '\tif label == "AUTH" {\n\t\tr.send("AUTH", "an answer")\n\t}\n\treturn label, m[1:], nil\n}'),
     packs("quoted the title", "TestTitleWords", "find.go", 'e.p.line("  the key\'s own title: %s", quoted(en.title))', 'e.p.line("  the key\'s own title: \\"%s\\"", en.title)'),
     # Item 6 runs in make accept, with bean.
     packs("A6 no BEAN_DIR for bean", "TestAccept6OfflineComparison", "offline_test.go", 'if strings.HasPrefix(kv, "BEAN_DIR=") || strings.HasPrefix(kv, "HOME=") {', 'if strings.HasPrefix(kv, "HOME=") {'),

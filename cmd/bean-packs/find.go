@@ -79,6 +79,10 @@ func cmdFind(e *env, args []string) error {
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
 		return useErr("find [-file <path>]")
 	}
+	// An empty -file is no request to ask the relays.
+	if named(fs, "file") && *file == "" {
+		return useErr("-file names no file. Name one, or leave -file out to ask the relays. Nothing was asked")
+	}
 	if flagIn(*file) {
 		return useErr("the file's name holds the name of a flag of bean. Name the file another way. Nothing was read")
 	}

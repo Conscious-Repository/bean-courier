@@ -68,13 +68,8 @@ func TestRelayNeedsLines(t *testing.T) {
 // TestRelayAuth: a challenge gets no answer, and the request still goes.
 func TestRelayAuth(t *testing.T) {
 	r := newReader(t)
-	got := make(chan string, 10)
 	r.relay.first = func(ctx context.Context, c *websocket.Conn) {
 		send(ctx, c, "AUTH", "a-made-up-challenge")
-	}
-	r.relay.play = func(ctx context.Context, c *websocket.Conn, sub, author string) bool {
-		got <- "REQ"
-		return false
 	}
 	r.relay.hold(r.signer.pk, raw(t, r.signer.announce(t, exampleDigest, "t")))
 	out, code := r.run("find")
@@ -82,10 +77,11 @@ func TestRelayAuth(t *testing.T) {
 	if entries(out) != 1 {
 		t.Fatalf("one entry:\n%s", out)
 	}
-	for _, q := range r.relay.requests() {
-		if strings.Contains(string(q), "AUTH") {
-			t.Fatal("the tool answered the challenge")
-		}
+	r.relay.mu.Lock()
+	labels := strings.Join(r.relay.labels, " ")
+	r.relay.mu.Unlock()
+	if labels != "REQ CLOSE" {
+		t.Fatalf("the tool sent %q, want only REQ and CLOSE", labels)
 	}
 }
 
