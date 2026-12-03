@@ -2,12 +2,15 @@
 # calls of bean's delivery client against the program on loopback (needs
 # nak and curl). make guards takes each guard out and sees its test fail.
 # make cross runs trial 1's send and receive against bean-deliver, through
-# the program on loopback (needs nak, curl and bean's run.sh).
+# the program on loopback (needs nak, curl and bean's run.sh). make accept
+# installs a release of bean, and runs item 6 of the acceptance test of
+# bean-packs (needs the network for that install).
 PY ?= python3
 CLIENT = cmd/bean-deliver
-DOCS = README.md docs/PEER.md docs/DECISIONS.md $(CLIENT)/README.md
+PACKS = cmd/bean-packs
+DOCS = README.md docs/PEER.md docs/DECISIONS.md $(CLIENT)/README.md $(PACKS)/README.md
 
-.PHONY: check fmt vet lines test client same prose build nak guards cross
+.PHONY: check fmt vet lines test client same prose build nak guards cross accept
 
 check: fmt vet lines test client same prose
 
@@ -26,23 +29,31 @@ vet:
 test:
 	go test -race -count=1 ./...
 
-# The client is a module of its own, which the steps above do not see
-# (DECISIONS 16). Its test of the path builds the host, and runs it on
-# loopback.
+# The client and bean-packs are modules of their own, which the steps
+# above do not see (DECISIONS 16 and 22). The client's test of the path
+# builds the host, and runs it on loopback.
 client:
 	cd $(CLIENT) && go vet ./...
 	cd $(CLIENT) && go vet -tags cross ./...
 	cd $(CLIENT) && go test -race -count=1 ./...
 	cd $(CLIENT) && go mod tidy -diff
 	@if command -v govulncheck >/dev/null; then cd $(CLIENT) && govulncheck ./...; else echo "govulncheck is not installed: the client's scan is skipped"; fi
+	cd $(PACKS) && go vet ./...
+	cd $(PACKS) && go vet -tags accept ./...
+	cd $(PACKS) && go test -race -count=1 ./...
+	cd $(PACKS) && go mod tidy -diff
+	@if command -v govulncheck >/dev/null; then cd $(PACKS) && govulncheck ./...; else echo "govulncheck is not installed: the scan of bean-packs is skipped"; fi
 
-# go-nostr and coder/websocket stand at one version in both go.mod files.
+# go-nostr and coder/websocket stand at one version in the three go.mod
+# files.
 same:
 	@for m in github.com/nbd-wtf/go-nostr github.com/coder/websocket; do \
 	  a=$$(awk -v m=$$m '$$1 == m { print $$2 }' go.mod); \
-	  b=$$(awk -v m=$$m '$$1 == m { print $$2 }' $(CLIENT)/go.mod); \
-	  [ -n "$$a" ] && [ "$$a" = "$$b" ] || { echo "$$m: $$a at the root, $$b in the client"; exit 1; }; \
-	  echo "$$m: $$a in both"; \
+	  for d in $(CLIENT) $(PACKS); do \
+	    b=$$(awk -v m=$$m '$$1 == m { print $$2 }' $$d/go.mod); \
+	    [ -n "$$a" ] && [ "$$a" = "$$b" ] || { echo "$$m: $$a at the root, $$b in $$d"; exit 1; }; \
+	  done; \
+	  echo "$$m: $$a in all three"; \
 	done
 
 prose:
@@ -62,3 +73,15 @@ guards:
 BEAN_RUN ?= $(CURDIR)/../bean/examples/delivery/run.sh
 cross:
 	cd $(CLIENT) && BEAN_RUN=$(BEAN_RUN) go test -tags cross -count=1 -run '^TestCross$$' -v .
+
+# Item 6 of the acceptance test of bean-packs (DECISIONS 22). It installs
+# this release of bean into a scratch folder, and runs the test there.
+# The test takes BEAN_DIR out of bean's environment, and gives bean a
+# scratch -dir. The name moves to 0.9 at that release.
+BEAN_RELEASE = v0.8.9
+accept:
+	@d=$$(mktemp -d) && trap 'rm -rf "$$d"' EXIT && \
+	GOBIN=$$d go install github.com/Conscious-Repository/bean/cmd/bean@$(BEAN_RELEASE) && \
+	"$$d/bean" version && \
+	cd $(PACKS) && BEAN=$$d/bean go test -tags accept -count=1 -run '^TestAccept6OfflineComparison$$' -v . && \
+	cd $(CURDIR) && BEAN=$$d/bean $(PY) -I tools/guards.py A6
