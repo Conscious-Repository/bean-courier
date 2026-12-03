@@ -79,6 +79,9 @@ func cmdFind(e *env, args []string) error {
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
 		return useErr("find [-file <path>]")
 	}
+	if flagIn(*file) {
+		return useErr("the file's name holds the name of a flag of bean. Name the file another way. Nothing was read")
+	}
 	c, err := e.readChoices()
 	if err != nil {
 		return err
@@ -170,13 +173,13 @@ func cmdFind(e *env, args []string) error {
 	case *file == "" && answered == 0:
 		e.p.line("No relay answered whole, so nothing is shown. This is no empty answer: each relay that failed is named below.")
 	case len(found) == 0:
-		e.p.line("0 announcements of these keys %s. A relay can leave announcements out, or give fewer than it has.", fromWords(*file != "", answered, len(c.relays)))
+		e.p.line("0 announcements of these keys %s. %s", fromWords(*file != "", answered, len(c.relays)), leftOut(*file != ""))
 	default:
 		keysShown := map[string]bool{}
 		for _, en := range found {
 			keysShown[en.key] = true
 		}
-		e.p.line("%s of %s %s. A relay can leave announcements out, or give fewer than it has.", count(len(found), "announcement", "announcements"), count(len(keysShown), "key", "keys"), from)
+		e.p.line("%s of %s %s. %s", count(len(found), "announcement", "announcements"), count(len(keysShown), "key", "keys"), from, leftOut(*file != ""))
 	}
 	e.p.line("Left out: %s with a signature that does not hold, %d of another form, %d that were not asked for.", count(l.forged, "event", "events"), l.form, l.notAsked)
 	e.p.line("An event that is left out is not shown as a pack.")
@@ -194,6 +197,14 @@ func cmdFind(e *env, args []string) error {
 		return fmt.Errorf("%s of %d did not answer whole", count(len(failed), "relay", "relays"), len(c.relays))
 	}
 	return nil
+}
+
+// leftOut says what a source can leave out.
+func leftOut(file bool) string {
+	if file {
+		return "A file can leave announcements out."
+	}
+	return "A relay can leave announcements out, or give fewer than it has."
 }
 
 // fromWords is the end of the first last line when nothing was found.

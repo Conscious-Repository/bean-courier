@@ -221,3 +221,43 @@ func TestFetchUnsafeFolder(t *testing.T) {
 	hasNot(t, out, "for bean:", "\x1b")
 	has(t, out, "no line for bean is shown")
 }
+
+// TestNoFlagFromThePerson: a folder or a file whose name holds the name of
+// bean's flag is refused before anything is read, so no path of the
+// person's own brings it to the output.
+func TestNoFlagFromThePerson(t *testing.T) {
+	r := newReader(t)
+	d := r.a.put(fixture(t))
+	odd := t.TempDir() + "/x -Accept-Pack y"
+	os.Mkdir(odd, 0o700)
+	b, _ := os.ReadFile(r.dir + "/choices")
+	os.WriteFile(odd+"/choices", b, 0o600)
+	f := r.dir + "/--accept-pack"
+	os.WriteFile(f, []byte(exampleEvent), 0o600)
+	out, code := r.run("find", "-file", f)
+	exitIs(t, code, 2, out)
+	hasNot(t, out, "ccept-pack", "ccept-Pack")
+	r.dir = odd
+	for _, args := range [][]string{{"fetch", d}, {"list"}, {"find"}} {
+		out, code := r.run(args...)
+		exitIs(t, code, 2, out)
+		hasNot(t, out, "ccept-pack", "ccept-Pack")
+		has(t, out, "the folder's name holds the name of a flag of bean")
+	}
+	noFile(t, odd+"/packs")
+}
+
+// TestPacksMadeMeanwhile: a first fetch that finds packs/ made by another
+// run meanwhile goes on.
+func TestPacksMadeMeanwhile(t *testing.T) {
+	r := newReader(t)
+	d := r.a.put(fixture(t))
+	mkdir = func(dir string, mode os.FileMode) error {
+		os.Mkdir(dir, mode)
+		return os.Mkdir(dir, mode)
+	}
+	out, code := r.run("fetch", d)
+	mkdir = os.Mkdir
+	exitIs(t, code, 0, out)
+	onlyPack(t, r.dir+"/packs", d)
+}

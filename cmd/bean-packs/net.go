@@ -88,14 +88,12 @@ func dialed(err error) bool {
 	return errors.As(err, &oe) && oe.Op == "dial"
 }
 
-// words gives a host's words, quoted. It reads at most 1 KiB.
+// words gives a host's words, quoted. It reads at most 1 KiB. The
+// client's read of a header of the courier's host is cut: a pack host
+// sets none.
 func words(resp *http.Response) string {
-	why := resp.Header.Get("X-Reason")
-	if why == "" {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, maxWords))
-		why = string(b)
-	}
-	return said(why)
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, maxWords))
+	return said(string(b))
 }
 
 // said puts a text that is not the tool's own after "it said:".

@@ -211,7 +211,7 @@ func TestFetchModes(t *testing.T) {
 	before := len(r.a.requests())
 	out, code = r.run("fetch", d)
 	exitIs(t, code, 0, out)
-	has(t, out, "It was not fetched again.")
+	has(t, out, "It was not fetched again.", "for bean: bean compare -pack")
 	if len(r.a.requests()) != before {
 		t.Fatal("a pack that is there was fetched again")
 	}
@@ -236,6 +236,20 @@ func TestFetchBeanLine(t *testing.T) {
 		t.Fatalf("a shell reads %q", words)
 	}
 	hasNot(t, out, "-accept-pack", "-cohort", "-type")
+	has(t, out, "A SHA-256 that holds shows that a file is the one that its digest names. It does not show who stated that digest")
+}
+
+// TestFetchRelativeDir: with a -dir that is relative, the line for bean
+// names the file from the top, so it works from any folder.
+func TestFetchRelativeDir(t *testing.T) {
+	r := newReader(t)
+	d := r.a.put(fixture(t))
+	t.Chdir(filepath.Dir(r.dir))
+	abs := r.dir
+	r.dir = filepath.Base(r.dir)
+	out, code := r.run("fetch", d)
+	exitIs(t, code, 0, out)
+	has(t, out, "for bean: bean compare -pack '"+filepath.Join(abs, "packs", d)+"'")
 }
 
 // shellWords splits a line as a POSIX shell does, for single quotes and

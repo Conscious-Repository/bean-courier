@@ -317,11 +317,14 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - (g) A redirect gets words of its own. `find -file` names the file where `find` names a relay. `list` exits 1 when a pack does not fit its name.
    - (h) The 1000 events of one key in a file count the lines of recorded keys. A line of another key is not asked for anyway.
    - (i) The copied `readEvent` lost its parameter `signed`. This tool reads signed events only.
-   - **Each guard taken out.** `tools/guards.py` holds 101 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
+   - (j) Each refusal of a line names the person as who mends it, where the scope's examples are bare commands. An assistant may read one line alone.
+   - (k) A text of a signer, a host or a relay that holds `accept-pack` is withheld. A folder, a file or a name of the person's that holds it is refused. This is a filter of a word, and no proof: a title can still ask for the flag in other words.
+   - **What bean's own entry must say.** This cut overrides the condition of bean's 313 (d), and narrows 317 (a), 325 (h), 337 (f) and 338 (c). The entry of bean says so. It lands with bean's documents, after ongoing sharing.
+   - **Each guard taken out.** `tools/guards.py` holds 114 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
    - These fail no test alone, as in the client. The cap on a read of a host's words, since the words are cut at 120 characters. The cap on the read of a pack, since its hash then fails.
    - The limit of 10 seconds to connect, and the size cap of `choices`. A relay that fails at a later key gives nothing: the structure of `ask` holds that.
    - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac, 4 minutes of it the four guards that hang. The check job took 9 minutes in CI before this change, and 12 minutes on the first commit of this one. Its limit goes from 20 to 30 minutes. The job `accept` took 34 seconds.
-   - **Size.** About 1280 lines of Go with no blank line and no comment, of which 64 are the text of `help`. The estimate was 1000 to 1300. About 1500 lines of tests, against an estimate of 1800 to 2400.
+   - **Size.** About 1320 lines of Go with no blank line and no comment, of which 69 are the text of `help`. The estimate was 1000 to 1300. About 1640 lines of tests, against an estimate of 1800 to 2400.
    - **Known and left.** No relay of the publisher exists, and nothing was tried on a real relay. No real key exists. No announcement is published.
    - bean's six documents for the tool land after the pull request of ongoing sharing in bean (scope, decision 15). Until then bean's ONBOARDING.md does not hold rules one and two.
    - The tag `cmd/bean-packs/v0.1.0`, which the README names, is the owner's to make. Nothing ran on Linux but CI.
@@ -337,3 +340,15 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Five new guards hold these, each with its test. "Nothing answered at its name" is now "nothing answered there", since a closed port says it too.
    - **Asked for in lap one, and not done.** Linus: a test that holds the rules of `help` and of the README together. The two are short, and a reviewer reads both.
    - Satoshi: a line of `fetch` that says the page and the announcement are no second party. `find` says it, and `fetch` needs no announcement.
+   - **The audit, lap two.** Three new reviewers on `sonnet` read `6214597..ea04ca3`, each in a clone of its own, on loopback with made-up keys.
+   - Linus: merge with changes, one must-fix. A guard of the lone key no longer failed its test, since lap one's check of `nsec1` came first. Satoshi found the same. A test of a lone `npub1` holds it now.
+   - Linus, should-fix: the order by key and by id, and the line for bean on a pack that is there, had no guard. Each has one now. A test holds that the tool reads no `BEAN_DIR`.
+   - Linus, note: the read of a header of the courier's host, in a host's words, is cut. A pack host sets none.
+   - Satoshi: merge with changes, no must-fix. The flag could reach the output in a name of the person's, or in the name of the folder. Both are refused now.
+   - Satoshi, should-fix: two first fetches at once could fail at making `packs/`. A folder that another run made meanwhile is used now.
+   - buildtall: merge with changes, one must-fix. A secret key in upper case, which bech32 allows, got no words of its own. The check now reads the line in lower case, and so does the check of `npub1`.
+   - buildtall, should-fix: a byte-order mark gets words of its own. `find -file` says that a file can leave announcements out. `fetch` says once what a hash that holds shows, and what it does not.
+   - The line for bean names the file from the top, also with a `-dir` that is relative. Two long sentences of `help` are split, and it names the steps after `list`.
+   - Thirteen new guards hold these. A whole `make guards` holds each.
+   - **Asked for in lap two, and not done.** Linus: a test that holds the copies to the client's code. The scope's weakness 8 accepts that a reviewer holds them.
+   - Linus: a test of a certificate of another name. The stand-ins share one certificate, and the client has no such test either.

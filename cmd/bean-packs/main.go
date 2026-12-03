@@ -85,6 +85,12 @@ func run(e *env, args []string) int {
 		e.dir = filepath.Join(home, ".bean-packs")
 	}
 	cmd, rest := fs.Arg(0), fs.Args()[1:]
+	// A path of the person's own is printed whole. So it never holds the
+	// name of bean's flag either (scope 3.6).
+	if flagIn(e.dir) {
+		e.p.line("%s: the folder's name holds the name of a flag of bean. Name another folder with -dir. Nothing was done", cmd)
+		return 2
+	}
 	for _, a := range rest {
 		if a == "-dir" || a == "--dir" || strings.HasPrefix(a, "-dir=") || strings.HasPrefix(a, "--dir=") {
 			e.p.line("%s: -dir goes before the command: bean-packs -dir <folder> %s ...", cmd, cmd)
@@ -183,11 +189,15 @@ func quoted(s string) string {
 	b.WriteByte('"')
 	// No text of a signer, a host or a relay brings bean's flag for a
 	// pack with no record before an assistant (scope 3.6, decision 8).
-	if strings.Contains(strings.ToLower(b.String()), "accept-pack") {
+	if flagIn(b.String()) {
 		return withheld
 	}
 	return b.String()
 }
+
+// flagIn says whether a text holds the name of bean's flag for a pack
+// with no record, in any case.
+func flagIn(s string) bool { return strings.Contains(strings.ToLower(s), "accept-pack") }
 
 const (
 	maxShown = 120

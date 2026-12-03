@@ -44,6 +44,11 @@ func TestChoicesRefusals(t *testing.T) {
 		{"a space at the end", "host https://a.invalid ", "one space between them"},
 		{"a carriage return", "host https://a.invalid\r", "the line ends with a carriage return. The person saves the file with Unix line ends"},
 		{"a byte not ASCII", "host https://ä.invalid", "byte 14 of the line is not printable ASCII"},
+		{"a byte-order mark", "\xef\xbb\xbfhost https://a.invalid", "the file starts with a byte-order mark"},
+		{"npub in upper case", "publisher NPUB1MADEUPMADEUPMADEUPMADEUPMADEUPMADEUPMADEUPMADEUPMADEUPMADEUP a", "starts with npub1 is another form"},
+		{"npub alone", "publisher npub1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup", "starts with npub1 is another form"},
+		{"a name with the flag", "publisher " + other + " -accept-pack", "a name is 1 to 32 letters"},
+		{"a name with the flag in upper case", "publisher " + other + " x-ACCEPT-PACK", "a name is 1 to 32 letters"},
 		{"a tab", "host\thttps://a.invalid", "byte 5 of the line is not printable ASCII"},
 		{"no name", "publisher " + other, "a publisher line ends with a name of your own, after the key. The person adds one"},
 		{"a host with a slash at its end", "host https://a.invalid/", "a host line has no slash at its end"},
@@ -86,13 +91,14 @@ func TestChoicesRefusals(t *testing.T) {
 func TestChoicesSecretAnywhere(t *testing.T) {
 	nsec := "nsec1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup"
 	for _, l := range []string{nsec, "publisher " + nsec + " a b", "relay wss://a.invalid/" + nsec, "host https://" + nsec + ".invalid",
-		"publisher " + nsec + " a\r", "# my secret " + nsec, "publisher\t" + nsec} {
+		"publisher " + nsec + " a\r", "# my secret " + nsec, "publisher\t" + nsec, "# " + strings.ToUpper(nsec),
+		"publisher " + strings.ToUpper(nsec) + " a"} {
 		w := newWorld(t)
 		w.choices(l)
 		out, code := w.run("list")
 		exitIs(t, code, 1, out)
 		has(t, out, "line 1: this looks like a secret key")
-		hasNot(t, out, nsec)
+		hasNot(t, out, nsec, strings.ToUpper(nsec))
 	}
 }
 

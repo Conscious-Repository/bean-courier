@@ -50,7 +50,7 @@ func TestEventForm(t *testing.T) {
 			if entries(out) != 0 {
 				t.Fatalf("shown:\n%s", out)
 			}
-			has(t, out, "0 announcements of these keys in the file.", "0 events with a signature that does not hold, 1 of another form, 0 that were not asked for.")
+			has(t, out, "0 announcements of these keys in the file. A file can leave announcements out.\n", "0 events with a signature that does not hold, 1 of another form, 0 that were not asked for.")
 		})
 	}
 	// A mark among other t tags is a mark.
@@ -148,6 +148,25 @@ func TestEventOrder(t *testing.T) {
 		if i, j := strings.Index(out, "pack "+low), strings.Index(out, "pack "+high); i < 0 || j < 0 || i > j {
 			t.Fatalf("the order follows the dates:\n%s", out)
 		}
+	}
+}
+
+// TestEventOrderTies: for one digest, the order is by key, then by id.
+func TestEventOrderTies(t *testing.T) {
+	a, b := newSigner(t), newSigner(t)
+	if a.pk > b.pk {
+		a, b = b, a
+	}
+	w := newWorld(t)
+	w.choices("publisher "+a.pk+" a", "publisher "+b.pk+" b")
+	ea1, ea2 := a.announce(t, exampleDigest, "one"), a.announce(t, exampleDigest, "two")
+	if ea1.ID > ea2.ID {
+		ea1, ea2 = ea2, ea1
+	}
+	out, _ := w.run("find", "-file", eventFile(t, w, raw(t, b.announce(t, exampleDigest, "b")), raw(t, ea2), raw(t, ea1)))
+	i1, i2, ib := strings.Index(out, quoted(ea1.Content)), strings.Index(out, quoted(ea2.Content)), strings.Index(out, `"b"`)
+	if !(i1 >= 0 && i1 < i2 && i2 < ib) {
+		t.Fatalf("not by key, then id:\n%s", out)
 	}
 }
 

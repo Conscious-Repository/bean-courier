@@ -123,8 +123,11 @@ func (e *env) readChoices() (*choices, error) {
 func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 	// A secret key gets its words wherever it stands, before any other
 	// rule: in any line, in a note, and on a line with a carriage return.
-	if strings.Contains(l, "nsec1") {
+	if strings.Contains(strings.ToLower(l), "nsec1") {
 		return keyWords("nsec1")
+	}
+	if strings.HasPrefix(l, "\xef\xbb\xbf") {
+		return "the file starts with a byte-order mark, which no editor shows. The person saves the file as plain text with no such mark"
 	}
 	if strings.HasSuffix(l, "\r") {
 		return "the line ends with a carriage return. The person saves the file with Unix line ends"
@@ -160,7 +163,7 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 		if !hex64.MatchString(f[1]) {
 			return keyWords(f[1])
 		}
-		if !nameForm.MatchString(f[2]) {
+		if !nameForm.MatchString(f[2]) || flagIn(f[2]) {
 			return "a name is 1 to 32 letters, digits, _ or -. The person writes the name again"
 		}
 		if keys[f[1]] {
@@ -195,7 +198,7 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 
 // keyWords says why a word is no key. It never shows the word.
 func keyWords(k string) string {
-	switch {
+	switch k = strings.ToLower(k); {
 	case strings.HasPrefix(k, "nsec1"):
 		return "this looks like a secret key. The person takes it out of the file now, and counts that key as known to others from now on. They ask its owner for the public key in hex"
 	case strings.HasPrefix(k, "npub1"):

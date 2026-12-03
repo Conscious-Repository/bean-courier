@@ -50,6 +50,9 @@ func cmdFetch(e *env, args []string) error {
 			bad++
 		}
 	}
+	if bad < len(digests) {
+		e.p.line("A SHA-256 that holds shows that a file is the one that its digest names. It does not show who stated that digest, or that a pack's numbers are true.")
+	}
 	if bad > 0 {
 		return fmt.Errorf("%d of %d packs were not fetched", bad, len(digests))
 	}
@@ -62,10 +65,14 @@ func (e *env) packs() (string, error) {
 	dir := e.path(packsDir)
 	fi, err := os.Lstat(dir)
 	if os.IsNotExist(err) {
-		if err := os.Mkdir(dir, 0o700); err != nil {
+		if err := mkdir(dir, 0o700); err == nil {
+			return dir, nil
+		}
+		// Another run may have made it meanwhile.
+		fi, err = os.Lstat(dir)
+		if err != nil {
 			return "", fmt.Errorf("%s could not be made. Nothing was fetched", dir)
 		}
-		return dir, nil
 	}
 	if err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("%s is not a folder: a link or a file is refused there. The person moves it away. Nothing was fetched", dir)
@@ -123,6 +130,9 @@ func (e *env) fetchOne(lk *link, c *choices, dir, d string) bool {
 // forBean prints the one line for bean: the command and the file's path,
 // quoted for a shell. It has no flag and no reading.
 func (e *env) forBean(f string) {
+	if a, err := filepath.Abs(f); err == nil {
+		f = a
+	}
 	if safe(f) != f {
 		e.p.line("  The folder's name has a character that does not print, so no line for bean is shown.")
 		return
@@ -178,6 +188,9 @@ func writeLinked(f string, b []byte) error {
 	// refuses a name that is taken too.
 	return writeNew(f, b)
 }
+
+// mkdir is os.Mkdir. A test plays another run that makes packs/ first.
+var mkdir = os.Mkdir
 
 // hardLink is os.Link. A test plays a folder that takes no hard link.
 var hardLink = os.Link

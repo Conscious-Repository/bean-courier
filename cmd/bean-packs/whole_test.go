@@ -178,3 +178,16 @@ func TestUsage(t *testing.T) {
 		exitIs(t, code, 2, out)
 	}
 }
+
+// TestNoBeanDir: the tool reads no BEAN_DIR. Without -dir its folder is
+// ~/.bean-packs, whatever BEAN_DIR names.
+func TestNoBeanDir(t *testing.T) {
+	home, log := t.TempDir(), t.TempDir()
+	os.WriteFile(log+"/choices", []byte("publisher "+exampleKey+" a\n"), 0o600)
+	t.Setenv("HOME", home)
+	t.Setenv("BEAN_DIR", log)
+	var out bytes.Buffer
+	code := run(&env{out: &out}, []string{"list"})
+	exitIs(t, code, 1, out.String())
+	has(t, out.String(), "there is no file of choices at "+filepath.Join(home, ".bean-packs", "choices"))
+}
