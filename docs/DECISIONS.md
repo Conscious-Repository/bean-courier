@@ -322,11 +322,11 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The printer withholds any other line that holds it, and only `help` may name it. This is a filter of a word, and no proof: a title can still ask for the flag in other words.
    - (l) A title, a host's words or a relay's reason that is cut at 120 characters says so.
    - **What bean's own entry must say.** This cut overrides the condition of bean's 313 (d), and narrows 317 (a), 325 (h), 337 (f) and 338 (c). The entry of bean says so. It lands with bean's documents, after ongoing sharing.
-   - **Each guard taken out.** `tools/guards.py` holds 122 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
+   - **Each guard taken out.** `tools/guards.py` holds 125 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Three hang without their guard, and are named in `HANGS`.
    - These fail no test alone, as in the client. The cap on a read of a host's words, since the words are cut at 120 characters. The cap on the read of a pack, since its hash then fails.
    - The limit of 10 seconds to connect, and the size cap of `choices`. A relay that fails at a later key gives nothing: the structure of `ask` holds that.
-   - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac at the first commit, and 620 at the third. Four guards hang, at 60 seconds each. The check job took 9 minutes in CI before this change, and 12 minutes on the first commit of this one. Its limit goes from 20 to 30 minutes. The job `accept` took 34 seconds.
-   - **Size.** About 1360 lines of Go with no blank line and no comment, of which 72 are the text of `help`. The estimate was 1000 to 1300. About 1700 lines of tests, against an estimate of 1800 to 2400.
+   - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac at the first commit, and 717 at the fourth. Five guards hang, at 60 seconds each. The check job took 9 minutes in CI before this change, and 12 minutes on the first commit of this one. Its limit goes from 20 to 30 minutes. The job `accept` took 34 seconds.
+   - **Size.** About 1380 lines of Go with no blank line and no comment, of which 73 are the text of `help`. The estimate was 1000 to 1300. About 1720 lines of tests, against an estimate of 1800 to 2400.
    - **Known and left.** No relay of the publisher exists, and nothing was tried on a real relay. No real key exists. No announcement is published.
    - bean's six documents for the tool land after the pull request of ongoing sharing in bean (scope, decision 15). Until then bean's ONBOARDING.md does not hold rules one and two.
    - The tag `cmd/bean-packs/v0.1.0`, which the README names, is the owner's to make. Nothing ran on Linux but CI.
@@ -374,3 +374,11 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Satoshi, note: the README says that the tool shows no date, and that an announcement that its publisher withdrew still shows.
    - Four new guards hold these. A whole `make guards` held each at `ae98b4a`, and `make accept` passed.
    - Satoshi, should-fix: a check of the modules below go-nostr against Go's list of faults. `govulncheck` 1.10 found no fault in the modules of bean-packs on 2026-12-03. `vuln.yml` runs it on each pull request.
+   - **The audit, lap five.** Three new reviewers on `sonnet` read `6214597..f3f1124`. None found a must-fix. A whole `make guards` held each guard there, and `make accept` passed.
+   - Satoshi: merge as it is, no must-fix and no should-fix.
+   - Linus: merge with changes, no must-fix. CI had not run on the head: it runs on the pull request. The README now says that the filter of the flag is no guard, and that the quotation marks are.
+   - buildtall: merge with changes, no must-fix. A tab, and a note at the end of a line, get words of their own. A pipe where a file is read is refused before it is opened.
+   - `help` says that "the person" is the one who runs the tool. The README says that each host can learn each digest, since the hosts are asked in order.
+   - Three new guards hold these. No lap read the changes after lap five. The author read them against the three lists.
+   - **Asked for in lap five, and not done.** Linus: to cut this entry to its decisions, and the laps to the pull request. The task of the build asked for each lap here.
+   - buildtall: softer words for `nsec1` that does not start a word. A false alarm costs a line in a note, and a missed secret costs a key.

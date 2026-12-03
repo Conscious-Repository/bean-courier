@@ -60,7 +60,12 @@ func (e *env) path(parts ...string) string {
 
 // readSmall is copied from cmd/bean-deliver/folder.go: a file of at most
 // max bytes.
+// It is adapted: a path that is no plain file, such as a pipe, is refused
+// before it is opened, since a read of it can wait for ever.
 func readSmall(path string, max int64) ([]byte, error) {
+	if fi, err := os.Stat(path); err == nil && !fi.Mode().IsRegular() {
+		return nil, errNotFile
+	}
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -76,7 +81,10 @@ func readSmall(path string, max int64) ([]byte, error) {
 	return b, nil
 }
 
-var errTooLong = errors.New("the file is too long")
+var (
+	errTooLong = errors.New("the file is too long")
+	errNotFile = errors.New("not a plain file")
+)
 
 // lines is adapted from cmd/bean-deliver/folder.go: a last line with no
 // end is read.
@@ -98,6 +106,8 @@ func (e *env) readChoices() (*choices, error) {
 		return nil, more{fmt.Errorf("there is no file of choices at %s. Nothing was done", path), []string{
 			"The person writes that file with an editor, at their own terminal. No command writes it.",
 			"bean-packs help shows its form, and the two commands of a first run."}}
+	case errors.Is(err, errNotFile):
+		return nil, fmt.Errorf("%s is not a plain file. The person writes choices as a plain file with an editor. Nothing was done", path)
 	case errors.Is(err, errTooLong):
 		return nil, fmt.Errorf("%s is past 1 MiB, which no person writes. The person looks at it. Nothing was done", path)
 	case err != nil:
@@ -133,6 +143,9 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 		return "the line ends with a carriage return. The person saves the file with Unix line ends"
 	}
 	for i := 0; i < len(l); i++ {
+		if l[i] == '\t' {
+			return "the line has a tab, which an editor shows as spaces. The person puts one space between the parts"
+		}
 		if l[i] < 0x20 || l[i] > 0x7e {
 			return fmt.Sprintf("byte %d of the line is not printable ASCII. The file is plain ASCII: the person types that part of the line again", i+1)
 		}
@@ -144,6 +157,11 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 	for _, x := range f {
 		if x == "" {
 			return "the parts of a line have one space between them, and none at either end. The person takes out the extra spaces"
+		}
+	}
+	for _, x := range f[1:] {
+		if strings.HasPrefix(x, "#") {
+			return "a note goes on a line of its own, that starts with #. The person moves it there"
 		}
 	}
 	switch f[0] {

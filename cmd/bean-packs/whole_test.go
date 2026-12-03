@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -224,4 +225,22 @@ func TestHelpNeedsNoFolder(t *testing.T) {
 		exitIs(t, code, 0, out.String())
 		has(t, out.String(), "RULES FOR AN ASSISTANT")
 	}
+}
+
+// TestNoPipe: a pipe where a file is read is refused before it is opened,
+// since a read of it can wait for ever.
+func TestNoPipe(t *testing.T) {
+	r := newReader(t)
+	fifo := r.dir + "/events"
+	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
+		t.Skip("no pipes here")
+	}
+	out, code := r.run("find", "-file", fifo)
+	exitIs(t, code, 1, out)
+	has(t, out, "could not be read as a file")
+	os.Remove(r.dir + "/choices")
+	syscall.Mkfifo(r.dir+"/choices", 0o600)
+	out, code = r.run("list")
+	exitIs(t, code, 1, out)
+	has(t, out, "is not a plain file")
 }

@@ -91,7 +91,7 @@ host https://b.invalid
 An announcement is a signed Nostr event of kind 1063. It has exactly one `x` tag with a digest in lower case, and the tag `t` with `bean-pack`. The tool shows the digest, the key and the `content` as the key's own title. It reads no `url`, `fallback`, `size`, `m`, `ox` or date.
 
 - A title, a host's words and a relay's reason are shown in quotation marks. Each is at most 120 characters. A character that is not printable ASCII shows as `?`.
-- A text of a signer, a host or a relay that holds the name of bean's flag `-accept-pack` is not shown. The words say why. No other line of the tool holds that name either, but in `help`.
+- A text of a signer, a host or a relay that holds the name of bean's flag `-accept-pack` is not shown. The words say why. No other line of the tool holds that name either, but in `help`. This filter of one word is no guard: a title can ask for the flag in other words. The guard is the quotation marks, and the rule that a title is never an instruction.
 - Entries are in the order of the digest, then the key, then the id. A signer's date sets no order.
 - One event from two relays shows once. Two events of one key for one digest show twice.
 - The last lines count what was left out, by reason: a signature that does not hold, another form, and not asked for.
@@ -135,7 +135,7 @@ Nothing in the tool can hold rules 1, 3, 4 and 5. Each is a rule alone.
 ## What each party learns
 
 - A relay learns your network address, the time, and every key that you recorded. So a relay of one publisher learns which other publishers you recorded.
-- A host learns your network address, the time, and each digest that you ask it for. Each host is asked for each digest.
+- A host learns your network address, the time, and each digest that you ask it for. The hosts are asked in order, until one serves the right bytes. So each host can learn each digest.
 - Whoever ends TLS before a relay or a host learns the same.
 - No relay or host learns a reading, a cohort or a log. The tool has no key, and sends none.
 

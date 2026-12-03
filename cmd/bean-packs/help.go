@@ -7,7 +7,8 @@ import "strings"
 const help = `bean-packs finds public announcements of bean packs, and fetches the packs
 that you name. It holds no key, signs nothing, never runs bean, and reads no
 log. An announcement says which file a key names. It never says that a
-pack's numbers are true.
+pack's numbers are true. Where the tool's words say "the person", they mean
+you, who runs it, and never an assistant.
 
 THE FILE OF CHOICES
 

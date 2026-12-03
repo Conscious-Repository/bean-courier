@@ -736,6 +736,9 @@ GUARDS += [
     packs("main an empty -dir", "TestEmptyNames", "main.go", '\tif named(fs, "dir") && *dir == "" {\n', "\tif false {\n"),
     packs("main help needs no folder", "TestHelpNeedsNoFolder", "main.go", '\tif fs.Arg(0) == "help" {\n', "\tif false {\n"),
     packs("relay no answer to AUTH", "TestRelayAuth", "net.go", "\treturn label, m[1:], nil\n}", '\tif label == "AUTH" {\n\t\tr.send("AUTH", "an answer")\n\t}\n\treturn label, m[1:], nil\n}'),
+    packs("choices the words for a tab", "TestChoicesRefusals", "choices.go", "\t\tif l[i] == '\\t' {\n", "\t\tif false {\n"),
+    packs("choices a note at the end", "TestChoicesRefusals", "choices.go", '\t\tif strings.HasPrefix(x, "#") {\n', '\t\tif strings.HasPrefix(x, "#") && false {\n'),
+    packs("choices no pipe", "TestNoPipe", "choices.go", "err == nil && !fi.Mode().IsRegular() {\n\t\treturn nil, errNotFile", "err == nil && !fi.Mode().IsRegular() && false {\n\t\treturn nil, errNotFile"),
     packs("quoted the title", "TestTitleWords", "find.go", 'e.p.line("  the key\'s own title: %s", quoted(en.title))', 'e.p.line("  the key\'s own title: \\"%s\\"", en.title)'),
     # Item 6 runs in make accept, with bean.
     packs("A6 no BEAN_DIR for bean", "TestAccept6OfflineComparison", "offline_test.go", 'if strings.HasPrefix(kv, "BEAN_DIR=") || strings.HasPrefix(kv, "HOME=") {', 'if strings.HasPrefix(kv, "HOME=") {'),
@@ -744,7 +747,7 @@ GUARDS += [
 
 # A test that hangs without its guard holds it only where it is meant to.
 HANGS = {"C N5 the conversation with the relay", "C N5 the conversation of a send",
-         "P relay the whole time", "P net the whole time of a fetch"}
+         "P relay the whole time", "P net the whole time of a fetch", "P choices no pipe"}
 
 
 def run(test, where=".", tags=()):
