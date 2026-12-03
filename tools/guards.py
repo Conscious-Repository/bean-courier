@@ -9,6 +9,7 @@ the file back. It exits 1 if a test passes without its guard, if a
 mutation does not build, or if an edit does not find its text. A test
 that hangs holds its guard only for an entry named in HANGS.
 """
+import os
 import platform
 import subprocess
 import sys
@@ -599,12 +600,129 @@ GUARDS += [
      [('cmd/bean-deliver/receive.go', '\te.p.line(`  bean accept -key <your key file> -signer "%s" -reply <the reply id from the sender> -label=%s "%s"`, p.words, p.name, f)\n', '')]),
 ]
 
+# The guards of bean-packs (DECISIONS 22). Each file is in cmd/bean-packs,
+# where its test runs. A guard named A6 holds item 6 of the acceptance
+# test: it runs only with BEAN set to a bean, as make accept does.
+def packs(name, test, f, old, new):
+    return ("P " + name, test, [("cmd/bean-packs/" + f, old, new)])
+
+
+GUARDS += [
+    # The file of choices (scope 3.5).
+    packs("choices a carriage return", "TestChoicesRefusals", "choices.go", 'if strings.HasSuffix(l, "\\r") {', "if false {"),
+    packs("choices a byte below a space", "TestChoicesRefusals", "choices.go", "if l[i] < 0x20 || l[i] > 0x7e {", "if l[i] > 0x7e {"),
+    packs("choices a byte past ASCII", "TestChoicesRefusals", "choices.go", "if l[i] < 0x20 || l[i] > 0x7e {", "if l[i] < 0x20 {"),
+    packs("choices a line of your own", "TestChoicesReads", "choices.go", "if l == \"\" || l[0] == '#' {", 'if l == "" {'),
+    packs("choices one space between parts", "TestChoicesRefusals", "choices.go", '\t\tif x == "" {\n', '\t\tif x == "" && false {\n'),
+    packs("choices a publisher with no name", "TestChoicesRefusals", "choices.go", "if len(f) == 2 && hex64.MatchString(f[1]) {", "if false {"),
+    packs("choices a lone secret key", "TestChoicesRefusals", "choices.go", "\t\t\tif len(f) == 2 {\n\t\t\t\treturn keyWords(f[1])\n\t\t\t}\n", ""),
+    packs("choices three parts at most", "TestChoicesRefusals", "choices.go", "if len(f) > 3 {", "if len(f) > 4 {"),
+    packs("choices the form of a key", "TestChoicesRefusals", "choices.go", "\t\tif !hex64.MatchString(f[1]) {\n\t\t\treturn keyWords(f[1])", "\t\tif false {\n\t\t\treturn keyWords(f[1])"),
+    packs("choices the form of a name", "TestChoicesRefusals", "choices.go", "if !nameForm.MatchString(f[2]) {", "if false {"),
+    packs("choices a key once", "TestChoicesRefusals", "choices.go", "if keys[f[1]] {", "if false {"),
+    packs("choices a name once", "TestChoicesRefusals", "choices.go", "if names[f[2]] {", "if false {"),
+    packs("choices one address a line", "TestChoicesRefusals", "choices.go", "if len(f) != 2 {", "if len(f) < 2 {"),
+    packs("choices a relay twice counts once", "TestChoicesReads", "choices.go", "if seen[f[1]] {", "if false {"),
+    packs("choices no other word", "TestChoicesRefusals", "choices.go", '\tdefault:\n\t\treturn "a line starts with', '\tdefault:\n\t\treturn ""\n\t\treturn "a line starts with'),
+    packs("choices the words for nsec1", "TestChoicesRefusals", "choices.go", 'case strings.HasPrefix(k, "nsec1"):', "case false:"),
+    packs("choices the words for npub1", "TestChoicesRefusals", "choices.go", 'case strings.HasPrefix(k, "npub1"):', "case false:"),
+    packs("choices ws and http", "TestChoicesRefusals", "choices.go", 'if strings.HasPrefix(a, "ws://") || strings.HasPrefix(a, "http://") {', "if false {"),
+    packs("choices no slash at the end", "TestChoicesRefusals", "choices.go", 'if strings.HasSuffix(a, "/") {', "if false {"),
+    packs("choices the end of a host line", "TestChoicesRefusals", "choices.go", "hostForm  = regexp.MustCompile(`^https://` + namePart + portPart + pathPart + `$`)", "hostForm  = regexp.MustCompile(`^https://` + namePart + portPart + pathPart)"),
+    packs("choices wss for a relay", "TestChoicesRefusals", "choices.go", "relayForm = regexp.MustCompile(`^wss://`", "relayForm = regexp.MustCompile(`^[a-z]+://`"),
+    packs("choices https for a host", "TestChoicesRefusals", "choices.go", "hostForm  = regexp.MustCompile(`^https://`", "hostForm  = regexp.MustCompile(`^[a-z]+://`"),
+    packs("choices a port to 65535", "TestChoicesRefusals", "choices.go", "err != nil || n > 65535 {", "err != nil || n > 99999 {"),
+    packs("choices no zero first in a port", "TestChoicesRefusals", "choices.go", "portPart = `(:([1-9][0-9]{0,4}))?`", "portPart = `(:([0-9]{1,5}))?`"),
+    packs("choices no hyphen first in a name", "TestChoicesRefusals", "choices.go", "namePart = `([a-z0-9]([a-z0-9-]", "namePart = `([a-z0-9-]([a-z0-9-]"),
+    packs("choices a name in lower case", "TestChoicesRefusals", "choices.go", "namePart = `([a-z0-9]([a-z0-9-]", "namePart = `([A-Za-z0-9]([a-z0-9-]"),
+    packs("choices the letters of a path", "TestChoicesRefusals", "choices.go", "pathPart = `((/[A-Za-z0-9._~-]+)*)`", "pathPart = `((/[^/]+)*)`"),
+    packs("choices no .. in a path", "TestChoicesRefusals", "choices.go", 'if part == "." || part == ".." {', 'if part == "." {'),
+    packs("choices no . in a path", "TestChoicesRefusals", "choices.go", 'if part == "." || part == ".." {', 'if part == ".." {'),
+    # The strict reader.
+    packs("strict a member twice", "TestStrictRead", "strict.go", "if err != nil || !ok || seen[name] {", "if err != nil || !ok {"),
+    packs("strict nothing after the value", "TestStrictRead", "strict.go", "if _, err := dec.Token(); err != io.EOF {", "if _, err := dec.Token(); err != io.EOF && false {"),
+    packs("strict UTF-8", "TestEventStrict", "strict.go", "if !utf8.Valid(b) {", "if !utf8.Valid(b) && false {"),
+    packs("strict no member past the form", "TestEventStrict", "strict.go", "if !v.isObj || len(v.obj) != len(names) {", "if !v.isObj {"),
+    packs("strict the depth", "TestStrictRead", "strict.go", "if depth > maxDepth {", "if false {"),
+    # The announcement (scope 3.1).
+    packs("event the kind", "TestEventNotAsked", "find.go", "if e.Kind != announceKind || !asked(e.PubKey) {", "if !asked(e.PubKey) {"),
+    packs("event the key asked for", "TestEventNotAsked", "find.go", "if e.Kind != announceKind || !asked(e.PubKey) {", "if e.Kind != announceKind {"),
+    packs("event the key of the request", "TestEventNotAsked", "find.go", "take(raw, func(got string) bool { return got == k })", "take(raw, recorded)"),
+    packs("event CheckID", "TestEventID", "find.go", "if !e.CheckID() {", "if false {"),
+    packs("event CheckSignature", "TestAccept8RejectionOfInvalidSignatures", "find.go", "if ok, err := e.CheckSignature(); !ok || err != nil {", "if false {"),
+    packs("event x of two elements", "TestEventForm", "find.go", "\t\t\tif len(t) != 2 {\n\t\t\t\tl.form++", "\t\t\tif len(t) < 2 {\n\t\t\t\tl.form++"),
+    packs("event one x", "TestEventForm", "find.go", "if len(xs) != 1 || !hex64.MatchString(xs[0]) || !marked {", "if len(xs) < 1 || !hex64.MatchString(xs[0]) || !marked {"),
+    packs("event the form of x", "TestEventForm", "find.go", "if len(xs) != 1 || !hex64.MatchString(xs[0]) || !marked {", "if len(xs) != 1 || !marked {"),
+    packs("event the mark", "TestEventForm", "find.go", "if len(xs) != 1 || !hex64.MatchString(xs[0]) || !marked {", "if len(xs) != 1 || !hex64.MatchString(xs[0]) || !marked && false {"),
+    packs("event a mark of two elements", "TestEventForm", "find.go", 'case len(t) == 2 && t[0] == "t" && t[1] == mark:', 'case len(t) >= 2 && t[0] == "t" && t[1] == mark:'),
+    packs("event once by its id", "TestEventDuplicates", "find.go", "if ok && !seen[en.id] {", "if ok {"),
+    packs("event the order by digest", "TestEventOrder", "find.go", "return a.digest < b.digest", "return a.digest > b.digest"),
+    # find (scope 3.3, 3.6).
+    packs("find no key, no dial", "TestRelayNeedsLines", "find.go", "if len(c.publishers) == 0 {", "if false {"),
+    packs("find no relay, no file", "TestRelayNeedsLines", "find.go", 'if *file == "" && len(c.relays) == 0 {', "if false {"),
+    packs("find more may wait", "TestRelayTooMany", "net.go", "if len(got) == maxAnswer {", "if false {"),
+    packs("find no relay answered", "TestRelayEndsEarly", "find.go", 'case *file == "" && answered == 0:', "case false:"),
+    packs("find exit 1 for a relay that failed", "TestRelayOneOfTwo", "find.go", "if len(failed) > 0 {", "if false {"),
+    packs("find a file to 16 MiB", "TestFileTooLong", "find.go", "b, err := readSmall(path, maxFile)", "b, err := readSmall(path, 2*maxFile)"),
+    packs("find a line to 64 KiB", "TestFileLimits", "find.go", "if len(l) > maxEvent {", "if false {"),
+    packs("find 1000 of a key in a file", "TestFileLimits", "find.go", "if per[k.PubKey] > maxAnswer {", "if per[k.PubKey] > maxAnswer+1 {"),
+    # The relay (scope 3.3).
+    packs("relay the read limit", "TestRelayBigMessage", "net.go", "ws.SetReadLimit(maxEvent)", "ws.SetReadLimit(4 * maxEvent)"),
+    packs("relay 1000 events a request", "TestRelayTooMany", "net.go", "if len(out) >= maxAnswer {", "if false {"),
+    packs("relay CLOSED", "TestRelayClosed", "net.go", 'case "CLOSED":', 'case "CLOSED-no":'),
+    packs("relay a message of another request", "TestRelayOtherRequest", "net.go", "json.Unmarshal(m[0], &id) != nil || id != sub {", "json.Unmarshal(m[0], &id) != nil {"),
+    packs("relay an EVENT of two parts", "TestRelayEventOfOnePart", "net.go", "\t\t\tif len(m) != 2 {\n\t\t\t\treturn nil, errNotOfForm", "\t\t\tif false {\n\t\t\t\treturn nil, errNotOfForm"),
+    packs("relay the whole time", "TestRelayStall", "net.go", "ctx, cancel := context.WithTimeout(ctx, l.t.relay)", "ctx, cancel := context.WithTimeout(ctx, 100*l.t.relay)"),
+    packs("relay the filter", "TestRelayRequest", "net.go", '"#t": []string{mark}, ', ""),
+    # The one transport.
+    packs("net https only", "TestOnlyTLS", "net.go", 'if r.URL.Scheme != "https" {', "if false {"),
+    packs("net no proxy", "TestTransport", "net.go", "\t\tProxy:                  nil,\n", "\t\tProxy:                  http.ProxyFromEnvironment,\n"),
+    packs("net no redirect", "TestFetchRequest", "net.go", "\t\tCheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },\n", ""),
+    packs("net the words for a redirect", "TestFetchRequest", "net.go", "if resp.StatusCode >= 300 && resp.StatusCode < 400 {", "if false {"),
+    packs("net a pack to 64 MiB", "TestAccept7RejectionOfChangedBytes", "net.go", "if len(b) > maxPack {", "if false {"),
+    packs("net progress resets the time", "TestFetchSlowButMoving", "net.go", "io.LimitReader(&paced{r: resp.Body, t: t, idle: l.t.idle}, maxPack+1)", "io.LimitReader(resp.Body, maxPack+1)"),
+    packs("net the whole time of a fetch", "TestFetchWholeTime", "net.go", "ctx, cancel := context.WithTimeout(ctx, l.t.blob)", "ctx, cancel := context.WithTimeout(ctx, 100*l.t.blob)"),
+    packs("net a host's words quoted", "TestFetchHostWords", "net.go", 'return "it said: " + quoted(why)', 'return "it said: " + why'),
+    # fetch (scope 3.4, 3.6).
+    packs("fetch at least one digest", "TestAccept2ExplicitSelection", "fetch.go", "if len(args) == 0 {", "if false {"),
+    packs("fetch the form of a digest", "TestFetchArgs", "fetch.go", "\t\tif !hex64.MatchString(d) {\n\t\t\treturn useErr", "\t\tif false {\n\t\t\treturn useErr"),
+    packs("fetch a digest once", "TestFetchAddress", "fetch.go", "if !seen[d] {", "if true {"),
+    packs("fetch no host, no dial", "TestFetchArgs", "fetch.go", "if len(c.hosts) == 0 {", "if false {"),
+    packs("fetch the SHA-256", "TestAccept7RejectionOfChangedBytes", "fetch.go", "if hex.EncodeToString(sum[:]) != d {", "if hex.EncodeToString(sum[:]) != d && false {"),
+    packs("fetch packs is a folder", "TestFetchLinks", "fetch.go", "\tif err != nil || !fi.IsDir() {\n\t\treturn \"\", fmt.Errorf", "\tif err != nil || !fi.IsDir() && false {\n\t\treturn \"\", fmt.Errorf"),
+    packs("fetch packs for its owner", "TestFetchModes", "fetch.go", "os.Mkdir(dir, 0o700)", "os.Mkdir(dir, 0o755)"),
+    packs("fetch no link at the name", "TestFetchLinks", "fetch.go", "case err == nil && !fi.Mode().IsRegular():", "case err == nil && !fi.Mode().IsRegular() && false:"),
+    packs("fetch a file there is held to its name", "TestFetchLinks", "fetch.go", "case err == nil && hashFile(f) == d:", "case err == nil:"),
+    packs("fetch the hard link", "TestFetchAppears", "fetch.go", "if hardLink(tmp.Name(), f) == nil {", "if os.Rename(tmp.Name(), f) == nil {"),
+    packs("fetch over no file", "TestFetchAppears", "fetch.go", "os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)", "os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)"),
+    packs("fetch the path as one word", "TestFetchBeanLine", "fetch.go", "strings.ReplaceAll(s, \"'\", `'\\''`)", "strings.ReplaceAll(s, \"'\", \"'\")"),
+    # list.
+    packs("list the SHA-256 again", "TestList", "list.go", "case hashFile(f) != d.Name():", "case hashFile(f) != d.Name() && false:"),
+    packs("list no link", "TestList", "list.go", "case !d.Type().IsRegular():", "case false:"),
+    packs("list packs is a folder", "TestList", "list.go", "if err != nil || !fi.IsDir() {", "if err != nil || !fi.IsDir() && false {"),
+    # The whole.
+    packs("main -dir before the command", "TestDirAfter", "main.go", 'if a == "-dir" || a == "--dir" || strings.HasPrefix(a, "-dir=") || strings.HasPrefix(a, "--dir=") {', 'if a == "-dir-not" {'),
+    packs("main no roots from a file", "TestCertVariables", "main.go", '\tos.Unsetenv("SSL_CERT_FILE")\n\tos.Unsetenv("SSL_CERT_DIR")\n', ""),
+    packs("main safe", "TestSafePath", "main.go", "\t\t\ta[i] = safe(v)\n", "\t\t\ta[i] = v\n"),
+    packs("quoted printable ASCII", "TestQuoted", "main.go", "case r >= 0x20 && r <= 0x7e:", "case r >= 0x20:"),
+    packs("quoted a control character", "TestQuoted", "main.go", "case r >= 0x20 && r <= 0x7e:", "case r <= 0x7e:"),
+    packs("quoted DEL", "TestQuoted", "main.go", "case r >= 0x20 && r <= 0x7e:", "case r >= 0x20 && r <= 0x7f:"),
+    packs("quoted a quotation mark", "TestQuoted", "main.go", "case r == '\"' || r == '\\\\':", "case r == '\\\\':"),
+    packs("quoted a backslash", "TestQuoted", "main.go", "case r == '\"' || r == '\\\\':", "case r == '\"':"),
+    packs("quoted 120 characters", "TestQuoted", "main.go", "for len(s) > 0 && n < maxShown {", "for len(s) > 0 {"),
+    packs("quoted the title", "TestTitleWords", "find.go", 'e.p.line("  the key\'s own title: %s", quoted(en.title))', 'e.p.line("  the key\'s own title: \\"%s\\"", en.title)'),
+    # Item 6 runs in make accept, with bean.
+    packs("A6 no BEAN_DIR for bean", "TestAccept6OfflineComparison", "offline_test.go", 'if strings.HasPrefix(kv, "BEAN_DIR=") || strings.HasPrefix(kv, "HOME=") {', 'if strings.HasPrefix(kv, "HOME=") {'),
+    packs("A6 a scratch -dir for bean", "TestAccept6OfflineComparison", "offline_test.go", 'append([]string{"-dir", log}, args...)', "args"),
+]
+
 # A test that hangs without its guard holds it only where it is meant to.
-HANGS = {"C N5 the conversation with the relay", "C N5 the conversation of a send"}
+HANGS = {"C N5 the conversation with the relay", "C N5 the conversation of a send",
+         "P relay the whole time", "P net the whole time of a fetch"}
 
 
-def run(test, where="."):
-    p = subprocess.run(["go", "test", "-count=1", "-timeout", "60s", "-run", "^" + test + "$", "."], capture_output=True, text=True, cwd=where)
+def run(test, where=".", tags=()):
+    p = subprocess.run(["go", "test", "-count=1", "-timeout", "60s", *tags, "-run", "^" + test + "$", "."], capture_output=True, text=True, cwd=where)
     out = p.stdout + p.stderr
     if "[build failed]" in out or "[setup failed]" in out:
         return "BROKEN"
@@ -623,6 +741,10 @@ def main(argv):
         if test.endswith("Linux") and platform.system() != "Linux":
             print("%-8s %-44s %s" % ("skipped", name, test))
             continue
+        accept = name.startswith("P A6 ")
+        if accept and not os.environ.get("BEAN"):
+            print("%-8s %-44s %s" % ("skipped", name, test + " (make accept)"))
+            continue
         saved = {}
         ok = True
         for f, old, new in edits:
@@ -634,8 +756,11 @@ def main(argv):
                 break
             open(f, "w").write(cur.replace(old, new))
         try:
-            where = "cmd/bean-deliver" if edits[0][0].startswith("cmd/bean-deliver/") else "."
-            result = run(test, where) if ok else "MISSING"
+            where = "."
+            for m in ("cmd/bean-deliver", "cmd/bean-packs"):
+                if edits[0][0].startswith(m + "/"):
+                    where = m
+            result = run(test, where, ("-tags", "accept") if accept else ()) if ok else "MISSING"
         finally:
             for f, src in saved.items():
                 open(f, "w").write(src)

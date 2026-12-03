@@ -291,3 +291,37 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - `Store.Commit` now increments `records` only after `put` succeeds, and rolls back a newly renamed blob and `bytes` if `put` fails.
    - `Store.Delete` now counts live upload records only, so an expired but unswept blob returns 404 instead of 403 or 200.
    - `conn.send` now returns whether the write succeeded, so `req` stops reading wrap files after a client disconnects.
+
+22. **bean-packs, the first cut (2026-12-03).** bean's DECISIONS 369 made public pack discovery a requirement of 0.9. The design is bean's scope `.claude/research/pack-discovery-scope.md`. It holds five laps of audit, and 17 decisions in its section 8. The owner gave those to the scope's author. His words: "make the common sense choices that adhere to our values here. what would /audit paragons do ?". He named no choice, and he can reverse each.
+   - **Where it lives.** In `cmd/bean-packs/`, a Go module of its own, as the client is (16). The root's `go.mod` and the client stay the same bytes. go-nostr and the socket stand at one version in the three modules. `make same` holds that.
+   - **What it is.** A program with no key. It never runs bean, reads no log and no `BEAN_DIR`, and signs nothing. Its commands are `find [-file <path>]`, `fetch <sha256>...`, `list` and `help`.
+   - The person writes one plain file, `choices`, with an editor: `publisher <64 hex> <name>`, `relay wss://...` and `host https://...`. No command writes it.
+   - An announcement is an event of kind 1063 with one `x` tag and the tag `t` with `bean-pack`. The tool shows the digest, the key and the title, and reads no other field.
+   - `fetch` asks only the person's host lines, at `<host line>/<sha256>`, and holds the bytes to the SHA-256. It writes under `packs/` only, by a hard link that replaces no file.
+   - No output of `find`, `fetch` or `list` holds `-accept-pack`. Only `help` names it, in a rule.
+   - Limits are the client's: 64 KiB a message or a line, 1000 events a request, 64 MiB a pack. A file of events is at most 16 MiB. 10 seconds to connect, 2 minutes a relay, 30 seconds with no progress, 30 minutes a fetch.
+   - **What is copied from the client**, as the scope's 3.8 names it. From `net.go`: the one transport and its rules, `paced`, `netErr`, `words` and `said`, and the relay talk adapted to a line with no secret.
+   - From `strict.go` the strict reader, and from `address.go` the forms of a name and a port. From `receive.go` and `folder.go` the write of a new file. Each file names its origin.
+   - A mend in the client does not reach the copy. Nothing but a reviewer holds the two together.
+   - **The acceptance test of bean 369 (d).** Each item has a test of its name, `TestAccept1Discovery` to `TestAccept9AlternateHost`. Items 1 to 5 and 7 to 9 run in `make check`, on loopback with TLS and no `nak`.
+   - The example event of the scope's 3.1 is a vector of tests 4 and 6. `nak` signed it, and not the library that checks it.
+   - Item 6 runs in `make accept`, a job of its own in CI. It installs bean v0.8.9 into a scratch folder, and runs `find`, `fetch` and `bean compare` in one test.
+   - bean runs there with no `BEAN_DIR`, a scratch `HOME` and a scratch `-dir`. A test folder in `BEAN_DIR` stays empty. The release name moves to 0.9 at that release.
+   - **Where the build left the scope.** Each is the author's, and the owner's to overrule.
+   - (a) When no relay answered whole, the first last line says so. The scope's words for nothing found would read as an empty answer there.
+   - (b) When some relays failed and nothing was found, the line counts the relays that answered.
+   - (c) An event of a recorded key that a relay sends for another key's request is not asked for there, and is counted so.
+   - (d) The order of the checks: the strict form, the kind and the key, the id and the signature, then `x` and the mark. An event with no mark counts as of another form, also from a relay.
+   - (e) The scope's test 8 does not hold `CheckID`, since the library's signature check computes the hash itself. A test of an event with another's id holds it.
+   - (f) A line of `choices` with a byte that is not printable ASCII is refused, a tab too. The file is read to 1 MiB. Each line that does not read is named, not only the first.
+   - (g) A redirect gets words of its own. `find -file` names the file where `find` names a relay. `list` exits 1 when a pack does not fit its name.
+   - (h) The 1000 events of one key in a file count the lines of recorded keys. A line of another key is not asked for anyway.
+   - (i) The copied `readEvent` lost its parameter `signed`. This tool reads signed events only.
+   - **Each guard taken out.** `tools/guards.py` holds 96 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
+   - These fail no test alone, as in the client. The cap on a read of a host's words, since the words are cut at 120 characters. The cap on the read of a pack, since its hash then fails.
+   - The limit of 10 seconds to connect, and the size cap of `choices`. A relay that fails at a later key gives nothing: the structure of `ask` holds that.
+   - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac, 4 minutes of it the four guards that hang. The check job took 9 minutes in CI before this change. Its limit goes from 20 to 30 minutes.
+   - **Size.** About 1280 lines of Go with no blank line and no comment, of which 64 are the text of `help`. The estimate was 1000 to 1300. About 1500 lines of tests, against an estimate of 1800 to 2400.
+   - **Known and left.** No relay of the publisher exists, and nothing was tried on a real relay. No real key exists. No announcement is published.
+   - bean's six documents for the tool land after the pull request of ongoing sharing in bean (scope, decision 15). Until then bean's ONBOARDING.md does not hold rules one and two.
+   - The tag `cmd/bean-packs/v0.1.0`, which the README names, is the owner's to make. Nothing ran on Linux but CI.

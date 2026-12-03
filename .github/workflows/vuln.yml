@@ -1,6 +1,6 @@
 name: Vulnerabilities
 
-# govulncheck sets what the host and the client call against Go's list of
+# govulncheck sets what the host, the client and bean-packs call against Go's list of
 # known faults. It runs apart from CI so an outage of vuln.go.dev never
 # blocks a commit.
 on:
@@ -25,8 +25,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Check host and client against Go's list of faults
+      - name: Check host, client and bean-packs against Go's list of faults
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-          PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH" govulncheck ./...
-          cd cmd/bean-deliver && PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH" govulncheck ./...
+          export PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH"
+          govulncheck ./...
+          (cd cmd/bean-deliver && govulncheck ./...)
+          (cd cmd/bean-packs && govulncheck ./...)

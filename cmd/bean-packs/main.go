@@ -1,0 +1,186 @@
+// Command bean-packs finds public announcements of bean packs, and
+// fetches the packs that a person names. It holds no key and signs
+// nothing. It never runs bean, and it reads no log.
+//
+// The design is bean's scope of public pack discovery (DECISIONS 369 of
+// bean, and 22 of this repository). The printer, safe, errUse and more
+// are copied from cmd/bean-deliver/main.go.
+package main
+
+import (
+	"crypto/x509"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+const usage = `usage: bean-packs [-dir <folder>] <command>
+
+  find [-file <path>]   asks each relay, and shows each announcement of a recorded key that verifies
+  fetch <sha256>...     fetches the named packs from the hosts of your file of choices
+  list                  shows the choices as the tool reads them, and the packs; dials nothing
+  help                  the rules for an assistant, the form of the file of choices, and a first run
+
+-dir names the folder, and goes before the command. The folder is
+~/.bean-packs without it.`
+
+// env is what a command reads from outside: the folder, the output and
+// the roots of TLS. main fills it for a person. A test fills it with its
+// own roots and shorter times, and nothing else.
+type env struct {
+	dir   string
+	out   io.Writer
+	roots *x509.CertPool // nil: the system's
+	wait  *timeouts      // nil: standard. A test waits less.
+	p     *printer
+}
+
+func main() {
+	os.Exit(run(&env{out: os.Stdout}, os.Args[1:]))
+}
+
+// errUse is an error of use: exit 2.
+type errUse struct{ msg string }
+
+func (e errUse) Error() string { return e.msg }
+
+func useErr(format string, a ...any) error { return errUse{fmt.Sprintf(format, a...)} }
+
+// more is a failure with lines that follow its first.
+type more struct {
+	error
+	lines []string
+}
+
+func (m more) Unwrap() error { return m.error }
+
+// run runs one command, and gives its exit code: 0 done, 1 failed or
+// refused, 2 an error of use.
+func run(e *env, args []string) int {
+	// A certificate from a file is no root of this tool. Go reads the two
+	// variables at the first dial, which comes after this.
+	os.Unsetenv("SSL_CERT_FILE")
+	os.Unsetenv("SSL_CERT_DIR")
+	e.p = &printer{w: e.out}
+	fs := flag.NewFlagSet("bean-packs", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dir := fs.String("dir", "", "")
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		e.p.line(usage)
+		return 2
+	}
+	e.dir = *dir
+	if e.dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			e.p.line("%s: there is no home folder: name a folder with -dir, before the command", fs.Arg(0))
+			return 2
+		}
+		e.dir = filepath.Join(home, ".bean-packs")
+	}
+	cmd, rest := fs.Arg(0), fs.Args()[1:]
+	for _, a := range rest {
+		if a == "-dir" || a == "--dir" || strings.HasPrefix(a, "-dir=") || strings.HasPrefix(a, "--dir=") {
+			e.p.line("%s: -dir goes before the command: bean-packs -dir <folder> %s ...", cmd, cmd)
+			return 2
+		}
+	}
+	var err error
+	switch cmd {
+	case "find":
+		err = cmdFind(e, rest)
+	case "fetch":
+		err = cmdFetch(e, rest)
+	case "list":
+		err = cmdList(e, rest)
+	case "help":
+		err = cmdHelp(e, rest)
+	default:
+		e.p.line(usage)
+		return 2
+	}
+	if err == nil {
+		return 0
+	}
+	e.p.line("%s: %s", cmd, err)
+	var m more
+	if errors.As(err, &m) {
+		for _, l := range m.lines {
+			e.p.line("  %s", l)
+		}
+	}
+	var u errUse
+	if errors.As(err, &u) {
+		return 2
+	}
+	return 1
+}
+
+// printer is the one way out for every line.
+type printer struct{ w io.Writer }
+
+// line prints one line. The format is the program's own. Each argument
+// that is a string or an error is shown with safe, so that a name of a
+// file or a folder brings no escape and no new line to the terminal.
+func (p *printer) line(format string, a ...any) {
+	for i, x := range a {
+		switch v := x.(type) {
+		case string:
+			a[i] = safe(v)
+		case error:
+			a[i] = safe(v.Error())
+		}
+	}
+	fmt.Fprintln(p.w, fmt.Sprintf(format, a...))
+}
+
+// safe replaces each rune that is not printable with ?: a control byte, a
+// new line, a format rune such as U+202E, and a byte that is no UTF-8.
+func safe(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, n := utf8.DecodeRuneInString(s)
+		if (r == utf8.RuneError && n == 1) || !unicode.IsPrint(r) {
+			b.WriteByte('?')
+		} else {
+			b.WriteString(s[:n])
+		}
+		s = s[n:]
+	}
+	return b.String()
+}
+
+// quoted shows a text that is not the tool's own: a key's title, a
+// host's words, a relay's reason. It is at most 120 characters, each one
+// that is not printable ASCII is ?, and a quotation mark and a backslash
+// each have a backslash before them. So it cannot end its own quotation.
+// It is new: the client's asciiCut drops a character, which joins words.
+func quoted(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	n := 0
+	for len(s) > 0 && n < maxShown {
+		r, size := utf8.DecodeRuneInString(s)
+		s = s[size:]
+		n++
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r >= 0x20 && r <= 0x7e:
+			b.WriteRune(r)
+		default:
+			b.WriteByte('?')
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
+const maxShown = 120
