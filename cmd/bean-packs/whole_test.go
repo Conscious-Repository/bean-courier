@@ -24,8 +24,9 @@ func TestQuoted(t *testing.T) {
 		"bad \xff byte":          `"bad ? byte"`,
 		`a " and a \ end`:        `"a \" and a \\ end"`,
 		`"`:                      `"\""`,
-		strings.Repeat("y", 121): `"` + strings.Repeat("y", 120) + `"`,
-		strings.Repeat("é", 130): `"` + strings.Repeat("?", 120) + `"`,
+		strings.Repeat("y", 121): `"` + strings.Repeat("y", 120) + `" (cut at 120 characters)`,
+		strings.Repeat("y", 120): `"` + strings.Repeat("y", 120) + `"`,
+		strings.Repeat("é", 130): `"` + strings.Repeat("?", 120) + `" (cut at 120 characters)`,
 		"":                       `""`,
 	} {
 		if got := quoted(in); got != want {

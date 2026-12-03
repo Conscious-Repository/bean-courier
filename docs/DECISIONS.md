@@ -318,13 +318,15 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - (h) The 1000 events of one key in a file count the lines of recorded keys. A line of another key is not asked for anyway.
    - (i) The copied `readEvent` lost its parameter `signed`. This tool reads signed events only.
    - (j) Each refusal of a line names the person as who mends it, where the scope's examples are bare commands. An assistant may read one line alone.
-   - (k) A text of a signer, a host or a relay that holds `accept-pack` is withheld. A folder, a file or a name of the person's that holds it is refused. This is a filter of a word, and no proof: a title can still ask for the flag in other words.
+   - (k) A text of a signer, a host or a relay that holds `accept-pack` is withheld. A folder, a file, a name or an address of the person's that holds it is refused.
+   - The printer withholds any other line that holds it, and only `help` may name it. This is a filter of a word, and no proof: a title can still ask for the flag in other words.
+   - (l) A title, a host's words or a relay's reason that is cut at 120 characters says so.
    - **What bean's own entry must say.** This cut overrides the condition of bean's 313 (d), and narrows 317 (a), 325 (h), 337 (f) and 338 (c). The entry of bean says so. It lands with bean's documents, after ongoing sharing.
-   - **Each guard taken out.** `tools/guards.py` holds 114 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
+   - **Each guard taken out.** `tools/guards.py` holds 118 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
    - These fail no test alone, as in the client. The cap on a read of a host's words, since the words are cut at 120 characters. The cap on the read of a pack, since its hash then fails.
    - The limit of 10 seconds to connect, and the size cap of `choices`. A relay that fails at a later key gives nothing: the structure of `ask` holds that.
    - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac, 4 minutes of it the four guards that hang. The check job took 9 minutes in CI before this change, and 12 minutes on the first commit of this one. Its limit goes from 20 to 30 minutes. The job `accept` took 34 seconds.
-   - **Size.** About 1320 lines of Go with no blank line and no comment, of which 69 are the text of `help`. The estimate was 1000 to 1300. About 1640 lines of tests, against an estimate of 1800 to 2400.
+   - **Size.** About 1340 lines of Go with no blank line and no comment, of which 71 are the text of `help`. The estimate was 1000 to 1300. About 1670 lines of tests, against an estimate of 1800 to 2400.
    - **Known and left.** No relay of the publisher exists, and nothing was tried on a real relay. No real key exists. No announcement is published.
    - bean's six documents for the tool land after the pull request of ongoing sharing in bean (scope, decision 15). Until then bean's ONBOARDING.md does not hold rules one and two.
    - The tag `cmd/bean-packs/v0.1.0`, which the README names, is the owner's to make. Nothing ran on Linux but CI.
@@ -352,3 +354,14 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Thirteen new guards hold these. A whole `make guards` holds each.
    - **Asked for in lap two, and not done.** Linus: a test that holds the copies to the client's code. The scope's weakness 8 accepts that a reviewer holds them.
    - Linus: a test of a certificate of another name. The stand-ins share one certificate, and the client has no such test either.
+   - **The audit, lap three.** Three new reviewers on `sonnet` read `6214597..1ef26ee`, each in a clone of its own, on loopback with made-up keys.
+   - Linus: do not merge yet, one must-fix. Three guards pointed at text that lap two had changed, so `make guards` exited 1. Satoshi found the same. Each now points at the text as it stands, and a whole `make guards` holds each.
+   - Linus, should-fix: a path made from the working folder could hold the flag in the line for bean.
+   - Satoshi: merge with changes, the same must-fix and one more. The flag could reach the output in a relay or host line, or in a name of a file in `packs/`. A path made from the working folder could hold it too.
+   - buildtall: merge with changes, one must-fix, the relay or host line.
+   - Each lap had mended one more path of the flag. So the printer, the one way out, now withholds any line that holds it, and `help` alone may name it. A relay or host line that holds it is refused with words of its own.
+   - buildtall, should-fix: a name that holds the flag gets words of its own. The words for `nsec1` say what to do when it is only a word in a note. `help` points to bean's own rules for an assistant.
+   - Satoshi, should-fix: a text that is cut at 120 characters says so.
+   - **Asked for in lap three, and not done.** Satoshi: refuse a host line of an address in digits, of `localhost`, or of one label. The scope's 3.4 takes an address in digits, and TLS is the guard. A pasted block can still make the tool dial a service of the person's own network.
+   - Satoshi: a cap on the count of relay and host lines. A block of many lines makes `find` and `fetch` slow, and the scope's weakness 18 accepts that. No rule of thumb becomes a rule of the format.
+   - Linus: one function for the five checks of the flag. Each gives words of its own, and the printer is the last one.

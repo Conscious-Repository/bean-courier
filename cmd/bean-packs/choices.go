@@ -163,8 +163,11 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 		if !hex64.MatchString(f[1]) {
 			return keyWords(f[1])
 		}
-		if !nameForm.MatchString(f[2]) || flagIn(f[2]) {
+		if !nameForm.MatchString(f[2]) {
 			return "a name is 1 to 32 letters, digits, _ or -. The person writes the name again"
+		}
+		if flagIn(f[2]) {
+			return "the name holds the name of a flag of bean. The person chooses another name"
 		}
 		if keys[f[1]] {
 			return "this key is on an earlier line too. The person keeps one of the two lines"
@@ -180,6 +183,9 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 		}
 		if why := addressWords(f[0], f[1]); why != "" {
 			return why
+		}
+		if flagIn(f[1]) {
+			return fmt.Sprintf("the %s line holds the name of a flag of bean. The person asks the publisher for its address again", f[0])
 		}
 		if seen[f[1]] {
 			return "" // one relay or one host twice counts once
@@ -200,7 +206,7 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 func keyWords(k string) string {
 	switch k = strings.ToLower(k); {
 	case strings.HasPrefix(k, "nsec1"):
-		return "this looks like a secret key. The person takes it out of the file now, and counts that key as known to others from now on. They ask its owner for the public key in hex"
+		return "this looks like a secret key. The person takes it out of the file now, and counts that key as known to others from now on. They ask its owner for the public key in hex. If it is only a word in a note, they write the note another way"
 	case strings.HasPrefix(k, "npub1"):
 		return "a key is 64 hex digits in lower case. A key that starts with npub1 is another form: the person takes the hex from the publisher's page"
 	}

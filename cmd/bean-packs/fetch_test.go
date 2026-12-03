@@ -107,7 +107,7 @@ func TestFetchHostWords(t *testing.T) {
 		return true
 	}
 	out, _ := r.run("fetch", sum(fixture(t)))
-	has(t, out, `it answered 402, and it said: "pay ?[2J\"here\" \\ now??`+strings.Repeat("x", 120-22)+`". The next host is tried.`)
+	has(t, out, `it answered 402, and it said: "pay ?[2J\"here\" \\ now??`+strings.Repeat("x", 120-22)+`" (cut at 120 characters). The next host is tried.`)
 }
 
 // TestFetchLinks: a link at packs, and at packs/<sha256>, is refused. A

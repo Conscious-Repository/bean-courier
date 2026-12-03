@@ -128,8 +128,13 @@ func run(e *env, args []string) int {
 	return 1
 }
 
-// printer is the one way out for every line.
-type printer struct{ w io.Writer }
+// printer is the one way out for every line. Only help may name bean's
+// flag for a pack with no record, in its rules. Any other line that holds
+// it is not shown: a person's own path, a name of a file, an address.
+type printer struct {
+	w    io.Writer
+	help bool
+}
 
 // line prints one line. The format is the program's own. Each argument
 // that is a string or an error is shown with safe, so that a name of a
@@ -143,7 +148,11 @@ func (p *printer) line(format string, a ...any) {
 			a[i] = safe(v.Error())
 		}
 	}
-	fmt.Fprintln(p.w, fmt.Sprintf(format, a...))
+	s := fmt.Sprintf(format, a...)
+	if !p.help && flagIn(s) {
+		s = "(a line is not shown: it holds the name of a flag of bean, which only the person passes)"
+	}
+	fmt.Fprintln(p.w, s)
 }
 
 // safe replaces each rune that is not printable with ?: a control byte, a
@@ -187,6 +196,9 @@ func quoted(s string) string {
 		}
 	}
 	b.WriteByte('"')
+	if len(s) > 0 {
+		b.WriteString(" (cut at 120 characters)")
+	}
 	// No text of a signer, a host or a relay brings bean's flag for a
 	// pack with no record before an assistant (scope 3.6, decision 8).
 	if flagIn(b.String()) {

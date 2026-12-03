@@ -91,7 +91,7 @@ host https://b.invalid
 An announcement is a signed Nostr event of kind 1063. It has exactly one `x` tag with a digest in lower case, and the tag `t` with `bean-pack`. The tool shows the digest, the key and the `content` as the key's own title. It reads no `url`, `fallback`, `size`, `m`, `ox` or date.
 
 - A title, a host's words and a relay's reason are shown in quotation marks. Each is at most 120 characters. A character that is not printable ASCII shows as `?`.
-- A text of a signer, a host or a relay that holds the name of bean's flag `-accept-pack` is not shown. The words say why.
+- A text of a signer, a host or a relay that holds the name of bean's flag `-accept-pack` is not shown. The words say why. No other line of the tool holds that name either, but in `help`.
 - Entries are in the order of the digest, then the key, then the id. A signer's date sets no order.
 - One event from two relays shows once. Two events of one key for one digest show twice.
 - The last lines count what was left out, by reason: a signature that does not hold, another form, and not asked for.

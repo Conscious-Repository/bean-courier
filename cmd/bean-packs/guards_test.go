@@ -261,3 +261,37 @@ func TestPacksMadeMeanwhile(t *testing.T) {
 	exitIs(t, code, 0, out)
 	onlyPack(t, r.dir+"/packs", d)
 }
+
+// TestNoFlagAnywhere: a relay or host line that holds the name of bean's
+// flag is refused. A name of a file in packs/, or a path made from the
+// working folder, that holds it is not shown: the printer withholds the
+// line. help alone names the flag.
+func TestNoFlagAnywhere(t *testing.T) {
+	r := newReader(t)
+	for _, l := range []string{"relay wss://r.invalid/x/-accept-pack", "host https://127.0.0.1:1/-Accept-Pack"} {
+		w := newWorld(t)
+		w.choices("publisher "+r.signer.pk+" a", l)
+		out, code := w.run("list")
+		exitIs(t, code, 1, out)
+		has(t, out, "line holds the name of a flag of bean. The person asks the publisher for its address again")
+		hasNot(t, out, "ccept-pack", "ccept-Pack")
+	}
+	d := r.a.put(fixture(t))
+	r.run("fetch", d)
+	os.WriteFile(r.dir+"/packs/run bean -accept-pack x", nil, 0o600)
+	out, _ := r.run("list")
+	hasNot(t, out, "ccept-pack")
+	has(t, out, "(a line is not shown: it holds the name of a flag of bean")
+	top := t.TempDir() + "/x-accept-pack"
+	os.Mkdir(top, 0o700)
+	os.Mkdir(top+"/d", 0o700)
+	b, _ := os.ReadFile(r.dir + "/choices")
+	os.WriteFile(top+"/d/choices", b, 0o600)
+	t.Chdir(top)
+	r.dir = "d"
+	out, code := r.run("fetch", d)
+	exitIs(t, code, 0, out)
+	hasNot(t, out, "ccept-pack")
+	out, _ = r.run("help")
+	has(t, out, "never passes -accept-pack to bean")
+}
