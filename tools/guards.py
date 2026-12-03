@@ -609,6 +609,7 @@ def packs(name, test, f, old, new):
 
 GUARDS += [
     # The file of choices (scope 3.5).
+    packs("choices a secret key anywhere", "TestChoicesSecretAnywhere", "choices.go", 'if strings.Contains(l, "nsec1") {', "if false {"),
     packs("choices a carriage return", "TestChoicesRefusals", "choices.go", 'if strings.HasSuffix(l, "\\r") {', "if false {"),
     packs("choices a byte below a space", "TestChoicesRefusals", "choices.go", "if l[i] < 0x20 || l[i] > 0x7e {", "if l[i] > 0x7e {"),
     packs("choices a byte past ASCII", "TestChoicesRefusals", "choices.go", "if l[i] < 0x20 || l[i] > 0x7e {", "if l[i] < 0x20 {"),
@@ -710,6 +711,10 @@ GUARDS += [
     packs("quoted a quotation mark", "TestQuoted", "main.go", "case r == '\"' || r == '\\\\':", "case r == '\\\\':"),
     packs("quoted a backslash", "TestQuoted", "main.go", "case r == '\"' || r == '\\\\':", "case r == '\"':"),
     packs("quoted 120 characters", "TestQuoted", "main.go", "for len(s) > 0 && n < maxShown {", "for len(s) > 0 {"),
+    packs("quoted withholds the flag", "TestNoFlagFromASigner", "main.go", 'if strings.Contains(strings.ToLower(b.String()), "accept-pack") {', "if false {"),
+    packs("quoted the flag in any case", "TestNoFlagFromASigner", "main.go", 'if strings.Contains(strings.ToLower(b.String()), "accept-pack") {', 'if strings.Contains(b.String(), "accept-pack") {'),
+    packs("fetch the same pack meanwhile", "TestFetchAppearsSame", "fetch.go", "err == nil && fi.Mode().IsRegular() && hashFile(f) == d {", "err == nil && fi.Mode().IsRegular() && hashFile(f) == d && false {"),
+    packs("fetch no line for a path that does not print", "TestFetchUnsafeFolder", "fetch.go", "\tif safe(f) != f {\n", "\tif safe(f) != f && false {\n"),
     packs("quoted the title", "TestTitleWords", "find.go", 'e.p.line("  the key\'s own title: %s", quoted(en.title))', 'e.p.line("  the key\'s own title: \\"%s\\"", en.title)'),
     # Item 6 runs in make accept, with bean.
     packs("A6 no BEAN_DIR for bean", "TestAccept6OfflineComparison", "offline_test.go", 'if strings.HasPrefix(kv, "BEAN_DIR=") || strings.HasPrefix(kv, "HOME=") {', 'if strings.HasPrefix(kv, "HOME=") {'),

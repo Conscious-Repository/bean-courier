@@ -77,7 +77,7 @@ func netErr(err error) string {
 	case errors.As(err, &ce):
 		return "its certificate does not hold"
 	case dialed(err):
-		return "nothing answered at its name"
+		return "nothing answered there"
 	}
 	return "the connection failed: check this machine's network"
 }

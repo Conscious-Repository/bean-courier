@@ -36,7 +36,8 @@ A FIRST RUN, at your own terminal
   mkdir -m 700 ~/.bean-packs
   ${EDITOR:-vi} ~/.bean-packs/choices
 
-Then run bean-packs list, and check each key against the publisher's page.
+With -dir, make that folder the same way, and write choices in it. Then
+run bean-packs list, and check each key against the publisher's page.
 
 RULES FOR AN ASSISTANT
 

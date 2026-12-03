@@ -137,8 +137,9 @@ func TestWritesOnlyPacks(t *testing.T) {
 	noFile(t, empty+"/packs")
 }
 
-// TestCertVariables: run clears SSL_CERT_FILE and SSL_CERT_DIR, so a
-// root from a file is no root of this tool.
+// TestCertVariables: run clears SSL_CERT_FILE and SSL_CERT_DIR before
+// the first dial. It holds the clearing, as the client's test does, and
+// not a refused root: Go on macOS reads neither variable.
 func TestCertVariables(t *testing.T) {
 	t.Setenv("SSL_CERT_FILE", "/made-up/cert.pem")
 	t.Setenv("SSL_CERT_DIR", "/made-up/certs")

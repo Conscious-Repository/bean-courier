@@ -37,7 +37,7 @@ func cmdList(e *env, args []string) error {
 	for _, h := range c.hosts {
 		e.p.line("  host %s", h)
 	}
-	e.p.line("If a line here is not one that you wrote, take it out with an editor before you run find or fetch.")
+	e.p.line("The person compares each key here, whole, with the publisher's page. A line that they did not write, they take out with an editor.")
 	dir := e.path(packsDir)
 	fi, err := os.Lstat(dir)
 	if os.IsNotExist(err) {

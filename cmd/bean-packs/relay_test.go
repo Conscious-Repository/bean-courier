@@ -203,5 +203,5 @@ func TestRelayOneOfTwo(t *testing.T) {
 	r.choices("publisher "+r.signer.pk+" lab-a", "relay "+r.relay.url(), "relay wss://127.0.0.1:1")
 	out, code := r.run("find")
 	exitIs(t, code, 1, out)
-	has(t, out, "from the good relay", "1 announcement of 1 key from 1 relay.", "wss://127.0.0.1:1 failed: nothing answered at its name.")
+	has(t, out, "from the good relay", "1 announcement of 1 key from 1 relay.", "wss://127.0.0.1:1 failed: nothing answered there.")
 }

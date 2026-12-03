@@ -161,6 +161,7 @@ func safe(s string) string {
 // that is not printable ASCII is ?, and a quotation mark and a backslash
 // each have a backslash before them. So it cannot end its own quotation.
 // It is new: the client's asciiCut drops a character, which joins words.
+// A text that holds the name of bean's flag -accept-pack is not shown.
 func quoted(s string) string {
 	var b strings.Builder
 	b.WriteByte('"')
@@ -180,7 +181,15 @@ func quoted(s string) string {
 		}
 	}
 	b.WriteByte('"')
+	// No text of a signer, a host or a relay brings bean's flag for a
+	// pack with no record before an assistant (scope 3.6, decision 8).
+	if strings.Contains(strings.ToLower(b.String()), "accept-pack") {
+		return withheld
+	}
 	return b.String()
 }
 
-const maxShown = 120
+const (
+	maxShown = 120
+	withheld = "(not shown: it holds the name of a flag of bean, which only the person passes)"
+)

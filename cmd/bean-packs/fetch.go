@@ -103,6 +103,12 @@ func (e *env) fetchOne(lk *link, c *choices, dir, d string) bool {
 			continue
 		}
 		if err := writeLinked(f, b); err != nil {
+			// Another run may have written the same pack meanwhile.
+			if fi, err := os.Lstat(f); err == nil && fi.Mode().IsRegular() && hashFile(f) == d {
+				e.p.line("%s: it appeared at %s while it was fetched, with that SHA-256.", d, f)
+				e.forBean(f)
+				return true
+			}
 			e.p.line("%s: the bytes held, and could not be written at %s. A file may have appeared there. Nothing was replaced", d, f)
 			return false
 		}
@@ -117,6 +123,10 @@ func (e *env) fetchOne(lk *link, c *choices, dir, d string) bool {
 // forBean prints the one line for bean: the command and the file's path,
 // quoted for a shell. It has no flag and no reading.
 func (e *env) forBean(f string) {
+	if safe(f) != f {
+		e.p.line("  The folder's name has a character that does not print, so no line for bean is shown.")
+		return
+	}
 	e.p.line("  for bean: bean compare -pack %s", shellQuote(f))
 }
 

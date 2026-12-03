@@ -55,6 +55,8 @@ Each step in bold is yours, at your own terminal.
    ${EDITOR:-vi} ~/.bean-packs/choices
    ```
 
+   With `-dir`, make that folder the same way, and write `choices` in it.
+
 4. **Run `bean-packs list`.** It shows each line as the tool reads it, each key whole. Check each key against the publisher's page.
 5. An assistant may run `bean-packs find`, and show you its output as printed. You point at a pack.
 6. An assistant may run `bean-packs fetch <sha256>` with that digest. It prints one line for bean: `bean compare -pack '<file>'`. That line shows the pack's menu, and reads no log.
@@ -89,6 +91,7 @@ host https://b.invalid
 An announcement is a signed Nostr event of kind 1063. It has exactly one `x` tag with a digest in lower case, and the tag `t` with `bean-pack`. The tool shows the digest, the key and the `content` as the key's own title. It reads no `url`, `fallback`, `size`, `m`, `ox` or date.
 
 - A title, a host's words and a relay's reason are shown in quotation marks. Each is at most 120 characters. A character that is not printable ASCII shows as `?`.
+- A text of a signer, a host or a relay that holds the name of bean's flag `-accept-pack` is not shown. The words say why.
 - Entries are in the order of the digest, then the key, then the id. A signer's date sets no order.
 - One event from two relays shows once. Two events of one key for one digest show twice.
 - The last lines count what was left out, by reason: a signature that does not hold, another form, and not asked for.
@@ -102,9 +105,10 @@ A relay or a host can always leave an announcement out. The tool cannot show tha
 
 - It asks only the host lines of `choices`, in their order, at `<host line>/<sha256>`. No address comes from an event.
 - It holds the bytes to the SHA-256. The first host with the right bytes ends the fetch of that digest. Other bytes, a short file, or more than 64 MiB are refused, and the next host is tried.
-- It sends no authorization, uses no proxy, and follows no redirect. A host that redirects is passed over.
+- It sends no authorization, uses no proxy, and follows no redirect. A host that redirects is passed over. Behind a proxy that a network forces, the tool cannot fetch.
 - A fetch with no progress for 30 seconds is cut, and so is one of more than 30 minutes. A slow host can hold one digest for that long.
 - It writes a new file of a random name in `packs/`, syncs it, and links it to `packs/<sha256>`. It never writes over a file there.
+- A folder that takes no hard link gets the file at its name, written new. A crash there can leave a short file. The next `fetch` and `list` name it, and it is removed by hand.
 - A file at `packs/<sha256>` with the right SHA-256 is not fetched again. One with another SHA-256 stops that digest: remove it, then fetch again.
 - `packs/` is made at the first fetch, for its owner only. A folder with no `choices` gets no `packs/`.
 

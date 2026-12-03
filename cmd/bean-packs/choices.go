@@ -121,12 +121,17 @@ func (e *env) readChoices() (*choices, error) {
 
 // readLine reads one line into c, or gives the words of its refusal.
 func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
+	// A secret key gets its words wherever it stands, before any other
+	// rule: in any line, in a note, and on a line with a carriage return.
+	if strings.Contains(l, "nsec1") {
+		return keyWords("nsec1")
+	}
 	if strings.HasSuffix(l, "\r") {
-		return "the line ends with a carriage return. Save the file with Unix line ends"
+		return "the line ends with a carriage return. The person saves the file with Unix line ends"
 	}
 	for i := 0; i < len(l); i++ {
 		if l[i] < 0x20 || l[i] > 0x7e {
-			return fmt.Sprintf("byte %d of the line is not printable ASCII. The file is plain ASCII: retype that part of the line", i+1)
+			return fmt.Sprintf("byte %d of the line is not printable ASCII. The file is plain ASCII: the person types that part of the line again", i+1)
 		}
 	}
 	if l == "" || l[0] == '#' {
@@ -135,14 +140,14 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 	f := strings.Split(l, " ")
 	for _, x := range f {
 		if x == "" {
-			return "the parts of a line have one space between them, and none at either end. Take out the extra spaces"
+			return "the parts of a line have one space between them, and none at either end. The person takes out the extra spaces"
 		}
 	}
 	switch f[0] {
 	case "publisher":
 		if len(f) < 3 {
 			if len(f) == 2 && hex64.MatchString(f[1]) {
-				return "a publisher line ends with a name of your own, after the key. Add one"
+				return "a publisher line ends with a name of your own, after the key. The person adds one"
 			}
 			if len(f) == 2 {
 				return keyWords(f[1])
@@ -156,13 +161,13 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 			return keyWords(f[1])
 		}
 		if !nameForm.MatchString(f[2]) {
-			return "a name is 1 to 32 letters, digits, _ or -. Write the name again"
+			return "a name is 1 to 32 letters, digits, _ or -. The person writes the name again"
 		}
 		if keys[f[1]] {
-			return "this key is on an earlier line too. Keep one of the two lines"
+			return "this key is on an earlier line too. The person keeps one of the two lines"
 		}
 		if names[f[2]] {
-			return "this name is on an earlier line too. Give each key a name of its own"
+			return "this name is on an earlier line too. The person gives each key a name of its own"
 		}
 		keys[f[1]], names[f[2]] = true, true
 		c.publishers = append(c.publishers, publisher{key: f[1], name: f[2]})
@@ -192,11 +197,11 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 func keyWords(k string) string {
 	switch {
 	case strings.HasPrefix(k, "nsec1"):
-		return "this looks like a secret key. Take it out of the file now. Count that key as known to others from now on, and ask its owner for the public key in hex"
+		return "this looks like a secret key. The person takes it out of the file now, and counts that key as known to others from now on. They ask its owner for the public key in hex"
 	case strings.HasPrefix(k, "npub1"):
-		return "a key is 64 hex digits in lower case. A key that starts with npub1 is another form: take the hex from the publisher's page"
+		return "a key is 64 hex digits in lower case. A key that starts with npub1 is another form: the person takes the hex from the publisher's page"
 	}
-	return "a key is 64 hex digits in lower case. Copy it again from the publisher's page"
+	return "a key is 64 hex digits in lower case. The person copies it again from the publisher's page"
 }
 
 // addressWords says why an address is not of the form of a relay line or
@@ -210,11 +215,11 @@ func addressWords(kind, a string) string {
 		return fmt.Sprintf("a %s line takes %s:// only. ws:// and http:// are refused", kind, scheme)
 	}
 	if strings.HasSuffix(a, "/") {
-		return fmt.Sprintf("a %s line has no slash at its end. Take it out", kind)
+		return fmt.Sprintf("a %s line has no slash at its end. The person takes it out", kind)
 	}
 	m := form.FindStringSubmatch(a)
 	if m == nil {
-		return fmt.Sprintf("a %s line is %s://, a name in lower case, an optional port, and an optional path of letters, digits, . _ ~ and -. Copy it again from the publisher's page", kind, scheme)
+		return fmt.Sprintf("a %s line is %s://, a name in lower case, an optional port, and an optional path of letters, digits, . _ ~ and -. The person copies it again from the publisher's page", kind, scheme)
 	}
 	if p := m[6]; p != "" {
 		if n, err := strconv.Atoi(p); err != nil || n > 65535 {

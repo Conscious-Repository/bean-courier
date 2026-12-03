@@ -298,7 +298,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The person writes one plain file, `choices`, with an editor: `publisher <64 hex> <name>`, `relay wss://...` and `host https://...`. No command writes it.
    - An announcement is an event of kind 1063 with one `x` tag and the tag `t` with `bean-pack`. The tool shows the digest, the key and the title, and reads no other field.
    - `fetch` asks only the person's host lines, at `<host line>/<sha256>`, and holds the bytes to the SHA-256. It writes under `packs/` only, by a hard link that replaces no file.
-   - No output of `find`, `fetch` or `list` holds `-accept-pack`. Only `help` names it, in a rule.
+   - No word of `find`, `fetch` or `list` holds `-accept-pack`. Only `help` names it, in a rule. A title, a host's words or a relay's reason that holds it is not shown.
    - Limits are the client's: 64 KiB a message or a line, 1000 events a request, 64 MiB a pack. A file of events is at most 16 MiB. 10 seconds to connect, 2 minutes a relay, 30 seconds with no progress, 30 minutes a fetch.
    - **What is copied from the client**, as the scope's 3.8 names it. From `net.go`: the one transport and its rules, `paced`, `netErr`, `words` and `said`, and the relay talk adapted to a line with no secret.
    - From `strict.go` the strict reader, and from `address.go` the forms of a name and a port. From `receive.go` and `folder.go` the write of a new file. Each file names its origin.
@@ -317,11 +317,23 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - (g) A redirect gets words of its own. `find -file` names the file where `find` names a relay. `list` exits 1 when a pack does not fit its name.
    - (h) The 1000 events of one key in a file count the lines of recorded keys. A line of another key is not asked for anyway.
    - (i) The copied `readEvent` lost its parameter `signed`. This tool reads signed events only.
-   - **Each guard taken out.** `tools/guards.py` holds 96 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
+   - **Each guard taken out.** `tools/guards.py` holds 101 guards of bean-packs, named with P. Two hold item 6, and run only in `make accept`. Two hang without their guard, and are named in `HANGS`.
    - These fail no test alone, as in the client. The cap on a read of a host's words, since the words are cut at 120 characters. The cap on the read of a pack, since its hash then fails.
    - The limit of 10 seconds to connect, and the size cap of `choices`. A relay that fails at a later key gives nothing: the structure of `ask` holds that.
-   - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac, 4 minutes of it the four guards that hang. The check job took 9 minutes in CI before this change. Its limit goes from 20 to 30 minutes.
+   - **The time of the guards.** A whole `make guards` took 785 seconds on the author's Mac, 4 minutes of it the four guards that hang. The check job took 9 minutes in CI before this change, and 12 minutes on the first commit of this one. Its limit goes from 20 to 30 minutes. The job `accept` took 34 seconds.
    - **Size.** About 1280 lines of Go with no blank line and no comment, of which 64 are the text of `help`. The estimate was 1000 to 1300. About 1500 lines of tests, against an estimate of 1800 to 2400.
    - **Known and left.** No relay of the publisher exists, and nothing was tried on a real relay. No real key exists. No announcement is published.
    - bean's six documents for the tool land after the pull request of ongoing sharing in bean (scope, decision 15). Until then bean's ONBOARDING.md does not hold rules one and two.
    - The tag `cmd/bean-packs/v0.1.0`, which the README names, is the owner's to make. Nothing ran on Linux but CI.
+   - **The audit, lap one.** Three new reviewers on `sonnet`, one for each paragon, read `6214597..56e4fcf`. Each built the tool in a clone of its own, and attacked it on loopback with made-up keys. The author checked each finding before acting on it.
+   - Linus: merge as it is, no must-fix. All 96 guards held in its run, and item 6 passed with a bean that it built at v0.8.9.
+   - Satoshi: merge with changes, one must-fix. A signed title could show `-accept-pack` and a digest, against the scope's 3.6 and decision 8.
+   - Now `quoted` withholds any text that holds `accept-pack` in any case, with words that say why. That covers a title, a host's words and a relay's reason.
+   - Satoshi, should-fix: a second run that fetched the same digest at once exited 1, though the file was right. Now a file with that SHA-256 that appeared meanwhile is a fetch that ended well.
+   - Satoshi, note: a folder's name that does not print gave a line for bean with `?` in it. Now no line for bean is shown then.
+   - buildtall: merge with changes, one must-fix. A word with `nsec1` got the words of a secret key only on a whole `publisher` line. On a line with a carriage return, the person mended the line ends and kept the secret.
+   - Now `nsec1` anywhere in a line gets those words first, in a note too.
+   - buildtall, should-fix: each refusal of a line now names the person as who mends it. `list` says to compare each key whole with the publisher's page. `help` and the README say how to start with `-dir`.
+   - Five new guards hold these, each with its test. "Nothing answered at its name" is now "nothing answered there", since a closed port says it too.
+   - **Asked for in lap one, and not done.** Linus: a test that holds the rules of `help` and of the README together. The two are short, and a reviewer reads both.
+   - Satoshi: a line of `fetch` that says the page and the announcement are no second party. `find` says it, and `fetch` needs no announcement.

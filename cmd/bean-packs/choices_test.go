@@ -32,9 +32,9 @@ func TestChoicesRefusals(t *testing.T) {
 	cases := []struct {
 		name, line, want string
 	}{
-		{"a key in upper case", "publisher " + strings.ToUpper(key) + " a", "a key is 64 hex digits in lower case. Copy it again"},
-		{"npub", "publisher npub1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup a", "starts with npub1 is another form: take the hex from the publisher's page"},
-		{"nsec", "publisher nsec1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup a", "looks like a secret key. Take it out of the file now. Count that key as known to others"},
+		{"a key in upper case", "publisher " + strings.ToUpper(key) + " a", "a key is 64 hex digits in lower case. The person copies it again"},
+		{"npub", "publisher npub1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup a", "starts with npub1 is another form: the person takes the hex from the publisher's page"},
+		{"nsec", "publisher nsec1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup a", "looks like a secret key. The person takes it out of the file now, and counts that key as known to others"},
 		{"nsec alone", "publisher nsec1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup", "looks like a secret key"},
 		{"a key twice", "publisher " + key + " b", "this key is on an earlier line too"},
 		{"a name twice", "publisher " + other + " a", "this name is on an earlier line too"},
@@ -42,10 +42,10 @@ func TestChoicesRefusals(t *testing.T) {
 		{"a name of 33", "publisher " + other + " " + strings.Repeat("n", 33), "a name is 1 to 32 letters"},
 		{"two spaces", "publisher  " + other + " b", "one space between them"},
 		{"a space at the end", "host https://a.invalid ", "one space between them"},
-		{"a carriage return", "host https://a.invalid\r", "the line ends with a carriage return. Save the file with Unix line ends"},
+		{"a carriage return", "host https://a.invalid\r", "the line ends with a carriage return. The person saves the file with Unix line ends"},
 		{"a byte not ASCII", "host https://ä.invalid", "byte 14 of the line is not printable ASCII"},
 		{"a tab", "host\thttps://a.invalid", "byte 5 of the line is not printable ASCII"},
-		{"no name", "publisher " + other, "a publisher line ends with a name of your own, after the key. Add one"},
+		{"no name", "publisher " + other, "a publisher line ends with a name of your own, after the key. The person adds one"},
 		{"a host with a slash at its end", "host https://a.invalid/", "a host line has no slash at its end"},
 		{"a port of 0", "host https://a.invalid:0", "a host line is https://"},
 		{"a port with a zero first", "host https://a.invalid:08", "a host line is https://"},
@@ -78,6 +78,21 @@ func TestChoicesRefusals(t *testing.T) {
 				t.Errorf("the refusal shows the line's text:\n%s", out)
 			}
 		})
+	}
+}
+
+// TestChoicesSecretAnywhere: a word with nsec1 gets the words of a secret
+// key wherever it stands.
+func TestChoicesSecretAnywhere(t *testing.T) {
+	nsec := "nsec1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup"
+	for _, l := range []string{nsec, "publisher " + nsec + " a b", "relay wss://a.invalid/" + nsec, "host https://" + nsec + ".invalid",
+		"publisher " + nsec + " a\r", "# my secret " + nsec, "publisher\t" + nsec} {
+		w := newWorld(t)
+		w.choices(l)
+		out, code := w.run("list")
+		exitIs(t, code, 1, out)
+		has(t, out, "line 1: this looks like a secret key")
+		hasNot(t, out, nsec)
 	}
 }
 
