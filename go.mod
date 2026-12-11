@@ -2,7 +2,7 @@ module github.com/Conscious-Repository/bean-courier
 
 go 1.25.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/btcsuite/btcd/btcec/v2 v2.3.4

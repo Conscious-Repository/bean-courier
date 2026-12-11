@@ -50,7 +50,8 @@ func TestTitleWords(t *testing.T) {
 }
 
 // TestNoWords: no output holds "on your list". No output of find, fetch
-// or list holds -accept-pack. help names the flag, in a rule.
+// or list holds -accept-pack or -unknown-pack. help names each flag once,
+// in a rule.
 func TestNoWords(t *testing.T) {
 	r := newReader(t)
 	d := r.a.put(fixture(t))
@@ -58,15 +59,15 @@ func TestNoWords(t *testing.T) {
 	var all string
 	for _, args := range [][]string{{"find"}, {"fetch", d}, {"fetch", d}, {"list"}, {"fetch", strings.Repeat("0", 64)}} {
 		out, _ := r.run(args...)
-		hasNot(t, out, "-accept-pack", "accept", "on your list", "verified pack", "trusted")
+		hasNot(t, out, "-accept-pack", "accept", "unknown-pack", "on your list", "verified pack", "trusted")
 		all += out
 	}
 	out, code := r.run("help")
 	exitIs(t, code, 0, out)
 	hasNot(t, out, "on your list")
-	has(t, out, "never passes -accept-pack to bean")
-	if strings.Count(out, "-accept-pack") != 1 {
-		t.Errorf("help names the flag outside its rule:\n%s", out)
+	has(t, out, "never passes -accept-pack or -unknown-pack to bean")
+	if strings.Count(out, "-accept-pack") != 1 || strings.Count(out, "-unknown-pack") != 1 {
+		t.Errorf("help names a flag outside its rule:\n%s", out)
 	}
 }
 

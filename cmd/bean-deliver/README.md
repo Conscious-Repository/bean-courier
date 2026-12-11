@@ -6,7 +6,7 @@ For real health records, both peers should run `bean` 0.8.9 or later with passph
 
 ## Install
 
-Requires Go 1.25 or later (Go automatically fetches toolchain `go1.27.4` from `go.mod`):
+Requires Go 1.25 or later (Go automatically fetches toolchain `go1.27.5` from `go.mod`):
 
 ```bash
 go install github.com/Conscious-Repository/bean-courier/cmd/bean-deliver@latest

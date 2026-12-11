@@ -63,7 +63,7 @@ The values are in `DefaultLimits` in `host.go`. To change one, edit it there and
 CGO_ENABLED=0 go build -trimpath -o bean-courier .
 ```
 
-`go.mod` names Go 1.27.4 as the toolchain. An older Go fetches that one from the network, unless `GOTOOLCHAIN=local` is set. Then it stops.
+`go.mod` names Go 1.27.5 as the toolchain. An older Go fetches that one from the network, unless `GOTOOLCHAIN=local` is set. Then it stops.
 
 The public statement names what runs. These two commands give the commit and the hash of the build:
 
@@ -74,7 +74,7 @@ shasum -a 256 bean-courier
 
 The same commit, Go and system build the same bytes. That was seen twice on one machine, and not across machines.
 
-With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4, the toolchain of `go.mod`. Two machines built the same bytes from commit 989a741: metis and a runner of GitHub. CI builds twice, and prints the hash in its log.
+With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4. `go.mod` names 1.27.5, which mends two faults of 1.27.4. No branch of nixpkgs that the flake can pin has 1.27.5 yet: see [DECISIONS 23](docs/DECISIONS.md). Two machines built the same bytes from commit 989a741: metis and a runner of GitHub. CI builds twice, and prints the hash in its log.
 
 ## Make the secret
 

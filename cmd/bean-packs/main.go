@@ -186,7 +186,8 @@ func safe(s string) string {
 // that is not printable ASCII is ?, and a quotation mark and a backslash
 // each have a backslash before them. So it cannot end its own quotation.
 // It is new: the client's asciiCut drops a character, which joins words.
-// A text that holds the name of bean's flag -accept-pack is not shown.
+// A text that holds the name of bean's flag -accept-pack or -unknown-pack
+// is not shown.
 func quoted(s string) string {
 	var b strings.Builder
 	b.WriteByte('"')
@@ -209,7 +210,7 @@ func quoted(s string) string {
 	if len(s) > 0 {
 		b.WriteString(" (cut at 120 characters)")
 	}
-	// No text of a signer, a host or a relay brings bean's flag for a
+	// No text of a signer, a host or a relay brings bean's flags for a
 	// pack with no record before an assistant (scope 3.6, decision 8).
 	if flagIn(b.String()) {
 		return withheld
@@ -224,9 +225,13 @@ func named(fs *flag.FlagSet, name string) bool {
 	return set
 }
 
-// flagIn says whether a text holds the name of bean's flag for a pack
-// with no record, in any case.
-func flagIn(s string) bool { return strings.Contains(strings.ToLower(s), "accept-pack") }
+// flagIn says whether a text holds the name of one of bean's two flags
+// for a pack with no record, -accept-pack and -unknown-pack, in any case.
+// -unknown-pack takes any file with no digest, so it is no less a risk.
+func flagIn(s string) bool {
+	s = strings.ToLower(s)
+	return strings.Contains(s, "accept-pack") || strings.Contains(s, "unknown-pack")
+}
 
 const (
 	maxShown = 120
