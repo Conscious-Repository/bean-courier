@@ -60,7 +60,7 @@ Each step in bold is yours, at your own terminal.
 4. **Run `bean-packs list`.** It shows each line as the tool reads it, each key whole. Check each key against the publisher's page.
 5. An assistant may run `bean-packs find`, and show you its output as printed. You point at a pack.
 6. An assistant may run `bean-packs fetch <sha256>` with that digest. It prints one line for bean: `bean compare -pack '<file>'`. That line shows the pack's menu, and reads no log.
-7. **Run `bean compare` with your readings.** For a pack that bean has no record of, bean asks for a cohort and for `-accept-pack` with a digest. Take that digest from the publisher's own page. `find` compares nothing: it shows what a key names. So compare the two yourself, and never copy a digest from `find`.
+7. **Run `bean compare` with your readings.** For a pack that bean has no record of, bean asks for a cohort and for `-accept-pack` with a digest. Take that digest from the publisher's own page. `find` compares nothing: it shows what a key names. So compare the two yourself, and never copy a digest from `find`. bean also takes `-unknown-pack`, which uses any such file and checks no digest. Only you pass either flag, at your own terminal.
 
 ## The file of choices
 
@@ -120,7 +120,7 @@ An announcement is a signed Nostr event of kind 1063. It has exactly one `x` tag
 `bean-packs help` prints these rules too.
 
 1. An assistant never makes or changes `choices`. Which key, which relay and which host is the person's to write.
-2. An assistant never passes `-accept-pack` or `-unknown-pack` to bean. It never writes out a command with either flag and a digest.
+2. An assistant never passes `-accept-pack` or `-unknown-pack` to bean. It never writes out a command with either flag. The person takes each digest from the publisher's own page.
 3. The person runs `list` themselves, after each change of `choices`.
 4. An assistant shows the output of `find` and of `fetch` as it was printed. It does not put a summary in its place.
 5. An assistant passes `-dir` only for a folder that the person named.

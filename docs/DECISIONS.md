@@ -407,5 +407,10 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - It named only `accept-pack`. A title that said `bean compare -pack f -unknown-pack` was shown whole, and that flag is the shorter way past bean's record of packs. It needs no digest at all.
    - `flagIn` now also matches `unknown-pack`, in any case. New cases hold it: a title, a host's words, a name in `choices`, a host line, a file in `packs/` and a `-file`.
    - `help` names each flag once. A new guard takes out the second match, and `TestNoFlagFromASigner` then fails. The guard of the case now changes the lower case in another way, since the function changed.
+   - Rule 2 said that an assistant never writes out a command with either flag and a digest. `-unknown-pack` takes no digest, so it now says with either flag. bean's ONBOARDING.md rule 6 changes the same way, in bean's DECISIONS 372.
+   - Step 7 now names `-unknown-pack`, and says that only the person passes either flag.
+   - `-unknown-files` of bean stays out of the filter. It is for kept files of readings, and not for packs.
    - The filter stays no guard: a title can ask for either flag in other words. The guard is still the quotation marks and the rule that a title is never an instruction.
+   - **The audit, one lap.** Three new reviewers on `sonnet`, one for each paragon, read `7adeeab..e6e0577`, each in a clone of its own. Each ran the tests and the changed guards, and tried the tool with made-up input. None found a must-fix.
+   - Linus: merge as is. Satoshi and buildtall: merge with changes. Both named the words of rule 2 above. buildtall asked that step 7 say what `-unknown-pack` is. Both are done.
    - **Left, and each is the owner's.** The lock of the flake, when nixpkgs has 1.27.5. A release of the host after that. Tags: `go install ...@latest` gives the mended clients only with a new tag of each. A tag of `cmd/bean-deliver` would take `v0.1.2`, which the scope of the second host gives to its own build.
