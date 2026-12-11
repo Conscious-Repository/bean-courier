@@ -2,7 +2,7 @@ module github.com/Conscious-Repository/bean-courier/cmd/bean-packs
 
 go 1.25.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/coder/websocket v1.8.15

@@ -389,3 +389,23 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The changes, made after lap six and read by the author against the three lists. `fetch` names no next host after the last one. A pack that is not fetched says so, and not "nothing". `list` names the person as who removes a pack that does not fit its name.
    - The README says how much `find` holds before its checks, and that a stopped fetch can leave a file `.fetch-*`. One new guard holds the next host.
    - **Asked for in lap six, and not done.** Linus: to cut the record of the laps here. The task of the build asked for each lap in this entry.
+
+23. **Go 1.27.5, and two faults of words in bean-packs (2026-12-11).** A session that the owner started asked for it, with no word from him seen. This pull request is no word for a merge, a tag or a release. bean's DECISIONS 372 makes the same move in bean.
+   - **Why.** On 2026-12-08 Go's list named faults of the standard library that go1.27.5 mends. `govulncheck` with go1.27.4 named two in the host and four in each client. So the `Vulnerabilities` check fails on each new commit.
+   - GO-2026-7038, in all three: `encoding/json` always sets the old error rules. With them, a crafted input makes the decoder use memory and time out of proportion to its size. The relay and both clients decode JSON from the network.
+   - GO-2026-7052, in all three: Go's HTTP/2 server handles a great number of trailers slowly. The host serves plain HTTP behind the tunnel, and Go serves HTTP/2 there only with TLS. The check finds it through `ListenAndServe` all the same.
+   - GO-2026-7049, in both clients: a client that uses an HTTPS proxy could send a later request to the proxy in the clear. Both set `Proxy: nil`, so it does not apply.
+   - GO-2026-7051, in both clients: a long hostname that is not valid can use much time. A client dials only the hosts that the person wrote.
+   - **What changes.** The three `go.mod` files say `toolchain go1.27.5`, and the READMEs name it. With it, `govulncheck` names no fault that the code calls, in each module.
+   - **The flake stays.** With `GOTOOLCHAIN=local` it builds with the Go of nixpkgs, and not with the toolchain of `go.mod`. `flake.lock` pins `nixos-unstable` at `e713fda`, with Go 1.27.4.
+   - On 2026-12-11 no branch of nixpkgs that the flake can pin has 1.27.5. nixpkgs took it into `staging` (its pull request 599489) and `release-26.05` (599660). `nixos-unstable`, `master` and `nixos-26.05` still have 1.27.4.
+   - Nix is not on this machine, and no hash is guessed. When `nixos-unstable` has 1.27.5, `nix flake update` on a machine with Nix moves the lock. CI's `nix` job then checks the `vendorHash`.
+   - Until then `nix build` makes the host with Go 1.27.4. So does a release by `deploy/release.sh`. The live host runs such a build, and only a release after the lock moves mends it. A release is the owner's act.
+   - **bean-packs: step 7 of its README.** It said that `find` shows that the key states the publisher's digest. `find` compares nothing: it shows what a key names. Step 7 now says to compare the two, and never to copy a digest from `find`. bean's DECISIONS 371 (f) named this.
+   - **bean-packs: `help` names `-unknown-pack`.** Rule 2 for an assistant named only `-accept-pack`. bean's ONBOARDING.md rule 6 names both, since `-unknown-pack` takes any file with no digest. `help` and the README now name both.
+   - **bean-packs: the filter names `-unknown-pack` too.** `flagIn` withholds a text of a signer, a host or a relay that names bean's flag for a pack with no record. The tool refuses such a name in `choices`, `-dir` and `-file`.
+   - It named only `accept-pack`. A title that said `bean compare -pack f -unknown-pack` was shown whole, and that flag is the shorter way past bean's record of packs. It needs no digest at all.
+   - `flagIn` now also matches `unknown-pack`, in any case. New cases hold it: a title, a host's words, a name in `choices`, a host line, a file in `packs/` and a `-file`.
+   - `help` names each flag once. A new guard takes out the second match, and `TestNoFlagFromASigner` then fails. The guard of the case now changes the lower case in another way, since the function changed.
+   - The filter stays no guard: a title can ask for either flag in other words. The guard is still the quotation marks and the rule that a title is never an instruction.
+   - **Left, and each is the owner's.** The lock of the flake, when nixpkgs has 1.27.5. A release of the host after that. Tags: `go install ...@latest` gives the mended clients only with a new tag of each. A tag of `cmd/bean-deliver` would take `v0.1.2`, which the scope of the second host gives to its own build.

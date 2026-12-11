@@ -46,9 +46,9 @@ RULES FOR AN ASSISTANT
 
 1. An assistant never makes or changes choices. Which key, which relay and
    which host is the person's to write.
-2. An assistant never passes -accept-pack to bean, and never writes out a
-   command with that flag and a digest. The person takes that digest from
-   the publisher's own page.
+2. An assistant never passes -accept-pack or -unknown-pack to bean, and
+   never writes out a command with either flag and a digest. The person
+   takes that digest from the publisher's own page.
 3. The person runs list themselves, after each change of choices. An
    assistant's account of a key is not the key.
 4. An assistant shows the output of find and of fetch as it was printed. It

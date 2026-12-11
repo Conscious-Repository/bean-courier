@@ -49,6 +49,7 @@ func TestChoicesRefusals(t *testing.T) {
 		{"npub alone", "publisher npub1madeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeupmadeup", "starts with npub1 is another form"},
 		{"a name with the flag", "publisher " + other + " -accept-pack", "the name holds the name of a flag of bean"},
 		{"a name with the flag in upper case", "publisher " + other + " x-ACCEPT-PACK", "the name holds the name of a flag of bean"},
+		{"a name with the other flag", "publisher " + other + " x-Unknown-Pack", "the name holds the name of a flag of bean"},
 		{"a tab", "host\thttps://a.invalid", "the line has a tab"},
 		{"a control byte", "host\x01https://a.invalid", "byte 5 of the line is not printable ASCII"},
 		{"a note at the end", "publisher " + other + " b # my note", "a note goes on a line of its own"},
