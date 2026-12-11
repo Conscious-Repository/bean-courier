@@ -2,13 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 )
 
 // upload is one line of uploads: hash, share id, contact, the upload's
-// key, time.
+// key, time, and the host that send was about to dial (DECISIONS 24). A
+// line of a build before v0.1.2 has five fields, and names no host.
 type upload struct {
 	n     int // its line in uploads
 	line  string
@@ -17,6 +19,7 @@ type upload struct {
 	name  string
 	key   string
 	at    int64
+	host  string // https://<name>[:port], or empty: the line names none
 }
 
 // readUploads reads uploads. A line that is not of its form stays in the
@@ -29,12 +32,21 @@ func readUploads(e *env, then string) (ups []upload, bad []int, err error) {
 	}
 	for i, l := range ls {
 		f := fields(l)
-		if len(f) != 5 || !hex64.MatchString(f[0]) || !shareForm.MatchString(f[1]) || !nameForm.MatchString(f[2]) || !hex64.MatchString(f[3]) || !wholeForm.MatchString(f[4]) {
+		if len(f) != 5 && len(f) != 6 || !hex64.MatchString(f[0]) || !shareForm.MatchString(f[1]) || !nameForm.MatchString(f[2]) || !hex64.MatchString(f[3]) || !wholeForm.MatchString(f[4]) {
 			bad = append(bad, i+1)
 			continue
 		}
+		// A sixth field has the form of the clear line of the host file.
+		// Else the line does not read, and gets no request.
+		host := ""
+		if len(f) == 6 {
+			if host = f[5]; !baseForm.MatchString(host) {
+				bad = append(bad, i+1)
+				continue
+			}
+		}
 		at, _ := parseWhole(f[4])
-		ups = append(ups, upload{n: i + 1, line: l, hash: f[0], share: f[1], name: f[2], key: f[3], at: at})
+		ups = append(ups, upload{n: i + 1, line: l, hash: f[0], share: f[1], name: f[2], key: f[3], at: at, host: host})
 	}
 	return ups, bad, nil
 }
@@ -45,7 +57,7 @@ func (e *env) badLines(bad []int) []string {
 	if len(bad) == 0 {
 		return nil
 	}
-	return []string{fmt.Sprintf("Lines %s of %s do not read. One may hold the key of an upload, which no command can use. The person looks at them.", joinInts(bad), e.path(uploadsFile))}
+	return []string{fmt.Sprintf("Lines %s of %s do not read. One may hold the key of an upload, which no command can use. The person looks at them. A line has five fields, or six: the sixth is its host, as https:// and a name, with no path.", joinInts(bad), e.path(uploadsFile))}
 }
 
 func joinInts(ns []int) string {
@@ -69,9 +81,126 @@ func (e *env) takeBackLine(hash string) []string {
 	return []string{"bean-deliver take-back " + hash, "The person puts -dir and the client's folder before take-back, as they named it for this command."}
 }
 
+// split sorts the lines of one hash by the host that each names: the
+// host on record, another host, or none. Only a line of the first kind
+// gets a request (DECISIONS 24).
+func split(mine []upload, base string) (here, there, none []upload) {
+	for _, u := range mine {
+		switch u.host {
+		case base:
+			here = append(here, u)
+		case "":
+			none = append(none, u)
+		default:
+			there = append(there, u)
+		}
+	}
+	return here, there, none
+}
+
+// lineRef names lines of uploads by their numbers: Line 3, or Lines 3, 5.
+func lineRef(us []upload) string {
+	var ns []int
+	for _, u := range us {
+		ns = append(ns, u.n)
+	}
+	if len(ns) == 1 {
+		return "Line " + joinInts(ns)
+	}
+	return "Lines " + joinInts(ns)
+}
+
+func lower(s string) string { return strings.ToLower(s[:1]) + s[1:] }
+
+// kept is the first line of the outcome when a line that got no request
+// stays: what the lines of the hash name.
+func (e *env) kept(hash string, n int, there, none []upload) string {
+	if n == 1 {
+		what := "another host"
+		if len(none) == 1 {
+			what = "no host"
+		}
+		return fmt.Sprintf("NOT taken back: line %d of %s names %s", append(there, none...)[0].n, e.path(uploadsFile), what)
+	}
+	names := func(k int) string {
+		if k == 1 {
+			return "names"
+		}
+		return "name"
+	}
+	head := "NOT taken back: "
+	if len(there) > 0 {
+		head += fmt.Sprintf("%d of %d uploads of %s %s another host", len(there), n, hash, names(len(there)))
+		if len(none) > 0 {
+			head += fmt.Sprintf(", and %d %s no host", len(none), names(len(none)))
+		}
+		return head
+	}
+	return head + fmt.Sprintf("%d of %d uploads of %s %s no host", len(none), n, hash, names(len(none)))
+}
+
+// stays is what the outcome says of the lines that got no request. A line
+// that names another host is named with it. For a line that names no
+// host, no host is printed: the client knows none, and guesses none.
+func (e *env) stays(there, none []upload) []string {
+	var out []string
+	file := e.path(uploadsFile)
+	if len(there) > 0 {
+		for _, u := range there {
+			out = append(out, fmt.Sprintf("line %d of %s names %s. No delete was sent for it, and its key stays.", u.n, file, u.host))
+		}
+		ref := lower(lineRef(there))
+		if len(there) > 1 {
+			out = append(out, "The next lines hold for each of "+ref+", with the host that it names.")
+			ref = "that line"
+		}
+		out = append(out,
+			"If the person keeps a folder for that host, they run take-back there.",
+			"Else they move "+e.path(hostFile)+" away under another name, and put that host's file back in its place.",
+			"With no such file, or after a new secret there, they store its current address with bean-deliver host.",
+			"Then they run take-back again, and put this folder's host file back. They run no other command meanwhile.",
+			"If that server only has a new name, or its port is written in one place and not in the other, the person changes the end of "+ref+" by hand.",
+			"To give the line up, the person removes "+ref+" by hand. Its key is then lost, and nothing takes that upload back.",
+		)
+	}
+	if len(none) > 0 {
+		ref, which, its := lower(lineRef(none)), "which names no host, and its key stays", "its"
+		if len(none) > 1 {
+			which, its = "which name no host, and their keys stay", "a line's"
+		}
+		out = append(out, "This build sends a delete only to the host that a line names, and it guesses none. No delete was sent for "+ref+", "+which+".")
+		now := e.now()
+		for _, u := range none {
+			at := time.Unix(u.at, 0)
+			ends := "ends"
+			if !at.Add(keep).After(now) {
+				ends = "ended"
+			}
+			out = append(out, fmt.Sprintf("Line %d is of %s. By the host's stated rule of 7 days, its upload %s about %s.", u.n, stamp(at), ends, stamp(at.Add(keep))))
+		}
+		if len(none) > 1 {
+			ref = "a line"
+		}
+		out = append(out,
+			"The person who knows where "+ref+" was sent adds that host to the end of the line, after one space.",
+			"A host is written as the first line of its host file is: https:// and a name, with no path and no /… at its end.",
+			"The host on record now may not be that host: the host of a folder can change. Then they run take-back again.",
+			"Or the build before this one, v0.1.1, takes it back, with that host on record.",
+			"Or the person removes "+ref+" by hand. Its key is then lost. Before "+its+" 7 days are over, nothing then takes that upload back.",
+		)
+	}
+	out = append(out, "The person runs no command of the client during an edit of uploads. After each edit they run take-back again: the numbers of the lines change.")
+	if len(none) > 0 {
+		out = append(out, "An assistant does not make that edit, does not say which host to write, and does not run another build.")
+	}
+	return out
+}
+
 // cmdTakeBack deletes a package of the person's own from the host (3.6),
-// with the key of each upload of it on record. Only a later fetch that
-// the host answers with 404 ends it, and only then do those lines go.
+// with the key of each upload of it on record that names that host. Only
+// a later fetch that the host answers with 404 ends it, and only then do
+// the lines that got a request go. A line that names another host, or
+// none, gets no request and stays (DECISIONS 24).
 func cmdTakeBack(e *env, args []string) error {
 	if len(args) != 1 {
 		return useErr("take-back <sha256>")
@@ -106,6 +235,12 @@ func cmdTakeBack(e *env, args []string) error {
 	if err := e.needHost("taken back"); err != nil {
 		return err
 	}
+	// Before the prompt, by the clear line of the host file: with no line
+	// that names that host, nothing is asked and nothing is sent.
+	here, there, none := split(mine, hostBase(e))
+	if len(here) == 0 {
+		return more{errors.New(e.kept(hash, len(mine), there, none)), concat(e.stays(there, none), e.badLines(bad))}
+	}
 	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
 	if err != nil {
 		return err
@@ -115,13 +250,20 @@ func cmdTakeBack(e *env, args []string) error {
 		return err
 	}
 	e.p.secret = a.secret
+	// The host file can change while the prompt waits. A delete goes only
+	// for a line that names the address that is dialed. This fails no
+	// test alone unless the file changes at the prompt, which one does.
+	if here, there, none = split(mine, a.base); len(here) == 0 {
+		return more{errors.New(e.kept(hash, len(mine), there, none)), concat(e.stays(there, none), e.badLines(bad))}
+	}
+	all := len(here) == len(mine)
 	l := e.link(a)
 	ctx := context.Background()
-	// T3: a delete with the key of each upload on record. Each answer is
-	// shown, and none ends it.
+	// T3: a delete with the key of each upload on record at this host.
+	// Each answer is shown, and none ends it.
 	// They are printed under the line of the outcome, which comes first.
 	var answers []string
-	for _, u := range mine {
+	for _, u := range here {
 		st, why := l.remove(ctx, hash, u.key, e.now())
 		a := fmt.Sprintf("the delete with the key of line %d of uploads, at %s, to %s, a share whose id starts %s: the host answered %s", u.n, stamp(time.Unix(u.at, 0)), u.name, u.share[7:19], answered(st))
 		if st != 200 {
@@ -135,12 +277,22 @@ func cmdTakeBack(e *env, args []string) error {
 	_, st, ferr := l.fetch(ctx, hash, 1)
 	switch {
 	case st == 404:
+		// Only the lines that got a request go.
 		var drop []string
-		for _, u := range mine {
+		for _, u := range here {
 			drop = append(drop, u.line)
 		}
 		if err := dropLines(e.path(uploadsFile), drop); err != nil {
 			return fmt.Errorf("the host answers 404 for %s, but %s could not be written. Its lines stay", hash, e.path(uploadsFile))
+		}
+		if !all {
+			// "taken back" stands only when every line of the hash that
+			// reads is gone.
+			gone := lineRef(here) + " of " + e.path(uploadsFile) + " got its request, and is gone."
+			if len(here) > 1 {
+				gone = lineRef(here) + " of " + e.path(uploadsFile) + " got their requests, and are gone."
+			}
+			return more{errors.New(e.kept(hash, len(mine), there, none)), concat([]string{a.shown() + " answers 404 for " + hash + ". " + gone}, answers, e.stays(there, none), e.badLines(bad))}
 		}
 		e.p.line("taken back: the host answers 404 for %s", hash)
 		for _, l := range answers {
@@ -151,8 +303,18 @@ func cmdTakeBack(e *env, args []string) error {
 			e.p.line("  %s", l)
 		}
 		return nil
+	case !all:
+		// Some line got no request: no hint to try the same command
+		// again as it is, and no advice to move the host file away.
+		head := fmt.Errorf("NOT taken back: the host answers %s for %s", answered(st), hash)
+		if st == 403 {
+			head = fmt.Errorf("NOT taken back: %s", ferr)
+		}
+		return more{head, concat(answers, []string{
+			"The keys of its uploads stay in " + e.path(uploadsFile) + ".",
+		}, e.stays(there, none), e.badLines(bad))}
 	case st == 403:
-		return more{fmt.Errorf("NOT taken back: %s. The address on record may not be current. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal", ferr), concat(answers, []string{
+		return more{fmt.Errorf("NOT taken back: %s. The address on record may not be current. The person asks the operator for the current one, moves the file host away under another name, and runs bean-deliver host at their own terminal", ferr), concat(answers, []string{
 			"The keys of its uploads stay in " + e.path(uploadsFile) + ".",
 		}, e.badLines(bad))}
 	}

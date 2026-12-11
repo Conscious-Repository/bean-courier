@@ -67,29 +67,38 @@ func writeHost(e *env, sk, pk string, a address) error {
 	return writeNew(e.path(hostFile), []byte(a.base+"\n"+s+"\n"))
 }
 
-// hostName is the clear line, for a prompt only. It is no truth. Anyone
-// who can write the folder can write it, so it is shown only in the base
-// form of an address, and an escape never reaches the terminal.
-func hostName(e *env) string {
+// hostBase is the clear line. It is no truth. Anyone who can write the
+// folder can write it, so it is used only in the base form of an address,
+// and an escape never reaches the terminal. take-back holds each line of
+// uploads to it before the prompt, and to the sealed line after it.
+func hostBase(e *env) string {
 	clear, _, err := twoLines(e.path(hostFile))
 	if err != nil || !baseForm.MatchString(clear) {
 		return ""
 	}
-	return clear + "/…"
+	return clear
+}
+
+// hostName is the clear line as it is shown, for a prompt and for list.
+func hostName(e *env) string {
+	if b := hostBase(e); b != "" {
+		return b + "/…"
+	}
+	return ""
 }
 
 func openHost(e *env, sk, pk string) (address, error) {
 	clear, sealed, err := twoLines(e.path(hostFile))
 	if err != nil {
-		return address{}, fmt.Errorf("the host file %s does not read as two lines. The person moves it away, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
+		return address{}, fmt.Errorf("the host file %s does not read as two lines. The person moves it away under another name, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
 	}
 	plain, err := e.unseal(sk, pk, sealed)
 	if err != nil {
-		return address{}, fmt.Errorf("the sealed line of the host file does not open with the delivery key. The person moves %s away, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
+		return address{}, fmt.Errorf("the sealed line of the host file does not open with the delivery key. The person moves %s away under another name, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
 	}
 	a, err := parseAddress(plain)
 	if err != nil || a.base != clear {
-		return address{}, fmt.Errorf("the clear line of the host file says another thing than its sealed line. The person moves %s away, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
+		return address{}, fmt.Errorf("the clear line of the host file says another thing than its sealed line. The person moves %s away under another name, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
 	}
 	return a, nil
 }

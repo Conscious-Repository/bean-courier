@@ -27,6 +27,7 @@ type person struct {
 	secrets []string // no output holds one (S18, R31)
 	noTerm  bool     // the person runs it with no terminal
 	noDir   bool     // run with no -dir: $HOME names the folder
+	onAsk   func()   // what happens in the folder while a prompt waits
 	mu      sync.Mutex
 }
 
@@ -63,6 +64,9 @@ func (p *person) run(answers []string, args ...string) int {
 				return "", errNoTerminal
 			}
 			p.asked = append(p.asked, prompt)
+			if p.onAsk != nil {
+				p.onAsk()
+			}
 			p.atAsk = append(p.atAsk, p.len())
 			if len(p.answers) == 0 {
 				p.t.Fatalf("the client asked with no answer left: %q", prompt)

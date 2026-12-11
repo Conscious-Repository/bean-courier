@@ -32,7 +32,7 @@ func TestTornUploadsWords(t *testing.T) {
 	p.must([]string{testPass, testPass}, "init")
 	os.WriteFile(filepath.Join(p.dir, uploadsFile), []byte("abc def"), 0o600)
 	p.refused("list: 1 thing on record does not read", nil, "list")
-	if !strings.Contains(p.out.String(), "The person looks at that line. If it has its five fields, they add a line end. They remove it only if it is cut short, and its key is then lost. Its lines are not shown\n") {
+	if !strings.Contains(p.out.String(), "The person looks at that line. If it has its five or six fields, they add a line end. They remove it only if it is cut short, and its key is then lost. Its lines are not shown\n") {
 		t.Fatalf("list:\n%s", p.out.String())
 	}
 }

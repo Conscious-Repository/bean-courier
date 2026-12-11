@@ -293,7 +293,7 @@ func TestList(t *testing.T) {
 		"  key: with a passphrase, in delivery.ncryptsec.",
 		"  host: " + si.s.URL + "/…\n",
 		"  contact peer: delivery key ",
-		"  upload " + hash + ": share sha256:" + goodHash + ", to peer, at ",
+		"  upload " + hash + ": share sha256:" + goodHash + ", to peer, through " + si.s.URL + "/…, at ",
 		"If the host holds it, by its stated rule of 7 days it deletes it in about 168 hours. The host was not asked\n",
 		"  build: ",
 	} {

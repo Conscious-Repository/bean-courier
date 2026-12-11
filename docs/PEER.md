@@ -13,8 +13,9 @@ For installation, step-by-step usage, and assistant safety rules, read [cmd/bean
 
 ## When something fails
 
-- Repeated connection failures or `403` errors mean the operator may have rotated the secret address. Ask the operator for the current address, remove `~/.bean-deliver/host`, and run `bean-deliver host` again.
-- A `take-back` that reports `NOT taken back` leaves the upload key on record. Retry after updating the host address.
+- Repeated connection failures or `403` errors mean the operator may have rotated the secret address. Ask the operator for the current address, move `~/.bean-deliver/host` aside under another name, and run `bean-deliver host` again.
+- A `take-back` that reports `NOT taken back` leaves the upload key on record. Its words say what to do next.
+- Each upload is on record with its host. A `take-back` sends a delete only to the host that an upload names, and only while that host is on record.
 - Read the operator's public statement before sending real health records. It lists who operates the host, what runs on it, and who terminates TLS.
 
 ## What the host keeps, and for how long
@@ -27,5 +28,8 @@ For installation, step-by-step usage, and assistant safety rules, read [cmd/bean
 ## Leaving
 
 - The host stores nothing you need to keep permanently. Your `bean` log and keys stay on your machine.
-- To switch hosts, move `~/.bean-deliver/host` aside and run `bean-deliver host` with the new address.
+- To switch hosts, move `~/.bean-deliver/host` aside under another name, and run `bean-deliver host` with the new address.
+- Keep the old `host` file under that name. A `take-back` at the old host needs that file in its place, or that host's address again.
+- Before you switch, take back at the old host what you want back.
+- To use two hosts at once, keep one folder for each. The client's README has the steps under "A second host".
 - If a host goes offline permanently, pending packages on it are lost. Share them again through another host.
