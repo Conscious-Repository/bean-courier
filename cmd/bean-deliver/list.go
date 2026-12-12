@@ -101,17 +101,23 @@ pub:
 		fault("  upload, line %d: does not read. It may hold a key: the person looks at it", n)
 	}
 	// The host keeps a blob until its latest upload ends, by its stated
-	// rule: each line counts from the latest upload of its hash.
+	// rule: each line counts from the latest upload of its hash at the
+	// host that it names. The lines of a hash that name no host count
+	// together, and apart from each line that names one (DECISIONS 24).
 	latest := map[string]int64{}
 	for _, u := range ups {
-		latest[u.hash] = max(latest[u.hash], u.at)
+		latest[place(u)] = max(latest[place(u)], u.at)
 	}
 	for _, u := range ups {
-		from := ""
-		if latest[u.hash] != u.at {
-			from = fmt.Sprintf(", counted from the latest upload of this hash, at %s", stamp(time.Unix(latest[u.hash], 0)))
+		through, of := "through "+u.host+"/…", "at this host"
+		if u.host == "" {
+			through, of = "with no host", "with no host"
 		}
-		e.p.line("  upload %s: share %s, to %s, at %s. %s%s", u.hash, u.share, u.name, stamp(time.Unix(u.at, 0)), left(time.Unix(latest[u.hash], 0).Add(keep), now), from)
+		last, from := latest[place(u)], ""
+		if last != u.at {
+			from = fmt.Sprintf(", counted from the latest upload of this hash %s, at %s", of, stamp(time.Unix(last, 0)))
+		}
+		e.p.line("  upload %s: share %s, to %s, %s, at %s. %s%s", u.hash, u.share, u.name, through, stamp(time.Unix(u.at, 0)), left(time.Unix(last, 0).Add(keep), now), from)
 	}
 
 	ls, err := e.readLines(seenShares, "Its lines are not shown")
@@ -150,12 +156,16 @@ pub:
 	return nil
 }
 
+// place is what the time left of an upload counts by: its hash, and the
+// host that its line names.
+func place(u upload) string { return u.hash + " " + u.host }
+
 // left says the time left of an upload, by the host's 7 days. The upload
 // may never have reached the host.
 func left(death, now time.Time) string {
 	d := death.Sub(now)
 	if d <= 0 {
-		return "Its 7 days by the host's stated rule are over: take-back clears its line if the host answers 404"
+		return "Its 7 days by the host's stated rule are over"
 	}
 	return fmt.Sprintf("If the host holds it, by its stated rule of 7 days it deletes it in about %d hours. The host was not asked", int(d.Hours()+0.5))
 }
@@ -211,6 +221,15 @@ The rules for an assistant:
 - Do not run the bean check-bundle or bean accept line that receive prints. The person runs it.
 - bean's own rules stand: never pass -key to bean, and never run bean share or bean reply.
 - Never read the files of the client's folder. list shows what you may see.
+- The person makes each folder of the client, and runs host in it.
+  Never copy, move, remove or edit a file of a client's folder.
+  Never tell the person which host to write on a line of uploads: show the words of take-back as printed.
+  Never install or run another build of the client.
+- Pass -dir only for a folder that the person named. -dir goes before the command, and names a client's folder.
+  The person may keep more than one folder, one for each host. Ask which, and guess none.
+- When the person named two folders, run the act once in each, and show each outcome as printed.
+  Try no folder again by yourself. Say in which folder the act failed, by the folder's name.
+  The person can name one folder for one act: which contact goes through which host is their choice.
 
 The steps for one package:
 - For a share: the sender runs bean share -for <the peer's address> -out <file>.
@@ -223,8 +242,9 @@ The steps for one package:
 
 What to know:
 - A lock file in the folder stops two mutating runs at once, so uploads is not raced.
-- take-back asks the host on record now. uploads does not record the host.
-  After a change of host, a 404 says nothing of the old one.
+- Each new line of uploads names its host. take-back sends a delete only for a line that names the host on record.
+  A line that names another host, or none, gets no request and stays. take-back then exits 1, and says what the person can do.
+  "taken back" speaks for the host of one folder. A person with two folders takes back in each.
 - If a host is gone for good, the person may remove a line of uploads by hand.
   Its key is then lost, so nothing can take that package back from that host.
 - Each line at the left margin starts with a fixed word: made, host, wrote, contact, pinned,

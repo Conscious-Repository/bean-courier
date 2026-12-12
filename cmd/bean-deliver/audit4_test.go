@@ -39,7 +39,7 @@ func TestListLatestUpload(t *testing.T) {
 	before := p.out.Len()
 	p.must(nil, "list")
 	said := p.out.String()[before:]
-	if strings.Count(said, "it deletes it in about 168 hours") != 2 || !strings.Contains(said, ", counted from the latest upload of this hash, at "+stamp(t0.Add(10*time.Hour))+"\n") {
+	if strings.Count(said, "it deletes it in about 168 hours") != 2 || !strings.Contains(said, ", counted from the latest upload of this hash at this host, at "+stamp(t0.Add(10*time.Hour))+"\n") {
 		t.Fatalf("list of two uploads of %s:\n%s", hash, said)
 	}
 }

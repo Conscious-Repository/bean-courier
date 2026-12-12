@@ -156,7 +156,7 @@ func TestHostOnce(t *testing.T) {
 	file := p.dir + "/" + hostFile
 	was, _ := os.ReadFile(file)
 	asked := len(p.asked)
-	p.refused("there is a host on record in "+file+". To replace it, the person moves that file away, then runs bean-deliver host again, at their own terminal. Nothing was changed", nil, "host")
+	p.refused("there is a host on record in "+file+". To replace it, the person moves that file away under another name, then runs bean-deliver host again, at their own terminal. Nothing was changed", nil, "host")
 	if len(p.asked) != asked {
 		t.Fatal("a second host asked")
 	}

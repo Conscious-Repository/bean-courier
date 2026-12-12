@@ -64,14 +64,14 @@ func TestTornUploads(t *testing.T) {
 	path := filepath.Join(p.dir, uploadsFile)
 	os.WriteFile(path, []byte("abc def"), 0o600)
 	asked := len(p.asked)
-	p.refused("send: "+path+" does not read as whole lines: its last line has no end. The person looks at that line. If it has its five fields, they add a line end. They remove it only if it is cut short, and its key is then lost. Nothing was sent", nil, "send", "peer", f, "sha256:"+goodHash)
+	p.refused("send: "+path+" does not read as whole lines: its last line has no end. The person looks at that line. If it has its five or six fields, they add a line end. They remove it only if it is cut short, and its key is then lost. Nothing was sent", nil, "send", "peer", f, "sha256:"+goodHash)
 	if len(p.asked) != asked || len(si.log) != 0 {
 		t.Fatal("send asked, or reached the host")
 	}
 	if b, _ := os.ReadFile(path); string(b) != "abc def" {
 		t.Fatalf("uploads changed: %q", b)
 	}
-	// Lines of another form: each field, and the count of five.
+	// Lines of another form: each field, and the count of five or six.
 	key := strings.Repeat("ab", 32)
 	good := hash + " sha256:" + goodHash + " peer " + key + " 1700000000"
 	bad := []string{
@@ -82,10 +82,11 @@ func TestTornUploads(t *testing.T) {
 		hash + " sha256:" + goodHash + " peer " + key + " 17e8",
 		good + " sixth",
 		hash + " sha256:" + goodHash + " peer " + key,
+		good + " https://host.example seventh",
 	}
 	os.WriteFile(path, []byte(good+"\n"+strings.Join(bad, "\n")+"\n"), 0o600)
 	before := p.out.Len()
-	p.refused("list: 7 things on record do not read, as the lines above say", nil, "list")
+	p.refused("list: 8 things on record do not read, as the lines above say", nil, "list")
 	said := p.out.String()[before:]
 	for i := range bad {
 		if !strings.Contains(said, "  upload, line "+strconv.Itoa(i+2)+": does not read. It may hold a key: the person looks at it\n") {
@@ -95,7 +96,7 @@ func TestTornUploads(t *testing.T) {
 	if strings.Contains(said, key) || !strings.Contains(said, "  upload "+hash+": ") {
 		t.Fatalf("list:\n%s", said)
 	}
-	p.refused("  Lines 2, 3, 4, 5, 6, 7, 8 of "+path+" do not read. One may hold the key of an upload", nil, "take-back", goodHash)
+	p.refused("  Lines 2, 3, 4, 5, 6, 7, 8, 9 of "+path+" do not read. One may hold the key of an upload", nil, "take-back", goodHash)
 }
 
 // TestPlainWords holds the words before a key with no passphrase.
@@ -262,7 +263,7 @@ func TestHostFileLines(t *testing.T) {
 	p, _, out := inbox(t, "two.frames")
 	p.edit(hostFile, func(s string) string { return s + "a third line\n" })
 	// Before any prompt, with what was not done.
-	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines, the first the host's name. The person moves it away, then runs bean-deliver host again, at their own terminal. Nothing was fetched\n", nil, "receive", "-out", out)
+	p.refused("receive: the host file "+filepath.Join(p.dir, hostFile)+" does not read as two lines, the first the host's name. The person moves it away under another name, then runs bean-deliver host again, at their own terminal. Nothing was fetched\n", nil, "receive", "-out", out)
 	// Two lines past 4 KiB do not read either.
 	p.edit(hostFile, func(s string) string {
 		ls := strings.SplitN(s, "\n", 3)
