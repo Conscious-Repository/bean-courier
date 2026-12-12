@@ -625,6 +625,8 @@ GUARDS += [
      [('cmd/bean-deliver/takeback.go', '\t\t\t\tif u.n < n {\n\t\t\t\t\tk--\n', '\t\t\t\tif u.n < n && false {\n\t\t\t\t\tk--\n')]),
     ('C take-back: the number of a line that does not read', 'TestTakeBackNamesLines',
      [('cmd/bean-deliver/takeback.go', '\t\t\tbad[i] = now(bad[i])\n', '\t\t\tbad[i] = bad[i] + 0\n')]),
+    ('C take-back: the words for one line that does not read', 'TestTakeBackNamesLines',
+     [('cmd/bean-deliver/takeback.go', '\tif len(bad) == 1 {\n', '\tif false {\n')]),
     ('C H take-back: the 7 days from the latest line', 'TestUploadsHost',
      [('cmd/bean-deliver/takeback.go', '\t\t\tlast = max(last, u.at)\n', '\t\t\tlast = u.at\n')]),
     ('C H take-back: a line with no host first', 'TestSplit',

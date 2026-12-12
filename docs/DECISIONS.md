@@ -437,10 +437,10 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The time of a line with no host is given as "its 7 days by the host's stated rule". It claims nothing of the upload: a later line at the same host can keep the blob longer.
    - When a line went and another stays, one line says that each number below is of `uploads` as it is now.
    - **An earlier build does not read a line of six fields.** It keeps it, and its `list` exits 1. The README says how to go back, and what to do before v0.1.2 is installed.
-   - **The tests,** in `make check`. `TestTwoHosts` is the path with two hosts and two folders, once for each kind of key, with the first host stopped. `TestUploadsHost` has 14 groups of cases against a made-up host that logs each request. `TestHostChanged` is the path of the fault, with a first line of six fields and of five.
+   - **The tests,** in `make check`. `TestTwoHosts` is the path with two hosts and two folders, once for each kind of key, with the first host stopped. `TestUploadsHost` has 15 groups of cases against a made-up host that logs each request. `TestHostChanged` is the path of the fault, with a first line of six fields and of five.
    - `TestHelpFolders` holds the three rules of `help`, and `TestSplit` the order in which a line is sorted.
    - The made-up host now takes a secret that a test sets. A test can change the folder while a prompt waits. One case changes the `host` file at the passphrase: the line then names another host than the one that is dialed, and gets no request.
-   - **The guards.** 23 new entries of `tools/guards.py` named `C H`, and one more for a fault of before (lap two). 4 of before are aimed again at text that this cut rewrote. `make guards` takes each out, and its test fails.
+   - **The guards.** 23 new entries of `tools/guards.py` named `C H`, and two more for words of before (laps two and three). 4 of before are aimed again at text that this cut rewrote. `make guards` takes each out, and its test fails.
    - **The size.** 207 new lines of Go in the client, with no blank line and no comment. The scope guessed 110 to 170. About 25 are words that changed, and about 50 are the words of the two outcomes.
    - **What the tests do not show.** A real second host. A host that a network blocks, and not one that is stopped. A package under a standing permission of bean.
    - **This build stands on entry 23,** the move to Go 1.27.5. Pull request 8 merged on 2026-12-11, on the owner's word, while this was built. Without it `govulncheck` fails on each new commit.
@@ -463,4 +463,13 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Asked for in lap two, and not done.** Linus asked again for one set of steps for several lines at other hosts. The buildtall seat of lap one asked for steps for each line. The words that a person reads are that seat's. One hash seldom has two such lines.
    - Satoshi asked for a word when a delete got a refusal and the fetch then got a 404. Each answer is shown, as before.
    - **For the owner: a line that does not read.** Three seats of two laps named it. "taken back" and exit 0 can stand while a line that does not read starts with that hash. The scope keeps the exit of before, and names the line. To change it is his word: such a line would then hold back "taken back".
+   - **The audit, lap three.** Three new reviewers on `sonnet` read `3a11757..1e4aed0`. Linus: merge as is. Satoshi and buildtall: merge with changes. None had a must-fix.
+   - Each wrote tests of its own on the numbers of the lines after a 404. Lines went before, between and after those that stay. Some had one text, some were of other hashes, and some did not read. Each printed number named the line that it said.
+   - The buildtall seat followed each printed step by hand with two made-up hosts. Each worked as written.
+   - Satoshi: one outcome held numbers of the file as it was and as it is, under one path. The line for what went now says "as it was".
+   - The buildtall seat: the first step sent a person to a folder for that host, which may hold no line of this upload. It now says: if that folder has this upload on record. With one name for both moved `host` files, `mv` writes over an address. The step now says a name that is not yet used.
+   - Two seats: the words for one line that does not read were in the plural. They are in the singular now.
+   - Linus: `TestUploadsHost` has 15 groups of cases, and this entry said 14.
+   - **Asked for in lap three, and not done.** When the only line of a hash does not read, the first line says that no upload of it is on record. Those are the words of before, and the next line names the line.
+   - Satoshi named a number for each line as a sturdier way than its place in the file. That is a change of the format, for another cut.
    - **Left, and each is the owner's.** His word on rule one for an assistant. The merge. The tag `cmd/bean-deliver/v0.1.2`, and notes of the release that say first: take back what you want back before you install it. The second host: its name, its setup and its statement. bean's two documents come after the tag.

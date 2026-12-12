@@ -117,7 +117,7 @@ func TestTakeBackNamesLines(t *testing.T) {
 	path := filepath.Join(p.dir, uploadsFile)
 	os.WriteFile(path, []byte(uploadsOf(p)+"a line of another form\n"), 0o600)
 	p.must([]string{testPass}, "take-back", hash)
-	if !strings.Contains(p.out.String(), "taken back: the host answers 404 for "+hash) || !strings.Contains(p.out.String(), "  Lines 1 of "+path+" do not read.") {
+	if !strings.Contains(p.out.String(), "taken back: the host answers 404 for "+hash) || !strings.Contains(p.out.String(), "  Line 1 of "+path+" does not read.") {
 		t.Fatalf("take-back:\n%s", p.out.String())
 	}
 }

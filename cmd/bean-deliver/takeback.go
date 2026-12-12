@@ -57,7 +57,11 @@ func (e *env) badLines(bad []int) []string {
 	if len(bad) == 0 {
 		return nil
 	}
-	return []string{fmt.Sprintf("Lines %s of %s do not read. One may hold the key of an upload, which no command can use. The person looks at them. A line has five fields, or six: the sixth is its host, as https:// and a name, with no path.", joinInts(bad), e.path(uploadsFile))}
+	form := " A line has five fields, or six: the sixth is its host, as https:// and a name, with no path."
+	if len(bad) == 1 {
+		return []string{fmt.Sprintf("Line %d of %s does not read. It may hold the key of an upload, which no command can use. The person looks at it.%s", bad[0], e.path(uploadsFile), form)}
+	}
+	return []string{fmt.Sprintf("Lines %s of %s do not read. One may hold the key of an upload, which no command can use. The person looks at them.%s", joinInts(bad), e.path(uploadsFile), form)}
 }
 
 func joinInts(ns []int) string {
@@ -150,10 +154,10 @@ func (e *env) stays(there, none []upload) []string {
 		ref := fmt.Sprintf("line %d", u.n)
 		out = append(out,
 			fmt.Sprintf("%s of %s names %s. No delete was sent for it, and its key stays.", ref, e.path(uploadsFile), u.host),
-			"If the person keeps a folder for that host, they run take-back there.",
+			"If a folder that the person keeps for that host has this upload on record, they run take-back there.",
 			"Else they move "+e.path(hostFile)+" away under another name, and put that host's file back in its place.",
 			"With no such file, or after a new secret there, they store its current address with bean-deliver host.",
-			"Then they run take-back again. They move that file away under a name of its own, and put this folder's host file back.",
+			"Then they run take-back again. They move that file away under a name that is not yet used, and put this folder's host file back.",
 			"They run no other command of the client meanwhile.",
 			"If that server only has a new name, the person changes the end of "+ref+" by hand. So too if its port is written in one place and not in the other.",
 			"To give the line up, the person removes "+ref+" by hand. Its key is then lost, and nothing takes that upload back.",
@@ -317,9 +321,10 @@ func cmdTakeBack(e *env, args []string) error {
 		if !all {
 			// "taken back" stands only when every line of the hash that
 			// reads is gone.
-			gone := lineRef(here) + " of " + e.path(uploadsFile) + " got its request, and is gone."
+			// The numbers of the lines that went are of the file as it was.
+			gone := lineRef(here) + " of " + e.path(uploadsFile) + ", as it was, got its request, and is gone."
 			if len(here) > 1 {
-				gone = lineRef(here) + " of " + e.path(uploadsFile) + " got their requests, and are gone."
+				gone = lineRef(here) + " of " + e.path(uploadsFile) + ", as it was, got their requests, and are gone."
 			}
 			return refused(concat([]string{a.shown() + " answers 404 for " + hash + ". " + gone}, answers, []string{"Each number of a line below is of " + e.path(uploadsFile) + " as it is now."})...)
 		}

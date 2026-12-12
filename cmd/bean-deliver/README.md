@@ -140,15 +140,17 @@ Each line of `uploads` names the host that `send` was about to dial. `take-back`
 - Any other answer keeps the keys, and says `NOT taken back`. A 403 there is the host's gate: the address on record may not be current.
 - It never says that the bytes are gone. A 404 is the host's word.
 - **A line that names another host gets no request.** It stays, with its key. The outcome names the line and its host, and the exit is 1.
-- Run `take-back` in the folder that you keep for that host. Or move the file `host` away under another name, and put that host's file back in its place.
+- If a folder that you keep for that host has the upload on record, run `take-back` there. A second folder made by the lines below has only its own uploads.
+- Else move the file `host` away under another name, and put that host's file back in its place.
 - With no such file, or after a new secret there, store that host's current address with `bean-deliver host`. Then run `take-back` again.
-- Then move that file away under a name of its own, so that its address is kept. Put this folder's `host` file back.
+- Then move that file away under a name that is not yet used, so that no address is lost. Put this folder's `host` file back.
 - Run no other command of the client meanwhile: a `send` or a `receive` then goes through that host.
 - **A line that names no host gets no request.** A build before v0.1.2 wrote it, with five fields. It stays, whatever its age, and the exit is 1.
 - The client knows no host for such a line, and guesses none. The outcome prints no host. [A line of an earlier build](#a-line-of-an-earlier-build) has the ways.
 - With no line that gets a request, `take-back` stops before the passphrase, and sends nothing.
 - When some line got no request, the outcome has no hint to run the same command again as it is.
 - When a line goes and another stays, the lines after the one that went move up. The outcome names each line that stays by its number in `uploads` as it is then.
+- It names a line that went by its number in the file as it was, and says so.
 - Two lines are at the same host when that text is the same. `https://x` and `https://x:443` are two hosts to the client.
 - A new secret at the same name changes nothing for a line. A server with a new name does: change the end of its lines by hand.
 - When a line does not read, `take-back` says so, since it may hold a key. `list` names each such line.

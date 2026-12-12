@@ -289,10 +289,10 @@ func TestUploadsHost(t *testing.T) {
 		said := quiet(t, si, p, hash)
 		want := "take-back: NOT taken back: line 1 of " + path + " names another host\n" +
 			"  line 1 of " + path + " names " + otherHost + ". No delete was sent for it, and its key stays.\n" +
-			"  If the person keeps a folder for that host, they run take-back there.\n" +
+			"  If a folder that the person keeps for that host has this upload on record, they run take-back there.\n" +
 			"  Else they move " + filepath.Join(p.dir, hostFile) + " away under another name, and put that host's file back in its place.\n" +
 			"  With no such file, or after a new secret there, they store its current address with bean-deliver host.\n" +
-			"  Then they run take-back again. They move that file away under a name of its own, and put this folder's host file back.\n" +
+			"  Then they run take-back again. They move that file away under a name that is not yet used, and put this folder's host file back.\n" +
 			"  They run no other command of the client meanwhile.\n" +
 			"  If that server only has a new name, the person changes the end of line 1 by hand. So too if its port is written in one place and not in the other.\n" +
 			"  To give the line up, the person removes line 1 by hand. Its key is then lost, and nothing takes that upload back.\n" +
@@ -310,7 +310,7 @@ func TestUploadsHost(t *testing.T) {
 		kept := strings.SplitAfter(uploadsOf(p), "\n")[0]
 		mark := p.out.Len()
 		p.refused("take-back: NOT taken back: 1 of 2 uploads of "+hash+" names another host\n"+
-			"  "+si.s.URL+"/… answers 404 for "+hash+". Line 2 of "+path+" got its request, and is gone.\n"+
+			"  "+si.s.URL+"/… answers 404 for "+hash+". Line 2 of "+path+", as it was, got its request, and is gone.\n"+
 			"  the delete with the key of line 2 of uploads, at "+stamp(t0)+", to peer, a share whose id starts "+goodHash[:12]+": the host answered 200\n"+
 			"  Each number of a line below is of "+path+" as it is now.\n"+
 			"  line 1 of "+path+" names "+otherHost+". No delete was sent for it, and its key stays.\n", []string{testPass}, "take-back", hash)
@@ -349,7 +349,7 @@ func TestUploadsHost(t *testing.T) {
 		}
 		// With a line that does not read, for the same hash: named, as today.
 		os.WriteFile(path, []byte(uploadsOf(p)+hash+" a line of another form\n"), 0o600)
-		if said := quiet(t, si, p, hash); !strings.HasSuffix(said, "  Lines 2 of "+path+" do not read. One may hold the key of an upload, which no command can use. The person looks at them. A line has five fields, or six: the sixth is its host, as https:// and a name, with no path.\n") {
+		if said := quiet(t, si, p, hash); !strings.HasSuffix(said, "  Line 2 of "+path+" does not read. It may hold the key of an upload, which no command can use. The person looks at it. A line has five fields, or six: the sixth is its host, as https:// and a name, with no path.\n") {
 			t.Fatalf("a line that does not read:\n%s", said)
 		}
 		// The person adds the host on record to the line, by hand: the
@@ -367,7 +367,7 @@ func TestUploadsHost(t *testing.T) {
 			si, p, path := folder(t)
 			onRecord(t, p, hash, sixth, t0)
 			said := quiet(t, si, p, hash)
-			if !strings.HasPrefix(said, "take-back: no upload of "+hash+" is on record in "+path+".") || !strings.Contains(said, "\n  Lines 1 of "+path+" do not read.") {
+			if !strings.HasPrefix(said, "take-back: no upload of "+hash+" is on record in "+path+".") || !strings.Contains(said, "\n  Line 1 of "+path+" does not read.") {
 				t.Fatalf("a sixth field %q:\n%s", sixth, said)
 			}
 		}
@@ -436,7 +436,7 @@ func TestUploadsHost(t *testing.T) {
 		si.hold(hash, six)
 		kept, mark := strings.SplitAfter(uploadsOf(p), "\n")[0], p.out.Len()
 		p.refused("take-back: NOT taken back: 1 of 2 uploads of "+hash+" names no host\n"+
-			"  "+si.s.URL+"/… answers 404 for "+hash+". Line 2 of "+path+" got its request, and is gone.\n", []string{testPass}, "take-back", hash)
+			"  "+si.s.URL+"/… answers 404 for "+hash+". Line 2 of "+path+", as it was, got its request, and is gone.\n", []string{testPass}, "take-back", hash)
 		noHint(t, after(p, mark), hash)
 		if uploadsOf(p) != kept || si.logged("DELETE "+hash+" "+five) != 0 {
 			t.Fatalf("uploads %q, requests %v", uploadsOf(p), si.log)
@@ -460,13 +460,13 @@ func TestUploadsHost(t *testing.T) {
 		si.hold(hash, here...)
 		kept, mark := strings.Join(strings.SplitAfter(uploadsOf(p), "\n")[:4], ""), p.out.Len()
 		p.refused("take-back: NOT taken back: 2 of 6 uploads of "+hash+" name another host, and 2 name no host\n"+
-			"  "+si.s.URL+"/… answers 404 for "+hash+". Lines 5, 6 of "+path+" got their requests, and are gone.\n", []string{testPass}, "take-back", hash)
+			"  "+si.s.URL+"/… answers 404 for "+hash+". Lines 5, 6 of "+path+", as it was, got their requests, and are gone.\n", []string{testPass}, "take-back", hash)
 		said := after(p, mark)
 		for _, want := range []string{
 			// Each line that names another host has its own steps.
-			"\n  line 1 of " + path + " names " + otherHost + ". No delete was sent for it, and its key stays.\n  If the person keeps a folder for that host, they run take-back there.\n",
+			"\n  line 1 of " + path + " names " + otherHost + ". No delete was sent for it, and its key stays.\n  If a folder that the person keeps for that host has this upload on record, they run take-back there.\n",
 			"the person changes the end of line 1 by hand. So too if its port is written in one place and not in the other.\n  To give the line up, the person removes line 1 by hand. Its key is then lost, and nothing takes that upload back.\n" +
-				"  line 2 of " + path + " names https://third.example:8443. No delete was sent for it, and its key stays.\n  If the person keeps a folder for that host, they run take-back there.\n",
+				"  line 2 of " + path + " names https://third.example:8443. No delete was sent for it, and its key stays.\n  If a folder that the person keeps for that host has this upload on record, they run take-back there.\n",
 			"To give the line up, the person removes line 2 by hand.",
 			"No delete was sent for lines 3, 4, which name no host, and their keys stay.\n" +
 				"  Line 3 is of " + stamp(t0.Add(30*time.Hour)) + ". Its 7 days by the host's stated rule end about " + stamp(t0.Add(30*time.Hour+keep)) + ".\n" +
@@ -499,14 +499,14 @@ func TestUploadsHost(t *testing.T) {
 		was := strings.SplitAfter(uploadsOf(p), "\n")
 		mark := p.out.Len()
 		p.refused("take-back: NOT taken back: 1 of 4 uploads of "+hash+" names another host, and 1 names no host\n"+
-			"  "+si.s.URL+"/… answers 404 for "+hash+". Lines 1, 3 of "+path+" got their requests, and are gone.\n", []string{testPass}, "take-back", hash)
+			"  "+si.s.URL+"/… answers 404 for "+hash+". Lines 1, 3 of "+path+", as it was, got their requests, and are gone.\n", []string{testPass}, "take-back", hash)
 		said := after(p, mark)
 		for _, want := range []string{
 			"\n  Each number of a line below is of " + path + " as it is now.\n  line 1 of " + path + " names " + otherHost + ". No delete was sent for it, and its key stays.\n",
 			"the person removes line 1 by hand.",
 			"No delete was sent for line 2, which names no host, and its key stays.\n  Line 2 is of ",
 			"Or the person removes line 2 by hand.",
-			"\n  Lines 3 of " + path + " do not read.",
+			"\n  Line 3 of " + path + " does not read.",
 		} {
 			if !strings.Contains(said, want) {
 				t.Fatalf("the outcome does not say %q:\n%s", want, said)
@@ -693,7 +693,7 @@ func TestHostChanged(t *testing.T) {
 			// keeps the first line, and sends nothing with its key.
 			mark := p.out.Len()
 			p.refused("take-back: NOT taken back: 1 of 2 uploads of "+hash+" names "+names+"\n"+
-				"  "+second.s.URL+"/… answers 404 for "+hash+". Line 2 of "+path+" got its request, and is gone.\n", []string{testPass}, "take-back", hash)
+				"  "+second.s.URL+"/… answers 404 for "+hash+". Line 2 of "+path+", as it was, got its request, and is gone.\n", []string{testPass}, "take-back", hash)
 			said := after(p, mark)
 			if old == strings.Contains(said, "\n  line 1 of "+path+" names "+first.base+". No delete was sent for it, and its key stays.\n") || strings.Contains(said, "\ntaken back") {
 				t.Fatalf("the outcome:\n%s", said)
