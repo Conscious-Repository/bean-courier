@@ -1,8 +1,6 @@
 module github.com/Conscious-Repository/bean-courier/cmd/bean-deliver
 
-go 1.25.0
-
-toolchain go1.27.5
+go 1.27.5
 
 require (
 	github.com/btcsuite/btcd/btcutil v1.1.5

@@ -8,7 +8,7 @@ The design is bean's scope of public pack discovery (bean DECISIONS 369). The bu
 
 ## Install
 
-Requires Go 1.25 or later. Go fetches the toolchain `go1.27.5` that `go.mod` names.
+`go.mod` asks for Go 1.27.5. Go 1.21 or later downloads it for the build. With `GOTOOLCHAIN=local`, an older Go stops. The tag `v0.1.0` asks for Go 1.25, and builds with your own Go.
 
 ```bash
 go install github.com/Conscious-Repository/bean-courier/cmd/bean-packs@v0.1.0
