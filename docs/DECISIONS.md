@@ -414,3 +414,22 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **The audit, one lap.** Three new reviewers on `sonnet`, one for each paragon, read `7adeeab..e6e0577`, each in a clone of its own. Each ran the tests and the changed guards, and tried the tool with made-up input. None found a must-fix.
    - Linus: merge as is. Satoshi and buildtall: merge with changes. Both named the words of rule 2 above. buildtall asked that step 7 say what `-unknown-pack` is. Both are done.
    - **Left, and each is the owner's.** The lock of the flake, when nixpkgs has 1.27.5. A release of the host after that. Tags: `go install ...@latest` gives the mended clients only with a new tag of each. A tag of `cmd/bean-deliver` would take `v0.1.2`, which the scope of the second host gives to its own build.
+
+25. **The clients ask for Go 1.27.5 in their `go` line (2026-12-11).** It narrows 23. A session that the owner started asked for it, with no word from him seen. This pull request is no word for a merge, a tag or a release. bean's DECISIONS 373 makes the same move, and holds the test.
+   - **What was measured.** With a local Go 1.27.4, `go install` of bean's tag `v0.8.11` built with go1.27.4. Its `go.mod` says `go 1.25.0` and `toolchain go1.27.5`. A build in a clone switched to go1.27.5.
+   - Go's documentation says why. `go install pkg@version` runs in no main module, so no `toolchain` line is read. The `go` line is a minimum that Go enforces, and it is read.
+   - A test module served from a file proxy showed it. With `go 1.27.5` alone, `go install` of it switched to go1.27.5 from Go 1.21.0, 1.25.0, 1.26.11 and 1.27.4.
+   - With Go 1.27.4 and `GOTOOLCHAIN=local`, it stopped: `requires go >= 1.27.5 (running go 1.27.4; GOTOOLCHAIN=local)`.
+   - **So 23 said too much.** A new tag of a client with only `toolchain go1.27.5` builds with the person's own Go, if it is 1.25 or later. It does not give the mended build.
+   - **What changes.** `cmd/bean-deliver/go.mod` and `cmd/bean-packs/go.mod` say `go 1.27.5`, with no `toolchain` line. The READMEs say which Go builds each tag. No Go file changes.
+   - **The `go` line also sets the defaults of `GODEBUG`.** `go version -m` of each client named six that differ from Go 1.27. With `go 1.27.5`, it names none.
+   - Two are reached. `tlssecpmlkem`: a client now also offers the hybrid key exchanges `SecP256r1MLKEM768` and `SecP384r1MLKEM1024` in TLS. The host's side picks one.
+   - `urlstrictcolons` refuses a host with a second colon. Each client checks a host line against its own form first, so such a line never reaches Go's parser.
+   - Not reached: `x509sslcertoverrideplatform`, since each client unsets `SSL_CERT_FILE` and `SSL_CERT_DIR` before it dials. Nor `httpservecontentmaxranges`, since a client serves nothing.
+   - Nor `cryptocustomrand`: a search of the clients and their libraries found no call to Go's crypto with a source other than `crypto/rand`. `tracebacklabels` changes only what a crash prints.
+   - **The host's module stays at `go 1.25.0` and `toolchain go1.27.5`.** The flake builds it with `GOTOOLCHAIN=local` and the Go of nixpkgs, 1.27.4. Under that setting a `go 1.27.5` line stops the build, as bean's test shows.
+   - So the line would break the `nix` job until `nixos-unstable` has 1.27.5. The host is built in a clone or with Nix, and not by version. In a clone the `toolchain` line takes effect.
+   - The README said that with `GOTOOLCHAIN=local` the build stops. It does not: Go 1.27.4 built the host with itself. The README now says so.
+   - **What it costs.** A person with Go from 1.21 to 1.27.4 and `GOTOOLCHAIN=auto` downloads go1.27.5 once. With `GOTOOLCHAIN=local`, that person installs Go 1.27.5 or later first.
+   - **Left, and each is the owner's.** The merge, after pull request 9. New tags of `cmd/bean-deliver` and `cmd/bean-packs`: until then `@latest` and `@v0.1.0` build with the person's own Go.
+   - The host's `go` line, when the lock of the flake has Go 1.27.5. The tag of `cmd/bean-deliver` that pull request 9 names, `v0.1.2`, would be the first with the line.

@@ -19,7 +19,7 @@ Every other request gets 403. The state is plain files in one folder. The progra
 
 `bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers through any `bean-courier` host.
 
-Install `bean-deliver` (requires Go 1.25 or later):
+Install `bean-deliver`. It needs Go 1.25 or later. Its tag `v0.1.1` builds with that Go. A later tag asks for Go 1.27.5, which Go downloads:
 
 ```bash
 go install github.com/Conscious-Repository/bean-courier/cmd/bean-deliver@latest
@@ -63,7 +63,7 @@ The values are in `DefaultLimits` in `host.go`. To change one, edit it there and
 CGO_ENABLED=0 go build -trimpath -o bean-courier .
 ```
 
-`go.mod` names Go 1.27.5 as the toolchain. An older Go fetches that one from the network, unless `GOTOOLCHAIN=local` is set. Then it stops.
+`go.mod` names Go 1.27.5 as the toolchain. In a clone, an older Go fetches that one from the network. With `GOTOOLCHAIN=local`, Go 1.25 or later builds with itself, as `nix build` does.
 
 The public statement names what runs. These two commands give the commit and the hash of the build:
 
