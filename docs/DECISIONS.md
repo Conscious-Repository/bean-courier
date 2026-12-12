@@ -441,7 +441,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - `TestHelpFolders` holds the three rules of `help`, and `TestSplit` the order in which a line is sorted.
    - The made-up host now takes a secret that a test sets. A test can change the folder while a prompt waits. One case changes the `host` file at the passphrase: the line then names another host than the one that is dialed, and gets no request.
    - **The guards.** 23 new entries of `tools/guards.py` named `C H`, and two more for words of before (laps two and three). 4 of before are aimed again at text that this cut rewrote. `make guards` takes each out, and its test fails.
-   - **The size.** 207 new lines of Go in the client, with no blank line and no comment. The scope guessed 110 to 170. About 25 are words that changed, and about 50 are the words of the two outcomes.
+   - **The size.** 211 new lines of Go in the client, with no blank line and no comment. The scope guessed 110 to 170. About 25 are words that changed, and about 50 are the words of the two outcomes.
    - **What the tests do not show.** A real second host. A host that a network blocks, and not one that is stopped. A package under a standing permission of bean.
    - **This build stands on entry 23,** the move to Go 1.27.5. Pull request 8 merged on 2026-12-11, on the owner's word, while this was built. Without it `govulncheck` fails on each new commit.
    - **The audit, lap one.** Three new reviewers on `sonnet`, one for each paragon, read `4a016f0..04ff4b2`, each in a clone of its own. Each ran `make check` and the new guards. Satoshi and buildtall wrote tests of their own. All three said merge with changes, and none had a must-fix.
@@ -472,4 +472,14 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Linus: `TestUploadsHost` has 15 groups of cases, and this entry said 14.
    - **Asked for in lap three, and not done.** When the only line of a hash does not read, the first line says that no upload of it is on record. Those are the words of before, and the next line names the line.
    - Satoshi named a number for each line as a sturdier way than its place in the file. That is a change of the format, for another cut.
+   - **The audit, lap four.** Three new reviewers on `sonnet` read `3a11757..4448afd`, which differs from the head of lap three in words only. Linus: merge as is. Satoshi and buildtall: merge with changes. None had a must-fix, for the second lap in a row. So the laps end here.
+   - Each wrote tests of its own. None got a delete sent for a line that does not name the dialed host. None got a line dropped that got no request. Linus and Satoshi took ten guards out by hand between them, and each test failed.
+   - **Changed after lap four, in two documents, and read by no reviewer.** Satoshi: `uploads` is read once, before the passphrase. A line that is added while the prompt waits is not seen, and "taken back" can stand beside it. That is so in the build of before. The README now says what "taken back" speaks for.
+   - The buildtall seat: `docs/PEER.md` said that each upload is on record with its host. It says each new upload now.
+   - **Asked for in lap four, and not done.** The buildtall seat asked for "a name that is not yet used" in the seven texts that say to move the `host` file away. The scope gave them "under another name". With one name used twice, `mv` writes over a kept address, and no key.
+   - It also asked for a next step after a 403 with a line that got no request. The scope leaves that advice out.
+   - Linus asked a third time for one set of steps for several lines at other hosts. The size is past the scope's guess for those words.
+   - **For the owner, with a recommendation for each.** One: a line that does not read and starts with the hash could hold back "taken back". Recommended, as a later cut of a few lines: three laps named it.
+   - Two: "a name that is not yet used" in the seven texts. Recommended: it is seven words, and it keeps an address.
+   - Three: one set of steps for several lines at other hosts, against steps for each line. Recommended to leave: one hash seldom has two such lines.
    - **Left, and each is the owner's.** His word on rule one for an assistant. The merge. The tag `cmd/bean-deliver/v0.1.2`, and notes of the release that say first: take back what you want back before you install it. The second host: its name, its setup and its statement. bean's two documents come after the tag.

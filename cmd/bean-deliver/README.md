@@ -137,6 +137,7 @@ Each line of `uploads` names the host that `send` was about to dial. `take-back`
 
 - Only a 404 to that fetch ends it. Then the lines that got a request go from `uploads`, and no other line.
 - It says `taken back: the host answers 404 for <sha256>` only when every line of that hash that reads is gone. The exit is then 0.
+- That speaks for the lines that it read before the passphrase. It does not see an edit of `uploads` that is made while the prompt waits.
 - Any other answer keeps the keys, and says `NOT taken back`. A 403 there is the host's gate: the address on record may not be current.
 - It never says that the bytes are gone. A 404 is the host's word.
 - **A line that names another host gets no request.** It stays, with its key. The outcome names the line and its host, and the exit is 1.

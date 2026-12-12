@@ -15,7 +15,7 @@ For installation, step-by-step usage, and assistant safety rules, read [cmd/bean
 
 - Repeated connection failures or `403` errors mean the operator may have rotated the secret address. Ask the operator for the current address, move `~/.bean-deliver/host` aside under another name, and run `bean-deliver host` again.
 - A `take-back` that reports `NOT taken back` leaves the upload key on record. Its words say what to do next.
-- Each upload is on record with its host. A `take-back` sends a delete only to the host that an upload names, and only while that host is on record.
+- Each new upload is on record with its host. A `take-back` sends a delete only to the host that an upload names, and only while that host is on record.
 - Read the operator's public statement before sending real health records. It lists who operates the host, what runs on it, and who terminates TLS.
 
 ## What the host keeps, and for how long
