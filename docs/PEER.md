@@ -31,5 +31,6 @@ For installation, step-by-step usage, and assistant safety rules, read [cmd/bean
 - To switch hosts, move `~/.bean-deliver/host` aside under another name, and run `bean-deliver host` with the new address.
 - Keep the old `host` file under that name. A `take-back` at the old host needs that file in its place, or that host's address again.
 - Before you switch, take back at the old host what you want back.
+- An upload that a build before v0.1.2 put on record names no host. This build sends no delete for it. The client's README has the ways under "A line of an earlier build".
 - To use two hosts at once, keep one folder for each. The client's README has the steps under "A second host".
 - If a host goes offline permanently, pending packages on it are lost. Share them again through another host.

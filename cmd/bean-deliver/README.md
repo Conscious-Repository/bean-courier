@@ -141,7 +141,8 @@ Each line of `uploads` names the host that `send` was about to dial. `take-back`
 - It never says that the bytes are gone. A 404 is the host's word.
 - **A line that names another host gets no request.** It stays, with its key. The outcome names the line and its host, and the exit is 1.
 - Run `take-back` in the folder that you keep for that host. Or move the file `host` away under another name, and put that host's file back in its place.
-- With no such file, or after a new secret there, store that host's current address with `bean-deliver host`. Then run `take-back` again, and put this folder's `host` file back.
+- With no such file, or after a new secret there, store that host's current address with `bean-deliver host`. Then run `take-back` again.
+- Then put this folder's `host` file back in the same way. Move the other file away under a name of its own first, so that its address is kept.
 - Run no other command of the client meanwhile: a `send` or a `receive` then goes through that host.
 - **A line that names no host gets no request.** A build before v0.1.2 wrote it, with five fields. It stays, whatever its age, and the exit is 1.
 - The client knows no host for such a line, and guesses none. The outcome prints no host. [A line of an earlier build](#a-line-of-an-earlier-build) has the ways.
@@ -165,7 +166,12 @@ A build before v0.1.2 wrote lines of five fields, with no host. After a change o
 - **One: add the host to the end of the line, after one space.** Then run `take-back` again.
 - Write the host as the first line of its `host` file is: `https://` and a name, with no path. `list` shows a host with `/…` at its end, and that end is no part of the text.
 - That is your own word, and the client cannot check it. A wrong host there brings the old fault back.
-- **Two: the earlier build takes it back,** with that host on record. Its tag is `cmd/bean-deliver/v0.1.1`, so `go install` takes it as `@v0.1.1`.
+- **Two: the earlier build takes it back,** with that host on record. Its tag is `cmd/bean-deliver/v0.1.1`. This installs it, over this build:
+
+```bash
+go install github.com/Conscious-Repository/bean-courier/cmd/bean-deliver@v0.1.1
+```
+
 - That build asks the host on record for each line of five fields, whichever host got the upload.
 - **Three: remove the line by hand.** Its key is then lost. After 7 days from its time, its upload is over by the host's stated rule.
 - The 7 days are a number of the client. A host that keeps longer still holds the upload then.
@@ -270,6 +276,7 @@ bean-deliver -dir <second folder> host
 - An assistant that was not told runs each act in the default folder alone, and nothing fails. The person is then on one host.
 - When the person named two folders, an assistant runs the act once in each, and shows each outcome as printed.
 - It tells the person in which folder the act failed, by the folder's name. It tries no folder again by itself.
+- A `take-back` in a folder that has no upload of that hash on record says so, and exits 1. That is no failure of a host.
 - When the person says to send again, it sends in the folder that failed, and in no other.
 - As before, it runs `send`, `receive` and `take-back` only with a key with no passphrase, when the person asked for that act.
 - Under a standing permission of bean (bean's DECISIONS 370), a package went when one folder says `sent`. An assistant sends in each folder first.

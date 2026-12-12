@@ -423,19 +423,32 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - "taken back" and exit 0 stand only when every line of the hash that reads is gone. With no line that gets a request, it stops before the passphrase.
    - When some line got no request, the outcome has no hint to try the same command again. It also leaves out the advice of a 403 to move `host` away.
    - **One folder stays one host.** A person with two hosts keeps two folders, by four lines of the README. Several hosts in one folder wait, with a list of a person's servers (kind 10063). The host's program does not change, and nothing on the wire does.
-   - **Two readings are the author's, and the owner has not read them.** Both are in section 8 of the scope. He can take another way, and the build then changes.
-   - One, under his decision 2: a line with no host gets no request at all, whether the host changed or not. His words, by report, let such a take-back go on while the host has not changed. The folder holds no fact that says whether it changed.
+   - **A line with no host gets no request at all,** whether the host changed or not. That was the author's reading under his decision 2, one step past his words. The folder holds no fact that says whether the host changed.
+   - He accepted it on 2026-12-11, by the report of the session that wrote the scope. He was asked: "Accept that take-back refuses every old upload line that names no host?" He answered: "Yes, accept".
    - So every line of a folder of today stays until the person adds a host to it by hand, or removes it. The earlier build still takes such a line back.
-   - Two, under his decision 7: rule one for an assistant grew. An assistant edits no file of a client's folder, names no host to write, and runs no other build.
+   - **One rule is still his to confirm.** Under his decision 7, rule one for an assistant grew after his pick. An assistant edits no file of a client's folder, names no host to write, and runs no other build. The text is built as the scope has it.
    - **`list`** shows the host of each upload, and "with no host" for a line of five fields. It counts the time left by hash and host. It no longer says that a take-back clears a line on a 404.
    - **Words.** The end of `send`'s sentence before the take-back command is one text, in its six places. It keeps "an earlier send's too", since that still holds for the lines that name this host. Seven texts that say to move the `host` file away gain "under another name". `help` has the three rules.
    - **Where the words leave the scope's two examples.** The outcome also shows the answer to each delete, as a take-back did before. The line for a line with no host says "which names no host". Both outcomes end with one line on an edit of `uploads`.
-   - The end of the 7 days is counted as `list` counts it, from the time of the line. It is not rounded up to an hour, as the scope's example was.
-   - With more than one line of a kind, the words name the lines by their numbers, and speak of "that line" or "a line". The scope had no example of that.
+   - The end of the 7 days is counted as `list` counts it: from the latest line of the hash that names no host. It is not rounded up to an hour, as the scope's example was.
+   - Each line that names another host has its own steps, under its own number. Lines with no host share one set of steps, and several are "such a line". The scope had no example of either.
+   - After a 403 with a line that got no request, the first line still says that the address on record may not be current. It gives no advice to move `host` away, as the scope asks.
+   - Two long sentences of the scope's examples are each two sentences now. The step that puts this folder's `host` file back says "in the same way".
    - **An earlier build does not read a line of six fields.** It keeps it, and its `list` exits 1. The README says how to go back, and what to do before v0.1.2 is installed.
    - **The tests,** in `make check`. `TestTwoHosts` is the path with two hosts and two folders, once for each kind of key, with the first host stopped. `TestUploadsHost` has 14 groups of cases against a made-up host that logs each request. `TestHostChanged` is the path of the fault, with a first line of six fields and of five.
+   - `TestHelpFolders` holds the three rules of `help`, and `TestSplit` the order in which a line is sorted.
    - The made-up host now takes a secret that a test sets. A test can change the folder while a prompt waits. One case changes the `host` file at the passphrase: the line then names another host than the one that is dialed, and gets no request.
-   - **The guards.** 17 new entries of `tools/guards.py`, each named `C H`, and 4 of before aimed again at text that this cut rewrote. `make guards` takes each out, and its test fails.
+   - **The guards.** 22 new entries of `tools/guards.py`, each named `C H`, and 4 of before aimed again at text that this cut rewrote. `make guards` takes each out, and its test fails.
+   - **The size.** 188 new lines of Go in the client, with no blank line and no comment. The scope guessed 110 to 170. About 25 are words that changed, and about 50 are the words of the two outcomes.
    - **What the tests do not show.** A real second host. A host that a network blocks, and not one that is stopped. A package under a standing permission of bean.
-   - **This pull request stands on pull request 8,** the move to Go 1.27.5 (entry 23). Without it `govulncheck` fails on each new commit. Pull request 8 merges first, or this one carries its two commits.
-   - **Left, and each is the owner's.** His word on the two readings. The merge. The tag `cmd/bean-deliver/v0.1.2`, and notes of the release that say first: take back what you want back before you install it. The second host: its name, its setup and its statement. bean's two documents come after the tag.
+   - **This build stands on entry 23,** the move to Go 1.27.5. Pull request 8 merged on 2026-12-11, on the owner's word, while this was built. Without it `govulncheck` fails on each new commit.
+   - **The audit, lap one.** Three new reviewers on `sonnet`, one for each paragon, read `4a016f0..04ff4b2`, each in a clone of its own. Each ran `make check` and the new guards. Satoshi and buildtall wrote tests of their own. All three said merge with changes, and none had a must-fix.
+   - None got a delete sent for a line that does not name the dialed host, or a line dropped that got no request.
+   - Linus: the size is past the guess. The refusal with no request was written twice, and `split` leaned on the order of its cases. Both are mended, and `TestSplit` holds the order.
+   - Satoshi: the end of the 7 days of a line with no host was counted from its own time, where `list` counts from the latest. It is mended, with a guard.
+   - buildtall: no test held the three rules of `help`. `TestHelpFolders` and four guards hold them now. Steps for two lines at two hosts had no one host to mean: each line has its own steps now.
+   - buildtall also asked for the 403 sentence above, and for a whole install line for v0.1.1. It asked for a word in `docs/PEER.md` on a line of an earlier build. Each is done.
+   - **Asked for in lap one, and not done.** Satoshi: "taken back" can stand while a line of that hash that does not read is left. The scope keeps that: such a line is named, and changes no exit. The README lists it as a way to a false "taken back".
+   - Linus asked to merge the steps of the two kinds of line, and to drop the end of the 7 days. The scope's lap ten asked for both as they are.
+   - buildtall asked for a next step when the host on record answers 200 and another line stays. The scope cut the hint to try the same command again. The last line says to run `take-back` again after each edit.
+   - **Left, and each is the owner's.** His word on rule one for an assistant. The merge. The tag `cmd/bean-deliver/v0.1.2`, and notes of the release that say first: take back what you want back before you install it. The second host: its name, its setup and its statement. bean's two documents come after the tag.

@@ -292,8 +292,8 @@ func TestUploadsHost(t *testing.T) {
 			"  If the person keeps a folder for that host, they run take-back there.\n" +
 			"  Else they move " + filepath.Join(p.dir, hostFile) + " away under another name, and put that host's file back in its place.\n" +
 			"  With no such file, or after a new secret there, they store its current address with bean-deliver host.\n" +
-			"  Then they run take-back again, and put this folder's host file back. They run no other command meanwhile.\n" +
-			"  If that server only has a new name, or its port is written in one place and not in the other, the person changes the end of line 1 by hand.\n" +
+			"  Then they run take-back again, and put this folder's host file back in the same way. They run no other command meanwhile.\n" +
+			"  If that server only has a new name, the person changes the end of line 1 by hand. So too if its port is written in one place and not in the other.\n" +
 			"  To give the line up, the person removes line 1 by hand. Its key is then lost, and nothing takes that upload back.\n" +
 			"  The person runs no command of the client during an edit of uploads. After each edit they run take-back again: the numbers of the lines change.\n"
 		if said != want {
@@ -327,7 +327,7 @@ func TestUploadsHost(t *testing.T) {
 			"  This build sends a delete only to the host that a line names, and it guesses none. No delete was sent for line 1, which names no host, and its key stays.\n" +
 			"  Line 1 is of " + stamp(t0) + ". By the host's stated rule of 7 days, its upload ends about " + stamp(t0.Add(keep)) + ".\n" +
 			"  The person who knows where line 1 was sent adds that host to the end of the line, after one space.\n" +
-			"  A host is written as the first line of its host file is: https:// and a name, with no path and no /… at its end.\n" +
+			"  A host is written as the first line of its host file is: https:// and a name. It has no path, and no /… at its end.\n" +
 			"  The host on record now may not be that host: the host of a folder can change. Then they run take-back again.\n" +
 			"  Or the build before this one, v0.1.1, takes it back, with that host on record.\n" +
 			"  Or the person removes line 1 by hand. Its key is then lost. Before its 7 days are over, nothing then takes that upload back.\n" +
@@ -412,7 +412,7 @@ func TestUploadsHost(t *testing.T) {
 		gate := func(w http.ResponseWriter, r *http.Request) bool { playAnswer(t, w, "gate-403"); return true }
 		si.hook["GET"], si.hook["DELETE"] = gate, gate
 		was, mark := uploadsOf(p), p.out.Len()
-		p.refused("take-back: NOT taken back: the host answered 403 (it said: not this address, ask the operator for the current one)\n"+
+		p.refused("take-back: NOT taken back: the host answered 403 (it said: not this address, ask the operator for the current one). The address on record may not be current\n"+
 			"  the delete with the key of line 2 of uploads", []string{testPass}, "take-back", hash)
 		noHint(t, after(p, mark), hash)
 		if !strings.Contains(after(p, mark), "\n  The keys of its uploads stay in "+path+".\n  This build sends a delete only") || uploadsOf(p) != was {
@@ -444,8 +444,13 @@ func TestUploadsHost(t *testing.T) {
 	t.Run("lines of each kind, two of each", func(t *testing.T) {
 		si, p, path := folder(t)
 		var here []string
-		for _, h := range []string{otherHost, "https://third.example:8443", "", "", si.s.URL, si.s.URL} {
-			pk := onRecord(t, p, hash, h, t0)
+		for i, h := range []string{otherHost, "https://third.example:8443", "", "", si.s.URL, si.s.URL} {
+			at := t0
+			if i == 2 {
+				// The first line with no host is 30 hours later.
+				at = t0.Add(30 * time.Hour)
+			}
+			pk := onRecord(t, p, hash, h, at)
 			if h == si.s.URL {
 				here = append(here, pk)
 			}
@@ -456,17 +461,23 @@ func TestUploadsHost(t *testing.T) {
 			"  "+si.s.URL+"/… answers 404 for "+hash+". Lines 5, 6 of "+path+" got their requests, and are gone.\n", []string{testPass}, "take-back", hash)
 		said := after(p, mark)
 		for _, want := range []string{
-			"\n  line 1 of " + path + " names " + otherHost + ". No delete was sent for it, and its key stays.\n" +
-				"  line 2 of " + path + " names https://third.example:8443. No delete was sent for it, and its key stays.\n" +
-				"  The next lines hold for each of lines 1, 2, with the host that it names.\n",
-			"the person changes the end of that line by hand.\n  To give the line up, the person removes that line by hand.",
-			"No delete was sent for lines 3, 4, which name no host, and their keys stay.\n  Line 3 is of " + stamp(t0) + ".",
-			"\n  The person who knows where a line was sent adds that host to the end of the line, after one space.\n",
-			"\n  Or the person removes a line by hand. Its key is then lost. Before a line's 7 days are over, nothing then takes that upload back.\n",
+			// Each line that names another host has its own steps.
+			"\n  line 1 of " + path + " names " + otherHost + ". No delete was sent for it, and its key stays.\n  If the person keeps a folder for that host, they run take-back there.\n",
+			"the person changes the end of line 1 by hand. So too if its port is written in one place and not in the other.\n  To give the line up, the person removes line 1 by hand. Its key is then lost, and nothing takes that upload back.\n" +
+				"  line 2 of " + path + " names https://third.example:8443. No delete was sent for it, and its key stays.\n  If the person keeps a folder for that host, they run take-back there.\n",
+			"To give the line up, the person removes line 2 by hand.",
+			"No delete was sent for lines 3, 4, which name no host, and their keys stay.\n" +
+				"  Line 3 is of " + stamp(t0.Add(30*time.Hour)) + ". By the host's stated rule of 7 days, its upload ends about " + stamp(t0.Add(30*time.Hour+keep)) + ".\n" +
+				"  Line 4 is of " + stamp(t0) + ". By the host's stated rule of 7 days, its upload ends about " + stamp(t0.Add(30*time.Hour+keep)) + ", counted from the latest of these lines.\n" +
+				"  The person who knows where such a line was sent adds that host to the end of the line, after one space.\n",
+			"\n  Or the person removes such a line by hand. Its key is then lost. Before its 7 days are over, nothing then takes that upload back.\n",
 		} {
 			if !strings.Contains(said, want) {
 				t.Fatalf("the outcome does not say %q:\n%s", want, said)
 			}
+		}
+		if strings.Count(said, "The person runs no command of the client during an edit of uploads.") != 1 {
+			t.Fatalf("the outcome:\n%s", said)
 		}
 		noHint(t, said, hash)
 		if uploadsOf(p) != kept || si.logged("DELETE") != 2 {
@@ -575,6 +586,30 @@ func TestUploadsHost(t *testing.T) {
 	})
 }
 
+// TestHelpFolders holds the three rules that help gained with a second
+// host: the person makes each folder, -dir only for a folder that the
+// person named, and each act once in each folder.
+func TestHelpFolders(t *testing.T) {
+	p := newPerson(t)
+	p.must(nil, "help")
+	for _, want := range []string{
+		"- The person makes each folder of the client, and runs host in it.\n  Never copy, move, remove or edit a file of a client's folder.\n",
+		"  Never tell the person which host to write on a line of uploads: show the words of take-back as printed.\n",
+		"  Never install or run another build of the client.\n",
+		"- Pass -dir only for a folder that the person named.",
+		"The person may keep more than one folder, one for each host. Ask which, and guess none.\n",
+		"- When the person named two folders, run the act once in each, and show each outcome as printed.\n  Try no folder again by yourself.",
+		"take-back sends a delete only for a line that names the host on record.",
+	} {
+		if !strings.Contains(p.out.String(), want) {
+			t.Fatalf("help does not say %q:\n%s", want, p.out.String())
+		}
+	}
+	if strings.Contains(p.out.String(), "uploads does not record the host") {
+		t.Fatalf("help still says that uploads records no host:\n%s", p.out.String())
+	}
+}
+
 // TestHostChanged is the path of a changed host, after the mend (test 3
 // of the gate). One folder, and the host changed between two sends, as
 // docs/PEER.md says to switch. The first host is this repository's
@@ -657,5 +692,17 @@ func TestHostChanged(t *testing.T) {
 				t.Fatalf("the first host answers %d, uploads %q, the second host got %v:\n%s", st, uploadsOf(p), second.log, after(p, mark))
 			}
 		})
+	}
+}
+
+// TestSplit holds that a line that names no host is never a line at the
+// host on record, also if that host were empty.
+func TestSplit(t *testing.T) {
+	here, there, none := split([]upload{{n: 1}, {n: 2, host: otherHost}, {n: 3, host: "https://here.example"}}, "https://here.example")
+	if len(here) != 1 || here[0].n != 3 || len(there) != 1 || there[0].n != 2 || len(none) != 1 || none[0].n != 1 {
+		t.Fatalf("split: here %v, there %v, none %v", here, there, none)
+	}
+	if here, _, none = split([]upload{{n: 1}}, ""); len(here) != 0 || len(none) != 1 {
+		t.Fatalf("split with no host on record: here %v, none %v", here, none)
 	}
 }
