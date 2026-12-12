@@ -433,7 +433,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The end of the 7 days is counted as `list` counts it: from the latest line of the hash that names no host. It is not rounded up to an hour, as the scope's example was.
    - Each line that names another host has its own steps, under its own number. Lines with no host share one set of steps, and several are "such a line". The scope had no example of either.
    - After a 403 with a line that got no request, the first line still says that the address on record may not be current. It gives no advice to move `host` away, as the scope asks.
-   - Two long sentences of the scope's examples are each two sentences now. The step that puts this folder's `host` file back says first to move the other file away under a name of its own.
+   - Two long sentences of the scope's examples are each two sentences now. The step that puts this folder's `host` file back says first to move the other file away, under a name that is not yet used.
    - The time of a line with no host is given as "its 7 days by the host's stated rule". It claims nothing of the upload: a later line at the same host can keep the blob longer.
    - When a line went and another stays, one line says that each number below is of `uploads` as it is now.
    - **An earlier build does not read a line of six fields.** It keeps it, and its `list` exits 1. The README says how to go back, and what to do before v0.1.2 is installed.
