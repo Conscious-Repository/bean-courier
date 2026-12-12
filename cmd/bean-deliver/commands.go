@@ -122,7 +122,7 @@ func cmdHost(e *env, args []string) error {
 	}
 	defer unlock()
 	if _, err := os.Lstat(e.path(hostFile)); err == nil {
-		return fmt.Errorf("there is a host on record in %s. To replace it, the person moves that file away, then runs bean-deliver host again, at their own terminal. Nothing was changed", e.path(hostFile))
+		return fmt.Errorf("there is a host on record in %s. To replace it, the person moves that file away under another name, then runs bean-deliver host again, at their own terminal. Nothing was changed", e.path(hostFile))
 	}
 	line, err := e.askFor("Paste the host's address, the wss:// line or the https:// line that the operator gave, then Enter. Nothing shows as you paste:", true)
 	if err != nil {

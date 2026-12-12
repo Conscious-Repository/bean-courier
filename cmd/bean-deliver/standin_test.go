@@ -43,10 +43,11 @@ type standIn struct {
 	hook   map[string]func(w http.ResponseWriter, r *http.Request) bool
 	ok     []any  // the OK of an EVENT, after its id: true and "" when nil
 	req    []byte // the last REQ, as the client sent it
+	secret string // the segment that opens the gate: a test may set a new one
 }
 
 func newStandIn(t *testing.T) *standIn {
-	si := &standIn{t: t, blobs: map[string][]byte{}, keys: map[string][]string{}, answer: map[string]string{}, hook: map[string]func(http.ResponseWriter, *http.Request) bool{}}
+	si := &standIn{t: t, secret: madeUpSecret, blobs: map[string][]byte{}, keys: map[string][]string{}, answer: map[string]string{}, hook: map[string]func(http.ResponseWriter, *http.Request) bool{}}
 	si.s = httptest.NewTLSServer(http.HandlerFunc(si.serve))
 	t.Cleanup(si.s.Close)
 	return si
@@ -59,7 +60,26 @@ func (si *standIn) roots() *x509.CertPool {
 }
 
 // address is the line that the operator gives.
-func (si *standIn) address() string { return si.s.URL + "/" + madeUpSecret }
+func (si *standIn) address() string { return si.s.URL + "/" + si.secret }
+
+// rootsOf is one set of roots for the certificates of several stand-ins,
+// for a person who dials more than one.
+func rootsOf(sis ...*standIn) *x509.CertPool {
+	p := x509.NewCertPool()
+	for _, si := range sis {
+		p.AddCert(si.s.Certificate())
+	}
+	return p
+}
+
+// hold makes the stand-in hold a blob under a hash, for the public halves
+// of the keys that uploaded it.
+func (si *standIn) hold(hash string, pubs ...string) {
+	si.mu.Lock()
+	defer si.mu.Unlock()
+	si.blobs[hash] = []byte("made-up bytes")
+	si.keys[hash] = pubs
+}
 
 func (si *standIn) logged(prefix string) int {
 	si.mu.Lock()
@@ -80,7 +100,7 @@ func (si *standIn) note(s string) {
 }
 
 func (si *standIn) serve(w http.ResponseWriter, r *http.Request) {
-	rest, ok := strings.CutPrefix(r.URL.Path, "/"+madeUpSecret)
+	rest, ok := strings.CutPrefix(r.URL.Path, "/"+si.secret)
 	if !ok {
 		w.WriteHeader(http.StatusForbidden)
 		return

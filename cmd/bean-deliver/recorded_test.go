@@ -42,7 +42,7 @@ func TestRecordedRelay(t *testing.T) {
 		{"big.frames", "", "receive: the relay sent a message past 64 KiB. Nothing was fetched"},
 		{"over.frames", "", "receive: the relay sent more than the 1000 notices that one answer holds. Nothing was fetched"},
 		{"three-members.frames", "", "receive: the relay sent a message that is not of its form. Nothing was fetched"},
-		{"", "gate-403", "receive: the relay answered 403 at the upgrade (it said: not this address, ask the operator for the current one). The address on record is not current, or was pasted wrong. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal. Nothing was fetched"},
+		{"", "gate-403", "receive: the relay answered 403 at the upgrade (it said: not this address, ask the operator for the current one). The address on record is not current, or was pasted wrong. The person asks the operator for the current one, moves the file host away under another name, and runs bean-deliver host at their own terminal. Nothing was fetched"},
 		{"", "busy-503", "receive: the relay answered 503 at the upgrade (it said: the host has too many connections, try again later). Try again later. Nothing was fetched"},
 	} {
 		p, si, out := inbox(t, c.frames)

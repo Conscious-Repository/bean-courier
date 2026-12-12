@@ -17,7 +17,7 @@ const (
 	pubFile     = "delivery.pub"       // its public half, 64 hex digits
 	hostFile    = "host"               // a clear line, and the address sealed
 	contactsDir = "contacts"           // contacts/<name>: a clear line, and the pin sealed
-	uploadsFile = "uploads"            // hash, share id, contact, upload key, time
+	uploadsFile = "uploads"            // hash, share id, contact, upload key, time, host
 	seenWraps   = "seen-wraps"         // id, expiration, time added
 	seenShares  = "seen-shares"        // contact, share id, hash, time
 	lockFile    = "lock"               // held while a mutating command runs
@@ -89,7 +89,7 @@ func (e *env) needHost(verb string) error {
 	// Its form, before any prompt. The sealed line opens only with the
 	// key, after the passphrase.
 	if hostName(e) == "" {
-		return fmt.Errorf("the host file %s does not read as two lines, the first the host's name. The person moves it away, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), verb)
+		return fmt.Errorf("the host file %s does not read as two lines, the first the host's name. The person moves it away under another name, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), verb)
 	}
 	return nil
 }
@@ -162,7 +162,7 @@ func (e *env) readLines(name, then string) ([]string, error) {
 	case errors.Is(err, errNoEnd) && name == uploadsFile:
 		// An editor can drop the end of a whole line, and that line may
 		// hold the only key that deletes an upload.
-		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. The person looks at that line. If it has its five fields, they add a line end. They remove it only if it is cut short, and its key is then lost. %s", path, then)
+		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. The person looks at that line. If it has its five or six fields, they add a line end. They remove it only if it is cut short, and its key is then lost. %s", path, then)
 	case errors.Is(err, errNoEnd):
 		return nil, fmt.Errorf("%s does not read as whole lines: its last line has no end. The person removes that last line. %s", path, then)
 	case errors.Is(err, errTooLong):

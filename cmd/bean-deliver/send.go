@@ -93,7 +93,9 @@ func cmdSend(e *env, args []string) error {
 	if len(up) != 64 {
 		return errors.New("the random source failed. Nothing was sent")
 	}
-	line := fmt.Sprintf("%s %s %s %s %d", n.sha256, n.share, name, up, now.Unix())
+	// The line names the host that is about to be dialed, in clear: a
+	// take-back sends a delete only there (DECISIONS 24).
+	line := fmt.Sprintf("%s %s %s %s %d %s", n.sha256, n.share, name, up, now.Unix(), a.base)
 	if err := appendLine(e.path(uploadsFile), line); err != nil {
 		return fmt.Errorf("%s could not be written. Nothing was sent", e.path(uploadsFile))
 	}
@@ -112,7 +114,7 @@ func cmdSend(e *env, args []string) error {
 		if errors.As(err, &u) {
 			return more{fmt.Errorf("the notice went out, and then: %s. Whether the relay holds it is not known", err), append([]string{
 				"The package is on the host, and the key of its upload stays in " + e.path(uploadsFile) + ".",
-				"If your contact gets nothing, this takes back each upload of that hash, an earlier send's too:",
+				"If your contact gets nothing, this takes back " + eachUpload,
 			}, e.takeBackLine(n.sha256)...)}
 		}
 		// S13
@@ -124,13 +126,18 @@ func cmdSend(e *env, args []string) error {
 	// client's own count: the host is not asked.
 	e.p.line("  by the host's stated rule of 7 days, it deletes the package about %s. The host was not asked.", stamp(now.Add(keep)))
 	e.p.line("  the notice expires at %s", stamp(time.Unix(exp, 0)))
-	e.p.line("  The key of this upload is kept in %s. This takes back each upload of that hash, an earlier send's too:", e.path(uploadsFile))
+	e.p.line("  The key of this upload is kept in %s. This takes back %s", e.path(uploadsFile), eachUpload)
 	for _, l := range e.takeBackLine(n.sha256) {
 		e.p.line("  %s", l)
 	}
 	e.p.line("  Tell %s the share id by another way than the host.", name)
 	return nil
 }
+
+// eachUpload is the end of the sentence before each take-back command
+// that send prints. A take-back sends a delete only for a line of uploads
+// that names the host on record (DECISIONS 24).
+const eachUpload = "each upload of that hash that names this host, an earlier send's too:"
 
 // failedUpload is S11. A request that never went out leaves nothing on
 // the host, so its line goes. Else the host is asked for the hash. Only a
@@ -140,7 +147,7 @@ func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, 
 	gone := func(why string) error {
 		if dropLine(e.path(uploadsFile), line) != nil {
 			return more{fmt.Errorf("the host did not take the package: %s. Nothing was sent", why), append([]string{
-				"Its line in " + e.path(uploadsFile) + " could not be removed. This tries to take back each upload of that hash, an earlier send's too:",
+				"Its line in " + e.path(uploadsFile) + " could not be removed. This tries to take back " + eachUpload,
 			}, e.takeBackLine(n.sha256)...)}
 		}
 		return fmt.Errorf("the host did not take the package: %s. Nothing was sent", why)
@@ -156,11 +163,11 @@ func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, 
 		return gone(err.Error())
 	case 200:
 		return more{fmt.Errorf("the upload did not end well (%s), and the host serves %s, perhaps from an earlier upload. Nothing was sent to the relay", err, n.sha256), append([]string{
-			"The key of the upload stays in " + e.path(uploadsFile) + ". This takes back each upload of that hash, an earlier send's too:",
+			"The key of the upload stays in " + e.path(uploadsFile) + ". This takes back " + eachUpload,
 		}, e.takeBackLine(n.sha256)...)}
 	}
 	return more{fmt.Errorf("the upload did not end well (%s), and the host answered %s to a fetch, so what it holds is not known. Nothing was sent to the relay", err, answered(got)), append([]string{
-		"The key of the upload stays in " + e.path(uploadsFile) + ". Once the host answers 200 or 404, this takes back each upload of that hash, an earlier send's too:",
+		"The key of the upload stays in " + e.path(uploadsFile) + ". Once the host answers 200 or 404, this takes back " + eachUpload,
 	}, e.takeBackLine(n.sha256)...)}
 }
 
@@ -177,7 +184,7 @@ func (e *env) undo(ctx context.Context, l *link, hash, line, why string) error {
 	}
 	return more{errors.New(why), append([]string{
 		fmt.Sprintf("This upload was not taken back: the host answers %s for %s. The key of the upload stays in %s.", answered(st), hash, e.path(uploadsFile)),
-		"The host may also serve it for an earlier upload of the same file. This takes back each upload of that hash, an earlier send's too:",
+		"The host may also serve it for an earlier upload of the same file. This takes back " + eachUpload,
 	}, e.takeBackLine(hash)...)}
 }
 

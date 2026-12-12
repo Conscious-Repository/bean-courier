@@ -32,7 +32,7 @@ func TestTornUploadsWords(t *testing.T) {
 	p.must([]string{testPass, testPass}, "init")
 	os.WriteFile(filepath.Join(p.dir, uploadsFile), []byte("abc def"), 0o600)
 	p.refused("list: 1 thing on record does not read", nil, "list")
-	if !strings.Contains(p.out.String(), "The person looks at that line. If it has its five fields, they add a line end. They remove it only if it is cut short, and its key is then lost. Its lines are not shown\n") {
+	if !strings.Contains(p.out.String(), "The person looks at that line. If it has its five or six fields, they add a line end. They remove it only if it is cut short, and its key is then lost. Its lines are not shown\n") {
 		t.Fatalf("list:\n%s", p.out.String())
 	}
 }
@@ -117,7 +117,7 @@ func TestTakeBackNamesLines(t *testing.T) {
 	path := filepath.Join(p.dir, uploadsFile)
 	os.WriteFile(path, []byte(uploadsOf(p)+"a line of another form\n"), 0o600)
 	p.must([]string{testPass}, "take-back", hash)
-	if !strings.Contains(p.out.String(), "taken back: the host answers 404 for "+hash) || !strings.Contains(p.out.String(), "  Lines 2 of "+path+" do not read.") {
+	if !strings.Contains(p.out.String(), "taken back: the host answers 404 for "+hash) || !strings.Contains(p.out.String(), "  Line 1 of "+path+" does not read.") {
 		t.Fatalf("take-back:\n%s", p.out.String())
 	}
 }

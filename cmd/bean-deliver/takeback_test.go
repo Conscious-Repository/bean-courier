@@ -63,7 +63,7 @@ func TestTakeBack(t *testing.T) {
 	delete(si.hook, "DELETE")
 	si.hook["GET"] = func(w http.ResponseWriter, r *http.Request) bool { playAnswer(t, w, "gate-403"); return true }
 	si.hook["DELETE"] = si.hook["GET"]
-	p.refused("take-back: NOT taken back: the host answered 403 (it said: not this address, ask the operator for the current one). The address on record may not be current. The person asks the operator for the current one, moves the file host away, and runs bean-deliver host at their own terminal\n", []string{testPass}, "take-back", hash)
+	p.refused("take-back: NOT taken back: the host answered 403 (it said: not this address, ask the operator for the current one). The address on record may not be current. The person asks the operator for the current one, moves the file host away under another name, and runs bean-deliver host at their own terminal\n", []string{testPass}, "take-back", hash)
 	if uploadsOf(p) != was {
 		t.Fatalf("uploads changed: %q", uploadsOf(p))
 	}

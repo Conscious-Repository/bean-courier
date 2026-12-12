@@ -2,7 +2,9 @@
 
 `bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It uploads a sealed package to a `bean-courier` blob store and sends an encrypted notice over the courier relay. It never runs `bean` and never opens a package.
 
-For real health records, both peers should run `bean` 0.8.9 or later with passphrase-protected reader key files, and read the courier operator's public statement. Audited in entries 19 and 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
+For real health records, both peers should run `bean` 0.8.9 or later with passphrase-protected reader key files, and read the courier operator's public statement. Audited in entries 19, 20 and 24 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
+
+If you have a build before v0.1.2, read [A line of an earlier build](#a-line-of-an-earlier-build) before you install this one.
 
 ## Install
 
@@ -62,13 +64,13 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 |---|---|---|
 | `init` | makes the delivery key, and asks twice for its passphrase | yes |
 | `init -plain` | makes a delivery key with no passphrase, after you type the word `plain`. It is your choice, and an assistant never makes it | yes |
-| `host` | reads the host's address at a prompt with no echo, and stores it sealed. It writes over no host on record: to replace one, move the file `host` away first | yes |
+| `host` | reads the host's address at a prompt with no echo, and stores it sealed. It writes over no host on record: to replace one, move the file `host` away under another name first | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
 | `send <name> <package> <share id>` | uploads the package, reads it back, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes, but not with a key of `init -plain` |
 | `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first and no `..` part, since the printed command holds it. Or go into the folder, and name it as a dot | as `send` |
-| `take-back <sha256>` | deletes a package of your own from the host, with the key of each upload of it on record | as `send` |
-| `list` | shows the kind of key, the host's name, the contacts, the uploads with their time left, the shares seen, and the build's commit. It exits 1 when a thing on record does not read | no |
+| `take-back <sha256>` | deletes a package of your own from the host on record, with the key of each upload of it that names that host | as `send` |
+| `list` | shows the kind of key, the host's name, the contacts, the uploads with their host and time left, the shares seen, and the build's commit. It exits 1 when a thing on record does not read | no |
 | `help` | prints the rules for an assistant | no |
 
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it. After the command it is refused.
@@ -87,7 +89,8 @@ Each refusal before the upload says that nothing was sent. Each comes before any
 - `receive` and `contact add` check the form of each pin, so one damaged pin stops them until the person puts it right.
 - Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
 
-- The upload's own key goes into `uploads`, synced, before the upload.
+- The upload's own key goes into `uploads`, synced, before the upload. Its line names the host that `send` is about to dial.
+- That host says where the send went. It does not say that the upload arrived.
 - `send` reads `uploads` whole before any prompt, and refuses a torn file. A new line would join its last line, and hide a key.
 - An upload that never reached the host takes its line out again. So does one that the host answered, if the host then answers 404 for the hash.
 - With any other answer to that fetch, or none, the line stays: it holds the only key that takes the package back.
@@ -95,7 +98,7 @@ Each refusal before the upload says that nothing was sent. Each comes before any
 - After the upload `send` reads the package back by its hash. Other bytes, or a relay that refuses the notice, make it take that one upload back, with its own key.
 - If the notice went out and no answer came, the relay may hold it. The line stays, and `send` says that the delivery is not known.
 - Each failure that leaves a line in `uploads` prints `bean-deliver take-back <sha256>`. With a folder named by `-dir`, the line holds it, if its name is safe to copy.
-- That command takes back each upload of that hash on record, an earlier send's too, and the words say so.
+- That command takes back each upload of that hash that names this host, an earlier send's too, and the words say so.
 - At its end, `send` prints when the host deletes the package by its stated rule of 7 days, and when the notice expires. The host is not asked. The two lie within an hour of each other, in either order.
 
 ### receive
@@ -130,16 +133,63 @@ The share or reply id comes from the sender by another way than the host. A fetc
 
 ### take-back
 
-`take-back` sends a delete for each upload of that hash in `uploads`, each signed with its own key. It shows what the host answered to each, then fetches the hash.
+Each line of `uploads` names the host that `send` was about to dial. `take-back` sends a delete only for a line of that hash that names the host on record. Each delete is signed with the key of its line. It shows what the host answered to each, then fetches the hash.
 
-- Only a 404 to that fetch ends it. Then the lines of that hash go from `uploads`, and it says `taken back: the host answers 404 for <sha256>`.
+- Only a 404 to that fetch ends it. Then the lines that got a request go from `uploads`, and no other line.
+- It says `taken back: the host answers 404 for <sha256>` only when every line of that hash that reads is gone. The exit is then 0.
+- That speaks for the lines that it read before the passphrase. It does not see an edit of `uploads` that is made while the prompt waits.
 - Any other answer keeps the keys, and says `NOT taken back`. A 403 there is the host's gate: the address on record may not be current.
 - It never says that the bytes are gone. A 404 is the host's word.
-- It asks the host on record now. `uploads` does not record the host, so after a change of host a 404 says nothing of the old one.
+- **A line that names another host gets no request.** It stays, with its key. The outcome names the line and its host, and the exit is 1.
+- If a folder that you keep for that host has the upload on record, run `take-back` there. A second folder made by the lines below has only its own uploads.
+- Else move the file `host` away under another name, and put that host's file back in its place.
+- With no such file, or after a new secret there, store that host's current address with `bean-deliver host`. Then run `take-back` again.
+- Then move that file away under a name that is not yet used, so that no address is lost. Put this folder's `host` file back.
+- Run no other command of the client meanwhile: a `send` or a `receive` then goes through that host.
+- **A line that names no host gets no request.** A build before v0.1.2 wrote it, with five fields. It stays, whatever its age, and the exit is 1.
+- The client knows no host for such a line, and guesses none. The outcome prints no host. [A line of an earlier build](#a-line-of-an-earlier-build) has the ways.
+- With no line that gets a request, `take-back` stops before the passphrase, and sends nothing.
+- When some line got no request, the outcome has no hint to run the same command again as it is.
+- When a line goes and another stays, the lines after the one that went move up. The outcome names each line that stays by its number in `uploads` as it is then.
+- It names a line that went by its number in the file as it was, and says so.
+- Two lines are at the same host when that text is the same. `https://x` and `https://x:443` are two hosts to the client.
+- A new secret at the same name changes nothing for a line. A server with a new name does: change the end of its lines by hand.
 - When a line does not read, `take-back` says so, since it may hold a key. `list` names each such line.
-- `list` shows an upload past its 7 days as over. A `take-back` of it then clears its line, when the host answers 404.
+- A sixth field that is not `https://`, a name and an optional port does not read. Such a line is kept, and gets no request.
+- `list` shows an upload past its 7 days as over. A line that names a host stays until a take-back at that host gets a 404, or until you remove it.
+- A line of five fields stays until you add its host to it, or remove it. No 404 clears it.
 - If a host is gone for good, you may remove a line of `uploads` by hand. Its key is then lost, and nothing can take that package back from that host.
+- Run no command of the client during an edit of `uploads`. An editor that saves over a line that a `send` just wrote loses that line's key.
 - The notice stays on the relay until it expires. Your contact's client then says that the host has no blob under that hash.
+
+### A line of an earlier build
+
+A build before v0.1.2 wrote lines of five fields, with no host. After a change of host, its `take-back` could ask the new host, and get a 404. It then dropped the key of an upload that the old host still served. This build mends that with the record of the host. It sends no delete for a line of five fields, and never drops one.
+
+- **Before you install v0.1.2, take back what you want back,** with the build that you have and the right host on record.
+- After it, you have three ways for a line of five fields. Keep a copy of `uploads` first, and run no command of the client during an edit.
+- **One: add the host to the end of the line, after one space.** Then run `take-back` again.
+- Write the host as the first line of its `host` file is: `https://` and a name, with no path. `list` shows a host with `/…` at its end, and that end is no part of the text.
+- That is your own word, and the client cannot check it. A wrong host there brings the old fault back.
+- **Two: the earlier build takes it back,** with that host on record. Its tag is `cmd/bean-deliver/v0.1.1`. This installs it, over this build:
+
+```bash
+go install github.com/Conscious-Repository/bean-courier/cmd/bean-deliver@v0.1.1
+```
+
+- That build asks the host on record for each line of five fields, whichever host got the upload.
+- **Three: remove the line by hand.** Its key is then lost. After 7 days from its time, its upload is over by the host's stated rule.
+- The 7 days are a number of the client. A host that keeps longer still holds the upload then.
+- An assistant makes none of these edits, does not say which host to write, and installs no other build.
+
+An earlier build does not read a line of six fields.
+
+- It names such a line as one that does not read, and keeps it. Its `list` exits 1 for such a line.
+- So going back loses no key. But that build cannot take such a package back.
+- For a hash with a line of six fields and a line of five, that build acts on the line of five alone. It can then print `taken back`, with a warning of a line that does not read.
+- To take such a package back, install this build again.
+- Or cut the sixth field of the line by hand, only while the host on record is that line's host. The earlier build asks the host on record, whatever the line said.
+- A line that an earlier build then adds has five fields.
 
 ## A key with no passphrase
 
@@ -163,6 +213,81 @@ The share or reply id comes from the sender by another way than the host. A fetc
 - Never choose a key with no passphrase for the person.
 - Do not run the printed `bean check-bundle` or `bean accept` line. Never pass `-key` to bean, and never run `bean share` or `bean reply`.
 - Never read the files of the client's folder. `list` shows what you may see.
+- The person makes each folder of the client, and runs `host` in it. Never copy, move, remove or edit a file of a client's folder.
+- Never tell the person which host to write on a line of `uploads`. Show the words of `take-back` as printed.
+- Never install or run another build of the client. The build before this one takes a line back at whatever host is on record.
+- Pass `-dir` only for a folder that the person named. The person may keep more than one folder, one for each host. Ask which, and guess none.
+- When the person named two folders, run the act once in each, and show each outcome as printed.
+- Try no folder again by yourself. Say in which folder the act failed, by the folder's name.
+- The person can name one folder for one act. Which contact goes through which host is their choice.
+- [A second host](#a-second-host) says more for the assistant of a person with two folders.
+
+## A second host
+
+A folder is one host, one set of pins, and one record of uploads. To use two hosts, keep two folders. You make the second folder yourself, at your own terminal. For a key with a passphrase:
+
+```bash
+mkdir -m 700 <second folder>
+cp -p <first folder>/delivery.ncryptsec <first folder>/delivery.pub <second folder>/
+cp -Rp <first folder>/contacts <second folder>/
+bean-deliver -dir <second folder> host
+```
+
+For a key of `init -plain`:
+
+```bash
+mkdir -m 700 <second folder>
+cp -p <first folder>/delivery.nsec <first folder>/delivery.pub <second folder>/
+cp -Rp <first folder>/contacts <second folder>/
+bean-deliver -dir <second folder> host
+```
+
+- `list` says which kind of key a folder holds.
+- The first line makes the folder. It must be new: `mkdir` stops on a folder that is there.
+- The second line copies the delivery key and its public half. The third copies the pins. With no contact yet, leave the third line out.
+- The fourth line stores the second host's address, at a prompt with no echo.
+- So the second folder holds the key and the pins, and nothing else of the first. It has no `uploads` and no lists of the first.
+- Each line of `uploads` that it writes names its own host. Name the folder with `-dir <second folder>` before each command.
+- A peer pins one delivery key, and one contact file serves both folders.
+- It is a second copy of the delivery key on the same machine. With `init -plain`, it is a second key file in clear.
+- That key opens no package. Whoever reads either folder can send, receive and take back as you.
+- A new delivery key, after a theft, means a new pin at each peer, and a new copy in each folder.
+- The other way copies no key: `bean-deliver init` in the second folder. Each peer then pins you twice, with a second contact file and the eight words again.
+- With the copy, both hosts see the same delivery key of a reader, and the same hash. Two operators who compare can tell that they carry one package for one reader.
+
+**Each act runs once in each folder.**
+
+- The sender runs `send` once in each folder, with the same file, contact and share id. Each host gets an upload with a key of its own, and each relay a notice of its own.
+- The reader runs `receive` once in each folder, into the same out folder. The second run finds the file, and fetches nothing.
+- When the first host is blocked, the run in its folder exits 1. The run in the second folder gets the package.
+- **Take back in each folder.** `taken back` speaks for the host of one folder. A blocked host keeps its line, and its folder says `NOT taken back`.
+- Which contact goes through which host is your choice, by folder. No package goes to a host that its folder does not name.
+- The notice names no host. Two people agree on their hosts as before: each has the address from the operator's own word. One shared host is enough.
+- A pin made later goes into both folders. Run `contact add` in each, and type the words in each. A folder that lacks a pin says so.
+- With a passphrase, you type it for each command in each folder. An assistant runs none of them then.
+
+**`taken back` can stand while another host serves the package.** These are the ways.
+
+- You take a package back in one folder, and forget the other.
+- A 404 is false. The host gives it, or an end of TLS with no route does, or a host that came back with empty state.
+- Another server answers under the same name. The text of a host is a name, and no identity.
+- A wrong host was added to a line of five fields, or a hand or a program edited a sixth field.
+- The earlier build is used for a take-back. It asks the host on record for each line of five fields.
+- A line that does not read holds a key of that hash. `taken back` then stands with a warning.
+- A line was removed by hand before its upload was over. `taken back` then speaks for the lines that are left.
+
+**For the assistant of a person with two folders.**
+
+- Nothing records which folders belong together. The person tells their assistant, in each session or in the assistant's own notes.
+- An assistant that was not told runs each act in the default folder alone, and nothing fails. The person is then on one host.
+- When the person named two folders, an assistant runs the act once in each, and shows each outcome as printed.
+- It tells the person in which folder the act failed, by the folder's name. It tries no folder again by itself.
+- A `take-back` in a folder that has no upload of that hash on record says so, and exits 1. That is no failure of a host.
+- When the person says to send again, it sends in the folder that failed, and in no other.
+- As before, it runs `send`, `receive` and `take-back` only with a key with no passphrase, when the person asked for that act.
+- Under a standing permission of bean (bean's DECISIONS 370), a package went when one folder says `sent`. An assistant sends in each folder first.
+- It then tells the person of the folder that failed. A later send there is a send again, which needs the person's word by bean's rule.
+- So no package waits for a host that is down. A package can then be on one host only, and the person is told.
 
 ## The client's folder
 
@@ -175,13 +300,14 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 | `delivery.pub` | its public half, 64 hex digits |
 | `host` | `https://<name>[:port]` in clear, then the whole address sealed |
 | `contacts/<name>` | `<delivery key> <address>` in clear, then the pin sealed |
-| `uploads` | a line for each upload: hash, share id, contact, the upload's key in clear, time |
+| `uploads` | a line for each upload: hash, share id, contact, the upload's key in clear, time, host. A line of a build before v0.1.2 has no host |
 | `seen-wraps` | a line for each wrap at an end: id, expiration, time added |
 | `seen-shares` | a line for each package written: contact, share id, hash, time |
 | `lock` | held while a mutating command runs, so two runs do not race |
 
 - A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` the second line holds the same text in clear.
 - The sealed line of `host` is `https://<name>[:port]/<secret>`.
+- The host of a line of `uploads` is the clear line of `host` at the time of the send: `https://<name>[:port]`. It holds no secret.
 - The sealed line of a pin is `<name> <delivery key> <address> <time of the pin> <eight words>`.
 - After the passphrase the client reads only the sealed lines. It refuses a file whose clear line says another thing, or a pin under another name.
 - A line of `seen-wraps` goes at its expiration, or 8 days after it was added, whichever is first. `seen-shares` is never pruned.
@@ -270,5 +396,10 @@ At the root of the repository, `make check` runs this folder's vet and its tests
 `make guards` takes each guard of the host and of this client out once, and runs the test that must then fail. `make cross` runs trial 1's script against this client, through the host, on loopback. It needs `nak` and bean beside this repository, so CI does not run it.
 
 The test of the path builds the host from the root, and starts it on loopback with a made-up secret. It puts a small end of TLS before it. Two made-up people then run `init` to `receive`, one package each way. A third, whom the reader has not pinned, sends one, and nothing of it is fetched. The third then takes theirs back.
+
+Three tests hold the record of the host (DECISIONS 24). `TestTwoHosts` runs two hosts on loopback, once for each kind of key. Each person keeps two folders, made by the lines above. The first host is stopped, and the reader gets the package through the second. `TestUploadsHost` plays a made-up host that logs each request, and holds each rule of `take-back` and `list`. `TestHostChanged` changes the host of one folder between two sends, as [../../docs/PEER.md](../../docs/PEER.md) says to switch.
+
+- The tests stop a host on loopback. They show no host that a network blocks, and no real second host.
+- Nothing but a reviewer ties the lines of `TestTwoHosts` to the lines of this README.
 
 Other tests play a made-up host. Some play recorded frames and answers from `testdata/`: an outage, a timeout, a replay and each refusal of the relay. The keys in them are made up, and the clock is the one of the recording. `go test -run TestRecord -args -record` writes them again.
