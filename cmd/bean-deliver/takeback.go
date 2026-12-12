@@ -117,11 +117,11 @@ func lower(s string) string { return strings.ToLower(s[:1]) + s[1:] }
 // stays: what the lines of the hash name.
 func (e *env) kept(hash string, n int, there, none []upload) string {
 	if n == 1 {
-		what := "another host"
-		if len(none) == 1 {
-			what = "no host"
+		u, what := none, "no host"
+		if len(there) == 1 {
+			u, what = there, "another host"
 		}
-		return fmt.Sprintf("NOT taken back: line %d of %s names %s", append(there, none...)[0].n, e.path(uploadsFile), what)
+		return fmt.Sprintf("NOT taken back: line %d of %s names %s", u[0].n, e.path(uploadsFile), what)
 	}
 	names := func(k int) string {
 		if k == 1 {
@@ -153,7 +153,8 @@ func (e *env) stays(there, none []upload) []string {
 			"If the person keeps a folder for that host, they run take-back there.",
 			"Else they move "+e.path(hostFile)+" away under another name, and put that host's file back in its place.",
 			"With no such file, or after a new secret there, they store its current address with bean-deliver host.",
-			"Then they run take-back again, and put this folder's host file back in the same way. They run no other command meanwhile.",
+			"Then they run take-back again. They move that file away under a name of its own, and put this folder's host file back.",
+			"They run no other command of the client meanwhile.",
 			"If that server only has a new name, the person changes the end of "+ref+" by hand. So too if its port is written in one place and not in the other.",
 			"To give the line up, the person removes "+ref+" by hand. Its key is then lost, and nothing takes that upload back.",
 		)
@@ -170,16 +171,16 @@ func (e *env) stays(there, none []upload) []string {
 		for _, u := range none {
 			last = max(last, u.at)
 		}
-		end, ends := time.Unix(last, 0).Add(keep), "ends"
+		end, ends := time.Unix(last, 0).Add(keep), "end"
 		if !end.After(e.now()) {
 			ends = "ended"
 		}
 		for _, u := range none {
 			from := ""
 			if u.at != last {
-				from = ", counted from the latest of these lines"
+				from = ", counted from the latest upload of this hash with no host"
 			}
-			out = append(out, fmt.Sprintf("Line %d is of %s. By the host's stated rule of 7 days, its upload %s about %s%s.", u.n, stamp(time.Unix(u.at, 0)), ends, stamp(end), from))
+			out = append(out, fmt.Sprintf("Line %d is of %s. Its 7 days by the host's stated rule %s about %s%s.", u.n, stamp(time.Unix(u.at, 0)), ends, stamp(end), from))
 		}
 		if len(none) > 1 {
 			ref = "such a line"
@@ -292,6 +293,27 @@ func cmdTakeBack(e *env, args []string) error {
 		if err := dropLines(e.path(uploadsFile), drop); err != nil {
 			return fmt.Errorf("the host answers 404 for %s, but %s could not be written. Its lines stay", hash, e.path(uploadsFile))
 		}
+		// The lines after one that went moved up. What follows names each
+		// line that stays by its number in the file as it is now: the
+		// person may remove a line by that number.
+		now := func(n int) int {
+			k := n
+			for _, u := range here {
+				if u.n < n {
+					k--
+				}
+			}
+			return k
+		}
+		for i := range there {
+			there[i].n = now(there[i].n)
+		}
+		for i := range none {
+			none[i].n = now(none[i].n)
+		}
+		for i := range bad {
+			bad[i] = now(bad[i])
+		}
 		if !all {
 			// "taken back" stands only when every line of the hash that
 			// reads is gone.
@@ -299,7 +321,7 @@ func cmdTakeBack(e *env, args []string) error {
 			if len(here) > 1 {
 				gone = lineRef(here) + " of " + e.path(uploadsFile) + " got their requests, and are gone."
 			}
-			return refused(append([]string{a.shown() + " answers 404 for " + hash + ". " + gone}, answers...)...)
+			return refused(concat([]string{a.shown() + " answers 404 for " + hash + ". " + gone}, answers, []string{"Each number of a line below is of " + e.path(uploadsFile) + " as it is now."})...)
 		}
 		e.p.line("taken back: the host answers 404 for %s", hash)
 		for _, l := range answers {

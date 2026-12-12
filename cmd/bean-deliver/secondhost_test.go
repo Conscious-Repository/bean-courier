@@ -292,7 +292,8 @@ func TestUploadsHost(t *testing.T) {
 			"  If the person keeps a folder for that host, they run take-back there.\n" +
 			"  Else they move " + filepath.Join(p.dir, hostFile) + " away under another name, and put that host's file back in its place.\n" +
 			"  With no such file, or after a new secret there, they store its current address with bean-deliver host.\n" +
-			"  Then they run take-back again, and put this folder's host file back in the same way. They run no other command meanwhile.\n" +
+			"  Then they run take-back again. They move that file away under a name of its own, and put this folder's host file back.\n" +
+			"  They run no other command of the client meanwhile.\n" +
 			"  If that server only has a new name, the person changes the end of line 1 by hand. So too if its port is written in one place and not in the other.\n" +
 			"  To give the line up, the person removes line 1 by hand. Its key is then lost, and nothing takes that upload back.\n" +
 			"  The person runs no command of the client during an edit of uploads. After each edit they run take-back again: the numbers of the lines change.\n"
@@ -311,6 +312,7 @@ func TestUploadsHost(t *testing.T) {
 		p.refused("take-back: NOT taken back: 1 of 2 uploads of "+hash+" names another host\n"+
 			"  "+si.s.URL+"/… answers 404 for "+hash+". Line 2 of "+path+" got its request, and is gone.\n"+
 			"  the delete with the key of line 2 of uploads, at "+stamp(t0)+", to peer, a share whose id starts "+goodHash[:12]+": the host answered 200\n"+
+			"  Each number of a line below is of "+path+" as it is now.\n"+
 			"  line 1 of "+path+" names "+otherHost+". No delete was sent for it, and its key stays.\n", []string{testPass}, "take-back", hash)
 		noHint(t, after(p, mark), hash)
 		if uploadsOf(p) != kept || si.logged("DELETE "+hash+" "+here) != 1 || si.logged("DELETE "+hash+" "+there) != 0 {
@@ -325,7 +327,7 @@ func TestUploadsHost(t *testing.T) {
 		said := quiet(t, si, p, hash)
 		want := "take-back: NOT taken back: line 1 of " + path + " names no host\n" +
 			"  This build sends a delete only to the host that a line names, and it guesses none. No delete was sent for line 1, which names no host, and its key stays.\n" +
-			"  Line 1 is of " + stamp(t0) + ". By the host's stated rule of 7 days, its upload ends about " + stamp(t0.Add(keep)) + ".\n" +
+			"  Line 1 is of " + stamp(t0) + ". Its 7 days by the host's stated rule end about " + stamp(t0.Add(keep)) + ".\n" +
 			"  The person who knows where line 1 was sent adds that host to the end of the line, after one space.\n" +
 			"  A host is written as the first line of its host file is: https:// and a name. It has no path, and no /… at its end.\n" +
 			"  The host on record now may not be that host: the host of a folder can change. Then they run take-back again.\n" +
@@ -342,7 +344,7 @@ func TestUploadsHost(t *testing.T) {
 		}
 		// Past its 7 days the line stays, and the words say that it ended.
 		p.clock = func() time.Time { return t0.Add(keep + time.Hour) }
-		if said := quiet(t, si, p, hash); !strings.Contains(said, "its upload ended about "+stamp(t0.Add(keep))+".\n") {
+		if said := quiet(t, si, p, hash); !strings.Contains(said, "Its 7 days by the host's stated rule ended about "+stamp(t0.Add(keep))+".\n") {
 			t.Fatalf("past its 7 days:\n%s", said)
 		}
 		// With a line that does not read, for the same hash: named, as today.
@@ -467,8 +469,8 @@ func TestUploadsHost(t *testing.T) {
 				"  line 2 of " + path + " names https://third.example:8443. No delete was sent for it, and its key stays.\n  If the person keeps a folder for that host, they run take-back there.\n",
 			"To give the line up, the person removes line 2 by hand.",
 			"No delete was sent for lines 3, 4, which name no host, and their keys stay.\n" +
-				"  Line 3 is of " + stamp(t0.Add(30*time.Hour)) + ". By the host's stated rule of 7 days, its upload ends about " + stamp(t0.Add(30*time.Hour+keep)) + ".\n" +
-				"  Line 4 is of " + stamp(t0) + ". By the host's stated rule of 7 days, its upload ends about " + stamp(t0.Add(30*time.Hour+keep)) + ", counted from the latest of these lines.\n" +
+				"  Line 3 is of " + stamp(t0.Add(30*time.Hour)) + ". Its 7 days by the host's stated rule end about " + stamp(t0.Add(30*time.Hour+keep)) + ".\n" +
+				"  Line 4 is of " + stamp(t0) + ". Its 7 days by the host's stated rule end about " + stamp(t0.Add(30*time.Hour+keep)) + ", counted from the latest upload of this hash with no host.\n" +
 				"  The person who knows where such a line was sent adds that host to the end of the line, after one space.\n",
 			"\n  Or the person removes such a line by hand. Its key is then lost. Before its 7 days are over, nothing then takes that upload back.\n",
 		} {
@@ -482,6 +484,37 @@ func TestUploadsHost(t *testing.T) {
 		noHint(t, said, hash)
 		if uploadsOf(p) != kept || si.logged("DELETE") != 2 {
 			t.Fatalf("uploads %q, requests %v", uploadsOf(p), si.log)
+		}
+	})
+
+	// A line that goes stands before the lines that stay: each line that
+	// stays is named by its number in the file as it is after the take-back.
+	t.Run("the numbers of the lines that stay", func(t *testing.T) {
+		si, p, path := folder(t)
+		si.hold(hash, onRecord(t, p, hash, si.s.URL, t0))
+		onRecord(t, p, hash, otherHost, t0)
+		si.hold(hash, si.keys[hash][0], onRecord(t, p, hash, si.s.URL, t0))
+		onRecord(t, p, hash, "", t0)
+		os.WriteFile(path, []byte(uploadsOf(p)+hash+" a line of another form\n"), 0o600)
+		was := strings.SplitAfter(uploadsOf(p), "\n")
+		mark := p.out.Len()
+		p.refused("take-back: NOT taken back: 1 of 4 uploads of "+hash+" names another host, and 1 names no host\n"+
+			"  "+si.s.URL+"/… answers 404 for "+hash+". Lines 1, 3 of "+path+" got their requests, and are gone.\n", []string{testPass}, "take-back", hash)
+		said := after(p, mark)
+		for _, want := range []string{
+			"\n  Each number of a line below is of " + path + " as it is now.\n  line 1 of " + path + " names " + otherHost + ". No delete was sent for it, and its key stays.\n",
+			"the person removes line 1 by hand.",
+			"No delete was sent for line 2, which names no host, and its key stays.\n  Line 2 is of ",
+			"Or the person removes line 2 by hand.",
+			"\n  Lines 3 of " + path + " do not read.",
+		} {
+			if !strings.Contains(said, want) {
+				t.Fatalf("the outcome does not say %q:\n%s", want, said)
+			}
+		}
+		// The file holds those lines under those numbers.
+		if uploadsOf(p) != was[1]+was[3]+was[4] {
+			t.Fatalf("uploads %q", uploadsOf(p))
 		}
 	})
 

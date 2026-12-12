@@ -142,17 +142,19 @@ Each line of `uploads` names the host that `send` was about to dial. `take-back`
 - **A line that names another host gets no request.** It stays, with its key. The outcome names the line and its host, and the exit is 1.
 - Run `take-back` in the folder that you keep for that host. Or move the file `host` away under another name, and put that host's file back in its place.
 - With no such file, or after a new secret there, store that host's current address with `bean-deliver host`. Then run `take-back` again.
-- Then put this folder's `host` file back in the same way. Move the other file away under a name of its own first, so that its address is kept.
+- Then move that file away under a name of its own, so that its address is kept. Put this folder's `host` file back.
 - Run no other command of the client meanwhile: a `send` or a `receive` then goes through that host.
 - **A line that names no host gets no request.** A build before v0.1.2 wrote it, with five fields. It stays, whatever its age, and the exit is 1.
 - The client knows no host for such a line, and guesses none. The outcome prints no host. [A line of an earlier build](#a-line-of-an-earlier-build) has the ways.
 - With no line that gets a request, `take-back` stops before the passphrase, and sends nothing.
 - When some line got no request, the outcome has no hint to run the same command again as it is.
+- When a line goes and another stays, the lines after the one that went move up. The outcome names each line that stays by its number in `uploads` as it is then.
 - Two lines are at the same host when that text is the same. `https://x` and `https://x:443` are two hosts to the client.
 - A new secret at the same name changes nothing for a line. A server with a new name does: change the end of its lines by hand.
 - When a line does not read, `take-back` says so, since it may hold a key. `list` names each such line.
 - A sixth field that is not `https://`, a name and an optional port does not read. Such a line is kept, and gets no request.
-- `list` shows an upload past its 7 days as over. Its line stays until a take-back at its host gets a 404, or until you remove it.
+- `list` shows an upload past its 7 days as over. A line that names a host stays until a take-back at that host gets a 404, or until you remove it.
+- A line of five fields stays until you add its host to it, or remove it. No 404 clears it.
 - If a host is gone for good, you may remove a line of `uploads` by hand. Its key is then lost, and nothing can take that package back from that host.
 - Run no command of the client during an edit of `uploads`. An editor that saves over a line that a `send` just wrote loses that line's key.
 - The notice stays on the relay until it expires. Your contact's client then says that the host has no blob under that hash.
@@ -213,7 +215,8 @@ An earlier build does not read a line of six fields.
 - Never install or run another build of the client. The build before this one takes a line back at whatever host is on record.
 - Pass `-dir` only for a folder that the person named. The person may keep more than one folder, one for each host. Ask which, and guess none.
 - When the person named two folders, run the act once in each, and show each outcome as printed.
-- Try no folder again by yourself. Say in which folder the act failed, by the folder's name. The person can name one folder for one act.
+- Try no folder again by yourself. Say in which folder the act failed, by the folder's name.
+- The person can name one folder for one act. Which contact goes through which host is their choice.
 - [A second host](#a-second-host) says more for the assistant of a person with two folders.
 
 ## A second host

@@ -229,7 +229,7 @@ The rules for an assistant:
   The person may keep more than one folder, one for each host. Ask which, and guess none.
 - When the person named two folders, run the act once in each, and show each outcome as printed.
   Try no folder again by yourself. Say in which folder the act failed, by the folder's name.
-  The person can name one folder for one act.
+  The person can name one folder for one act: which contact goes through which host is their choice.
 
 The steps for one package:
 - For a share: the sender runs bean share -for <the peer's address> -out <file>.
