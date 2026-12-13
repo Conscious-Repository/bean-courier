@@ -8,13 +8,13 @@ The design is bean's scope of public pack discovery (bean DECISIONS 369). The bu
 
 ## Install
 
-`go.mod` asks for Go 1.27.5. Go 1.21 or later downloads it for the build. With `GOTOOLCHAIN=local`, an older Go stops. The tag `v0.1.0` asks for Go 1.25, and builds with your own Go.
+`go.mod` asks for Go 1.27.5. Go 1.21 or later downloads it for the build. With `GOTOOLCHAIN=local`, an older Go stops. The earlier tag `v0.1.0` asks for Go 1.25, and builds with your own Go.
 
 ```bash
-go install github.com/Conscious-Repository/bean-courier/cmd/bean-packs@v0.1.0
+go install github.com/Conscious-Repository/bean-courier/cmd/bean-packs@v0.1.1
 ```
 
-That tag is made only when the owner releases the tool. Until then, build from a clone:
+Or build from a clone:
 
 ```bash
 git clone https://github.com/Conscious-Repository/bean-courier.git
