@@ -25,6 +25,15 @@ For installation, step-by-step usage, and assistant safety rules, read [cmd/bean
 - The host sees your delivery public key, network address (or TLS proxy), timestamps, hashes, and package sizes.
 - The TLS terminator (for example, a tunnel or reverse proxy operator) sees the same metadata plus the path secret. Neither can open an `age`-sealed package.
 
+## Peer cards
+
+- `bean-deliver card publish` puts your delivery key and one reader address on relays that you chose. It is optional, and public for good.
+- A card says that your key is used with bean. On the relay of a group for one condition, it can point at you.
+- A card never replaces the call. A new peer still hears your identity words and address words, and 16 digits of your key.
+- A changed address on a card is a claim until your peer says it is theirs. bean seals to no address without its eight words.
+- Never write the host's address into `card-relays`. A card relay is a public relay, and the host's address is secret.
+- The client's README has the steps under "Peer cards".
+
 ## Leaving
 
 - The host stores nothing you need to keep permanently. Your `bean` log and keys stay on your machine.

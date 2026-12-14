@@ -94,6 +94,7 @@ func cmdInit(e *env, args []string) error {
 		e.p.line("  its public half: %s", pk)
 		e.p.line("  send, receive and take-back now ask nothing. host and contact add still ask at a terminal.")
 		e.p.line("  To change your mind: a new init in a new folder, and a new contact file to each peer.")
+		e.p.line("  %s", plainCard)
 		return nil
 	}
 	e.p.line("made: a delivery key in %s, sealed with your passphrase", e.dir)
@@ -102,6 +103,10 @@ func cmdInit(e *env, args []string) error {
 	e.p.line("  So one passphrase with an accent can open one and not the other.")
 	return nil
 }
+
+// plainCard is the fact of a key with no passphrase for cards, and the
+// rule beside it (the scope of peer cards, 3.5).
+const plainCard = "A program that runs as you can publish a card under this key, for good, with this tool or another. An assistant must never do so."
 
 // writeKey is writeNew. A test plays a key file that is not written.
 var writeKey = writeNew

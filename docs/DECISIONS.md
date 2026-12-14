@@ -502,3 +502,59 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **What it costs.** A person with Go from 1.21 to 1.27.4 and `GOTOOLCHAIN=auto` downloads go1.27.5 once. With `GOTOOLCHAIN=local`, that person installs Go 1.27.5 or later first.
    - **Left, and each is the owner's.** The merge, after pull request 9. New tags of `cmd/bean-deliver` and `cmd/bean-packs`: until then `@latest` and `@v0.1.0` build with the person's own Go.
    - The host's `go` line, when the lock of the flake has Go 1.27.5. The tag of `cmd/bean-deliver` that pull request 9 names, `v0.1.2`, would be the first with the line.
+
+26. **bean-deliver: peer cards, `card publish` and `card find` (2026-12-14).** bean's roadmap lists peer discovery cards before 0.9. The design is bean's scope `.claude/research/peer-cards-scope.md`, after 21 laps of audit. This pull request is no word for a merge, a tag or a release.
+   - **The owner's words.** He made the scope's 13 decisions on 2026-12-07, by another session's report: "Send to both", and "don't overcomplicate this".
+   - On 2026-12-13 he said "i assume the more recent one". Then: "do what /audit paragons would do. my sense is the simpler but do common sense path that adheres to my values".
+   - A session read that as the set of 2026-12-07, and the scope records that reading. He then answered "You run it" for the trial, and chose `wss://nos.lol`.
+   - For the build, he typed "Yes, start build" in the planning session, by that session's report. This session did not see those exchanges.
+   - **The trial, before any code.** A throwaway key put kind 19944 with no tag on nos.lol. The relay asked for no AUTH, and replaced a card by a later one.
+   - It refused an older card with the words `replaced: have newer event`. `card publish` prints those words after `NOT published`, as the relay's own.
+   - **What is built.** Two commands of `bean-deliver`, a file that the person writes, and lines in `list`, `help`, `init -plain` and the README.
+   - A card is kind 19944 with no tag, signed by the delivery key. Its content is held to its bytes, and its address is a real `age` recipient.
+   - `card find` asks with no key and with `until`. The latest event of a key decides, and with a tie the lowest id. Each line of a pin starts with `not checked`.
+   - `card publish` needs a terminal and the typed word, with either kind of key. It prints `OK`, `NOT published` or `not known` for each relay.
+   - A card relay is dialed by `cardnet.go`, apart from the host's dial. No card command reads the host file, and a test holds that.
+   - **The gate.** The nine items of the scope's 3.12 are `TestCardAccept1Publish` to `TestCardAccept9Empty`, on loopback with TLS. They need no host, no bean and no `nak`.
+   - The two events of the scope's 3.3 are test vectors. Signing their content again gives their ids, so the form of an event is held to the byte.
+   - 78 entries of `tools/guards.py` have a name that starts with `C K`. Some names are in double quotes, since they hold an apostrophe.
+   - Each guard was taken out once, and its test failed. So was each other guard of the file.
+   - **Where this build reads the scope.** The checks of an address are those of the library: bech32 and not bech32m, no mix of cases, and no bit left over.
+   - An address is also held to the prefix `age`. The separator of bech32 is the last `1`, so `age1x1...` has the prefix `age1x`. A test holds that.
+   - Two keys with the same 16 digits cannot be signed by a test. `TestCardOutTwo` gives `-out` two such keys after the checks of a signature.
+   - No test holds that no output has address words: this tool never computes them. No output has identity words or the passphrase, as the client's tests hold today.
+   - A refusal of a card command starts with `card publish` or `card find`. Each line at the margin starts with a fixed word, and `help` and the README list them.
+   - **Lap one of the audit of the diff.** Three new reviewers on `sonnet`, one for each paragon. Each said "merge with changes", and each wrote "must-fix: none".
+   - Two seats found that a clock past 2106 signed a card that the tool's own reader refuses. On a relay that keeps the latest, that card blocks each later card.
+   - So `card publish` refuses a clock outside 1970 to 2106, before the word and again at the signing. `TestCardClock` holds both.
+   - The lap's other changes: `card find` says "Nothing was asked" in a refusal, and not "Nothing was signed".
+   - After no relay took a card, `publish` no longer tells the person to read digits to a peer.
+   - `-out` checks the folder of its file before it dials. A key whose latest event is an empty card gives `-out` no card, and a test holds that.
+   - The talk with a card relay reuses the client's `send`, `next` and `waitOK`. Only the dial is its own, since it reads no body of a refusal.
+   - With a key of `init -plain`, `find` holds `delivery.pub` to the key, as `list` does. The README states both vectors whole, with their made-up secret.
+   - **Lap two.** Three new reviewers read the diff after lap one. Each said "merge with changes". Linus and Satoshi wrote "must-fix: none".
+   - buildtall found one must-fix: the change to `ended` in `net.go` broke the text of the guard `C R6 the code for a restart`. `make guards` failed on it, and CI runs that.
+   - The guard now names the new line, and the whole of `make guards` was run again.
+   - Satoshi: a relay that answers `OK false` got the event. So `publish` counts the event as public then, and says so. A relay that was not reached did not get it.
+   - Satoshi and buildtall: `find` prints this machine's clock first. The line of a relay that gave 1000 events comes before the lines of the pins.
+   - buildtall: an event of the person's own key that is dated ahead gets a line of its own. On a relay that keeps the latest, it keeps later cards out.
+   - Satoshi: two checks of the read loop had no test, a short `EVENT` and an `EVENT` for another request. Each now has a test and a guard.
+   - `help` gives one rule for `card find`: run it when the person asks. The README and `help` say that a note line is refused for `nsec1` or a byte that is not ASCII.
+   - **Not taken, and left to the owner.** A line of `card-relays` whose path has the form of a host's secret segment is taken. Its refusal would be a guess.
+   - The host's form is 26 letters `a` to `z` and digits `2` to `7`. A relay path may have that form too. PEER.md says not to write the host's address there.
+   - **Lap three.** Three new reviewers. Each said "merge with changes", and each wrote "must-fix: none". It is the first lap with no must-fix.
+   - Taken from it: `-out` prints the day and the id of the card that it wrote. `card find` refuses a clock outside 1970 to 2106, as `publish` does.
+   - A relay's `replaced:` gets a line that names the clock and `card find`. The prompt of `-out` lost a sentence of 27 words.
+   - The README says that a reader takes the seven members of NIP-01 alone, and that two relays shown alike may differ in their path.
+   - Not taken: a limit on the count of relay lines. The scope's 3.4 says that a number for it would have no reason.
+   - Not taken: a line for a pin whose key had an event left out as dated ahead. The scope's author cut it under the owner's words (cut 3), and it is his to reverse.
+   - **Lap four.** Three new reviewers. Each said "merge with changes", and each wrote "must-fix: none". It is the second lap in a row with no must-fix.
+   - Taken from it: with a key of `init -plain`, `card find` refuses a `delivery.pub` of another key before it dials. Lap two had a line after the answers.
+   - The README states the nine rules of `help` word for word, and a test holds that. Its short form had dropped words of rule 8.
+   - A test each for a long `EVENT` and the port 65536. The limit of the file is named `maxRelayFile`, since it counts bytes and not relays.
+   - The author checked these changes against the three paragons, as the audit skill says for a few lines. No reviewer read them.
+   - Not taken: a floor for the clock at the date of the build, which would be a rule with no reason in the format. The scope's 3.3 accepts a slow clock, and `find` prints the time.
+   - Not taken: `-out` that counts the digits among all keys, and not only among keys with a card. The scope's 3.6 says "among the keys that have a card".
+   - **Size.** About 1000 lines of Go, against the scope's 850 to 1150, and about 1540 lines of tests.
+   - **Left, and each is the owner's.** The merge, after CI on the exact head. A tag `cmd/bean-deliver/v0.2.0`. Whether `check` becomes a required check.
+   - His own card, its relays, and whether the lab's relay takes cards. bean's four documents are in a pull request of their own in bean.

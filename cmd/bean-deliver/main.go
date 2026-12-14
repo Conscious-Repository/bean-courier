@@ -29,6 +29,9 @@ const usage = `usage: bean-deliver [-dir <folder>] <command>
   send <name> <package> <share id>    uploads a package, and sends one notice
   receive -out <folder>               fetches each new package of a pinned contact
   take-back <sha256>                  deletes a package of your own from the host
+  card publish -address <age1...>     publishes a card: your delivery key and this address
+  card publish -empty                 asks each relay to stop giving your card
+  card find [-out <file>]             shows what cards state of your contacts
   list                                shows what the folder holds that is not secret
   help                                the rules for an assistant
 
@@ -106,9 +109,12 @@ func run(e *env, args []string) int {
 		}
 	}
 	// What a refusal after the passphrase says was not done.
-	e.verb = map[string]string{"host": "stored", "contact": "pinned", "send": "sent", "receive": "fetched", "take-back": "taken back", "me": "written"}[cmd]
+	e.verb = map[string]string{"host": "stored", "contact": "pinned", "send": "sent", "receive": "fetched", "take-back": "taken back", "me": "written", "card": "signed"}[cmd]
 	if e.verb == "" {
 		e.verb = "done"
+	}
+	if cmd == "card" && len(rest) > 0 && rest[0] == "find" {
+		e.verb = "asked"
 	}
 	var err error
 	switch cmd {
@@ -130,12 +136,17 @@ func run(e *env, args []string) int {
 		err = cmdList(e, rest)
 	case "help":
 		err = cmdHelp(e, rest)
+	case "card":
+		err = cmdCard(e, rest)
 	default:
 		e.p.line(usage)
 		return 2
 	}
 	if err == nil {
 		return 0
+	}
+	if cmd == "card" && len(rest) > 0 && (rest[0] == "publish" || rest[0] == "find") {
+		cmd += " " + rest[0]
 	}
 	e.p.line("%s: %s", cmd, err)
 	var m more

@@ -20,8 +20,10 @@ import (
 )
 
 // The network rules (3.11). One function makes the one client, for the
-// relay and the blob store. No other code dials. A test passes it other
-// roots and shorter timeouts, and nothing else.
+// relay and the blob store of the host, and for card relays. Only this
+// file and cardnet.go dial: cardnet.go dials a card relay, never the
+// host. A test passes the client other roots and shorter timeouts, and
+// nothing else.
 const (
 	maxWords  = 1 << 10  // a refusal's words, read
 	maxAnswer = 4 << 10  // the answer to an upload or a delete, read
@@ -136,10 +138,12 @@ func (e *env) link(a address) *link {
 	return &link{c: newClient(e.roots, t), a: a, t: t}
 }
 
-// relay is one conversation with the relay.
+// relay is one conversation with the relay. card marks a card relay,
+// whose words name no host.
 type relay struct {
-	ws  *websocket.Conn
-	ctx context.Context
+	ws   *websocket.Conn
+	ctx  context.Context
+	card bool
 }
 
 func (l *link) dialRelay(ctx context.Context) (*relay, error) {
@@ -177,7 +181,7 @@ func (r *relay) ended(err error) error {
 	switch {
 	case r.ctx.Err() != nil:
 		return errors.New("the relay did not answer in time")
-	case websocket.CloseStatus(err) == websocket.StatusServiceRestart:
+	case websocket.CloseStatus(err) == websocket.StatusServiceRestart && !r.card:
 		return errors.New("the host restarts, and it ended the conversation before its answer was whole. Run the command again in a minute")
 	case errors.Is(err, websocket.ErrMessageTooBig):
 		return errors.New("the relay sent a message past 64 KiB")
