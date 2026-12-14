@@ -20,8 +20,10 @@ import (
 )
 
 // The network rules (3.11). One function makes the one client, for the
-// relay and the blob store. No other code dials. A test passes it other
-// roots and shorter timeouts, and nothing else.
+// relay and the blob store of the host, and for card relays. Only this
+// file and cardnet.go dial: cardnet.go dials a card relay, never the
+// host. A test passes the client other roots and shorter timeouts, and
+// nothing else.
 const (
 	maxWords  = 1 << 10  // a refusal's words, read
 	maxAnswer = 4 << 10  // the answer to an upload or a delete, read

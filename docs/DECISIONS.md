@@ -502,3 +502,27 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **What it costs.** A person with Go from 1.21 to 1.27.4 and `GOTOOLCHAIN=auto` downloads go1.27.5 once. With `GOTOOLCHAIN=local`, that person installs Go 1.27.5 or later first.
    - **Left, and each is the owner's.** The merge, after pull request 9. New tags of `cmd/bean-deliver` and `cmd/bean-packs`: until then `@latest` and `@v0.1.0` build with the person's own Go.
    - The host's `go` line, when the lock of the flake has Go 1.27.5. The tag of `cmd/bean-deliver` that pull request 9 names, `v0.1.2`, would be the first with the line.
+
+26. **bean-deliver: peer cards, `card publish` and `card find` (2026-12-14).** bean's roadmap lists peer discovery cards before 0.9. The design is bean's scope `.claude/research/peer-cards-scope.md`, after 21 laps of audit. This pull request is no word for a merge, a tag or a release.
+   - **The owner's words.** He made the scope's 13 decisions on 2026-12-07, by another session's report: "Send to both", and "don't overcomplicate this".
+   - On 2026-12-13 he said "i assume the more recent one". Then: "do what /audit paragons would do. my sense is the simpler but do common sense path that adheres to my values".
+   - A session read that as the set of 2026-12-07, and the scope records that reading. He then answered "You run it" for the trial, and chose `wss://nos.lol`.
+   - For the build, he typed "Yes, start build" in the planning session, by that session's report. This session did not see those exchanges.
+   - **The trial, before any code.** A throwaway key put kind 19944 with no tag on nos.lol. The relay asked for no AUTH, and replaced a card by a later one.
+   - It refused an older card with the words `replaced: have newer event`. `card publish` prints those words after `NOT published`, as the relay's own.
+   - **What is built.** Two commands of `bean-deliver`, a file that the person writes, and lines in `list`, `help`, `init -plain` and the README.
+   - A card is kind 19944 with no tag, signed by the delivery key. Its content is held to its bytes, and its address is a real `age` recipient.
+   - `card find` asks with no key and with `until`. The latest event of a key decides, and with a tie the lowest id. Each line of a pin starts with `not checked`.
+   - `card publish` needs a terminal and the typed word, with either kind of key. It prints `OK`, `NOT published` or `not known` for each relay.
+   - A card relay is dialed by `cardnet.go`, apart from the host's dial. No card command reads the host file, and a test holds that.
+   - **The gate.** The nine items of the scope's 3.12 are `TestCardAccept1Publish` to `TestCardAccept9Empty`, on loopback with TLS. They need no host, no bean and no `nak`.
+   - The two events of the scope's 3.3 are test vectors. Signing their content again gives their ids, so the form of an event is held to the byte.
+   - 56 guards are in `tools/guards.py`, under `C K`. Each was taken out once, and its test failed.
+   - **Where this build reads the scope.** The checks of an address are those of the library: bech32 and not bech32m, no mix of cases, and no bit left over.
+   - An address is also held to the prefix `age`. The separator of bech32 is the last `1`, so `age1x1...` has the prefix `age1x`. A test holds that.
+   - Two keys with the same 16 digits cannot be signed by a test. `TestCardOutTwo` gives `-out` two such keys after the checks of a signature.
+   - No test holds that no output has address words: this tool never computes them. No output has identity words or the passphrase, as the client's tests hold today.
+   - A refusal of a card command starts with `card publish` or `card find`. Each line at the margin starts with a fixed word, and `help` and the README list them.
+   - **Size.** About 990 lines of Go, against the scope's 850 to 1150, and 1379 lines of tests.
+   - **Left, and each is the owner's.** The merge, after CI on the exact head. A tag `cmd/bean-deliver/v0.2.0`. Whether `check` becomes a required check.
+   - His own card, its relays, and whether the lab's relay takes cards. bean's four documents are in a pull request of their own in bean.
