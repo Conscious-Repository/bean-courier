@@ -116,23 +116,27 @@ func cardPublish(e *env, args []string) error {
 
 	cl := e.cardLink()
 	var ok []string
-	public := false
+	public, took := false, false
 	for _, r := range relays {
 		e.p.line("asking: %s", r.shown)
 		got, why := cl.put(context.Background(), r.url, ev)
 		switch got {
 		case putOK:
 			ok = append(ok, r.shown)
-			public = true
+			public, took = true, true
 			e.p.line("OK: %s: the relay answered OK. That is its word that it took the event. It may still give readers an older card, or none.", r.shown)
 		case putRefused:
 			if strings.Contains(why, "auth-required") {
 				why += ". This tool answers no AUTH"
 			}
-			e.p.line("NOT published: %s: %s.", r.shown, why)
-			e.p.line("  The relay said no, or was not reached. That does not say what it keeps.")
-		default:
 			public = true
+			e.p.line("NOT published: %s: %s.", r.shown, why)
+			e.p.line("  The relay said no after it got the event. It may keep it all the same.")
+		case putAway:
+			e.p.line("NOT published: %s: %s.", r.shown, why)
+			e.p.line("  The relay was not reached, and did not get the event.")
+		default:
+			public, took = true, true
 			e.p.line("not known: %s: %s. The relay may hold the event, or not.", r.shown, why)
 		}
 	}
@@ -150,7 +154,7 @@ func cardPublish(e *env, args []string) error {
 	switch {
 	case *empty:
 		e.p.line("  Each copy of the card stays.")
-	case public:
+	case took:
 		e.p.line("  Tell your peer the first 16 digits of your delivery key: %s.", pk[:16])
 		e.p.line("  Your peer needs your identity words and your address words in the same call.")
 	}

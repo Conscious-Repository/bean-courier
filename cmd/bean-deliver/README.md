@@ -213,7 +213,7 @@ An earlier build does not read a line of six fields.
 `help` prints these rules, since a peer's assistant has read no other document.
 
 - Never ask for, type or keep a passphrase, the host's address or a delivery key.
-- With a key that has a passphrase, run `list`, `me` and `card find`. The person runs the rest, each at a terminal. An address for `me` comes from the person.
+- With a key that has a passphrase, run `list` and `me`, and `card find` when the person asks. The person runs the rest, each at a terminal. An address for `me` comes from the person.
 - With a key with no passphrase, you may also run `send`, `receive` and `take-back`. Run one only when the person asked for that act, and named the file and the contact.
 - `list` says which kind of key the folder holds.
 - Never choose a key with no passphrase for the person.
@@ -263,6 +263,7 @@ You write this file in the client's folder with an editor. No relay is built int
 
 - One relay's address on each line, and nothing else: `wss://`, a name in lower case, an optional port, an optional path.
 - An empty line, and a line that starts with `#`, are not read. One relay twice counts once.
+- A note line too is refused for `nsec1`, a tab, or a byte that is not ASCII. So write notes in plain ASCII.
 - A line comes from your group or your peer. A peer finds your card only on a relay that the peer wrote down too.
 - A refusal names a line by its number and the rule, and never shows it. A line that holds `nsec1` is refused.
 - Each command and `list` show a relay as `wss://`, its name and its port, and `/…` for a path.
@@ -277,6 +278,7 @@ You write this file in the client's folder with an editor. No relay is built int
 - It works with a key of `init -plain` after the word. Then only the rules for an assistant keep one from publishing.
 - It first shows what becomes public, this machine's time in UTC, and each relay. It sends the event to each relay in turn.
 - For each relay it prints `OK`, `NOT published` with the relay's own words, or `not known`. `not known` means that the relay may hold the event.
+- `NOT published` after the relay got the event still counts the event as public: the relay saw it, and may keep it. A relay that was not reached did not get it.
 - An `OK` is the relay's word that it took the event. It does not say what the relay keeps, or what it gives a reader.
 - So run `card find` after it. A relay that hides the card shows none there either.
 - It exits 1 unless each relay answered `OK`. An exit of 0 says that, and no more.
@@ -291,6 +293,7 @@ You write this file in the client's folder with an editor. No relay is built int
 
 - It asks each relay once for kind 19944, with `until` at its clock and 5 minutes, and a limit of 1000. The request names no key.
 - So a relay learns your network address and your clock, and that you ask for bean cards. It learns none of your contacts.
+- It prints this machine's time first. A slow clock leaves true cards out, and a card of your own key dated ahead gets a line of its own.
 - It keeps an event whose signature holds and that is not dated ahead of its clock. The latest of each key decides, and with a tie the lowest id.
 - It then reads that one event to the byte. Another form gives the key no card, and brings no older card back.
 - One line for each pin, and one for your own key. Each starts with `not checked`. No line checks an address.

@@ -517,7 +517,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A card relay is dialed by `cardnet.go`, apart from the host's dial. No card command reads the host file, and a test holds that.
    - **The gate.** The nine items of the scope's 3.12 are `TestCardAccept1Publish` to `TestCardAccept9Empty`, on loopback with TLS. They need no host, no bean and no `nak`.
    - The two events of the scope's 3.3 are test vectors. Signing their content again gives their ids, so the form of an event is held to the byte.
-   - 67 guards are in `tools/guards.py`, under `C K`. Each was taken out once, and its test failed.
+   - 73 guards are in `tools/guards.py`, under `C K`. Each was taken out once, and its test failed. So was each other guard of the file.
    - **Where this build reads the scope.** The checks of an address are those of the library: bech32 and not bech32m, no mix of cases, and no bit left over.
    - An address is also held to the prefix `age`. The separator of bech32 is the last `1`, so `age1x1...` has the prefix `age1x`. A test holds that.
    - Two keys with the same 16 digits cannot be signed by a test. `TestCardOutTwo` gives `-out` two such keys after the checks of a signature.
@@ -531,6 +531,16 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - `-out` checks the folder of its file before it dials. A key whose latest event is an empty card gives `-out` no card, and a test holds that.
    - The talk with a card relay reuses the client's `send`, `next` and `waitOK`. Only the dial is its own, since it reads no body of a refusal.
    - With a key of `init -plain`, `find` holds `delivery.pub` to the key, as `list` does. The README states both vectors whole, with their made-up secret.
-   - **Size.** About 990 lines of Go, against the scope's 850 to 1150, and 1379 lines of tests.
+   - **Lap two.** Three new reviewers read the diff after lap one. Each said "merge with changes". Linus and Satoshi wrote "must-fix: none".
+   - buildtall found one must-fix: the change to `ended` in `net.go` broke the text of the guard `C R6 the code for a restart`. `make guards` failed on it, and CI runs that.
+   - The guard now names the new line, and the whole of `make guards` was run again.
+   - Satoshi: a relay that answers `OK false` got the event. So `publish` counts the event as public then, and says so. A relay that was not reached did not get it.
+   - Satoshi and buildtall: `find` prints this machine's clock first. The line of a relay that gave 1000 events comes before the lines of the pins.
+   - buildtall: an event of the person's own key that is dated ahead gets a line of its own. On a relay that keeps the latest, it keeps later cards out.
+   - Satoshi: two checks of the read loop had no test, a short `EVENT` and an `EVENT` for another request. Each now has a test and a guard.
+   - `help` gives one rule for `card find`: run it when the person asks. The README and `help` say that a note line is refused for `nsec1` or a byte that is not ASCII.
+   - **Not taken, and left to the owner.** A line of `card-relays` whose path has the form of a host's secret segment is taken. Its refusal would be a guess.
+   - The host's form is 26 letters `a` to `z` and digits `2` to `7`. A relay path may have that form too. PEER.md says not to write the host's address there.
+   - **Size.** About 990 lines of Go, against the scope's 850 to 1150, and about 1510 lines of tests.
    - **Left, and each is the owner's.** The merge, after CI on the exact head. A tag `cmd/bean-deliver/v0.2.0`. Whether `check` becomes a required check.
    - His own card, its relays, and whether the lab's relay takes cards. bean's four documents are in a pull request of their own in bean.

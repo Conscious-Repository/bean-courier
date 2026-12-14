@@ -112,7 +112,8 @@ func (c cardLink) ask(ctx context.Context, url string, until int64) ([]json.RawM
 // What a relay did with an event (3.5).
 const (
 	putOK      = iota // it answered OK true
-	putRefused        // it answered OK false, or was not reached
+	putRefused        // it got the event, and answered OK false
+	putAway           // it was not reached: the event did not go out
 	putUnknown        // the event went out, or may have, with no OK
 )
 
@@ -124,7 +125,7 @@ func (c cardLink) put(ctx context.Context, url string, ev nostr.Event) (int, str
 	defer cancel()
 	r, err := c.dial(ctx, url)
 	if err != nil {
-		return putRefused, err.Error()
+		return putAway, err.Error()
 	}
 	defer r.close()
 	if err := r.send("EVENT", ev); err != nil {

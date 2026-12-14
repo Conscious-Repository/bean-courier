@@ -96,6 +96,7 @@ func readCard(ev nostr.Event) (what int, address string) {
 type heard struct {
 	latest map[string]nostr.Event
 	left   int
+	ahead  map[string]bool // keys with an event left out as dated ahead
 }
 
 // keepCards takes the events of every relay that answered whole, by the four
@@ -104,7 +105,7 @@ type heard struct {
 // Three: the latest by created_at decides for its key, and with a tie
 // the lowest id. Step four is readCard, on the one event that decides.
 func keepCards(raws []json.RawMessage, now int64) heard {
-	h := heard{latest: map[string]nostr.Event{}}
+	h := heard{latest: map[string]nostr.Event{}, ahead: map[string]bool{}}
 	seen := map[string]bool{}
 	for _, raw := range raws {
 		ev, err := readEvent(raw, true)
@@ -122,6 +123,7 @@ func keepCards(raws []json.RawMessage, now int64) heard {
 		seen[ev.ID] = true
 		if int64(ev.CreatedAt) > now+skew {
 			h.left++
+			h.ahead[ev.PubKey] = true
 			continue
 		}
 		if old, ok := h.latest[ev.PubKey]; ok && (old.CreatedAt > ev.CreatedAt || old.CreatedAt == ev.CreatedAt && old.ID < ev.ID) {

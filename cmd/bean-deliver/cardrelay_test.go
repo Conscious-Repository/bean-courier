@@ -36,6 +36,7 @@ type standCards struct {
 	notice    string            // a NOTICE with these words before each answer
 	refuse    string            // an OK false with these words for each EVENT
 	okWhy     string            // the words of an OK true
+	raw       []string          // messages sent as they are, before each answer
 	drop      bool              // take an EVENT, and close with no OK
 	silent    bool              // answer nothing at all
 	upgrade   int               // refuse the upgrade with this code
@@ -174,6 +175,9 @@ func (sc *standCards) serve(w http.ResponseWriter, r *http.Request) {
 			}
 			if sc.big {
 				put("NOTICE", strings.Repeat("x", 70<<10))
+			}
+			for _, m := range sc.raw {
+				ws.Write(ctx, websocket.MessageText, []byte(m))
 			}
 			if sc.closeReq != "" {
 				put("CLOSED", sub, sc.closeReq)

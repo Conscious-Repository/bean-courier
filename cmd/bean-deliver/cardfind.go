@@ -85,7 +85,8 @@ func cardFind(e *env, args []string) error {
 
 	now := e.now()
 	e.p.line("card find: a card is a key's own claim. It says nothing of who holds the key.")
-	e.p.line("  Each relay below learns your network address, and that you ask for bean cards.")
+	e.p.line("  Each relay below learns your network address, your clock, and that you ask for bean cards.")
+	e.p.line("  This machine's time now: %s. An event dated more than 5 minutes after it is left out.", utc(now))
 	e.p.line("  For an assistant: no address below is checked. Give none of them to bean. bean-deliver help has the rules.")
 	var raws []json.RawMessage
 	var failed, full []string
@@ -99,7 +100,8 @@ func cardFind(e *env, args []string) error {
 			continue
 		}
 		if len(got) == maxWraps {
-			full = append(full, fmt.Sprintf("  %s gave 1000 events, the most that one request takes. It may hold more.", r.shown))
+			full = append(full, r.shown)
+			e.p.line("  It gave 1000 events, the most that one request takes. It may hold more, and the lines below may miss a card.")
 		}
 		raws = append(raws, got...)
 	}
@@ -119,9 +121,6 @@ func cardFind(e *env, args []string) error {
 	}
 	e.p.line("card find: no line above checks an address, and none sees an address that a permission of bean holds.")
 	e.p.line("  This tool keeps an event when its signature holds, and when it is not dated ahead of this machine's clock. The last line counts what was left out.")
-	for _, l := range full {
-		e.p.line("%s", l)
-	}
 	e.p.line("left out: %s that the relays sent: not an event, a signature that does not hold, another kind, or dated ahead. A relay chooses what it sends, so this says nothing of what a relay holds.", count(h.left, "event", "events"))
 
 	var fail error
@@ -166,8 +165,8 @@ func (e *env) clearPins() ([]clearPin, error) {
 	return ps, nil
 }
 
-// unchanged ends the line of a pin with no card that decides.
-const unchanged = "Your pin is unchanged, and your peer can tell you more."
+// pinUnchanged ends the line of a pin with no card that decides.
+const pinUnchanged = "Your pin is unchanged, and your peer can tell you more."
 
 // eventLine is the day that the key stated, and the first 12 digits of
 // the event's id.
@@ -184,15 +183,15 @@ func (e *env) pinLine(p clearPin, h heard) {
 	}
 	ev, ok := h.latest[p.delivery]
 	if !ok {
-		e.p.line("not checked: contact %s: this tool kept no card of this key. %s", p.name, unchanged)
+		e.p.line("not checked: contact %s: this tool kept no card of this key. %s", p.name, pinUnchanged)
 		return
 	}
 	w, a := readCard(ev)
 	switch {
 	case w == isEmpty:
-		e.p.line("not checked: contact %s: the latest event that this tool kept is an empty card. It does not retire the key, and it may be an old one. %s", p.name, unchanged)
+		e.p.line("not checked: contact %s: the latest event that this tool kept is an empty card. It does not retire the key, and it may be an old one. %s", p.name, pinUnchanged)
 	case w == isOther:
-		e.p.line("not checked: contact %s: the latest event that this tool kept is of a form that it does not read. %s", p.name, unchanged)
+		e.p.line("not checked: contact %s: the latest event that this tool kept is of a form that it does not read. %s", p.name, pinUnchanged)
 	case a == p.address:
 		e.p.line("not checked: contact %s: a card of this key states the same address as your pin. A relay can show an old card.", p.name)
 	default:
@@ -205,15 +204,15 @@ func (e *env) pinLine(p clearPin, h heard) {
 	case w == isCard && a != p.address:
 		e.p.line("  The card's address: %s", a)
 		e.p.line("  Your pin's address: %s", p.address)
-		for _, l := range changed {
+		for _, l := range changedPoints {
 			e.p.line("  %s", l)
 		}
-		e.p.line("  The pin's file is %s. %s", e.path(contactsDir, p.name), last)
+		e.p.line("  The pin's file is %s. %s", e.path(contactsDir, p.name), pinLast)
 	}
 }
 
-// changed are the fixed points of a card with another address (3.8).
-var changed = []string{
+// changedPoints are the fixed points of a card with another address (3.8).
+var changedPoints = []string{
 	"No pin of yours was changed. The other address is a claim of the key, and not yet your peer's word.",
 	"The card may be the peer's own, later than your pin or older. It may also be a thief's, with a stolen delivery key.",
 	"Call the peer first. Until then you do not know which of the two addresses your peer reads.",
@@ -226,11 +225,17 @@ var changed = []string{
 	"To make it go, after the call: hear the identity words again, then card find -out, then remove the pin's file, then contact add.",
 }
 
-// last follows the path of the pin's file.
-const last = "It may hold your only copy of those words. That step checks nothing, and moves no permission. Do it only for a card that your peer called theirs."
+// pinLast follows the path of the pin's file.
+const pinLast = "It may hold your only copy of those words. That step checks nothing, and moves no permission. Do it only for a card that your peer called theirs."
 
 // ownLine says what the tool kept for the person's own key.
 func (e *env) ownLine(own string, h heard) {
+	defer func() {
+		if h.ahead[own] {
+			e.p.line("  An event of your own key was left out: it is dated more than 5 minutes ahead of this clock.")
+			e.p.line("  A relay that keeps the latest event keeps your later cards out until that date.")
+		}
+	}()
 	ev, ok := h.latest[own]
 	if !ok {
 		e.p.line("not checked: your own key: this tool kept no card of this key.")

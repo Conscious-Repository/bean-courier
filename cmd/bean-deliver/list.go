@@ -229,7 +229,7 @@ It never runs bean, and it opens no package.
 
 The rules for an assistant:
 - Never ask for, type or keep a passphrase, the host's address or a delivery key.
-- With a key that has a passphrase, run list, me and card find. The person runs the rest.
+- With a key that has a passphrase, run list and me, and card find when the person asks. The person runs the rest.
   Each of the rest asks at a terminal, so this is held by more than a rule. An address for me comes from the person.
 - With a key with no passphrase, you may also run send, receive and take-back.
   Run one only when the person asked for that act, and named the file and the contact.
@@ -263,6 +263,7 @@ Peer cards (card publish and card find):
 - A card is a signed event of the delivery key that states one reader address. A person publishes it on relays of their choice.
 - card-relays names those relays. The person writes it with an editor, one relay on each line:
   one relay's address alone: wss://, a name in lower case, an optional port, and an optional path.
+  A line that starts with # is a note. It too is refused for nsec1, a tab, or a byte that is not ASCII.
 - list and card find show each relay's name and port, and no path. A relay's name is its operator's word.
 - No card checks an address. bean takes an address only with its eight words, heard in a call.
 The rules for an assistant with cards, with either kind of key:
