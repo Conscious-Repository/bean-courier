@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -57,6 +58,20 @@ func TestCardVectors(t *testing.T) {
 		b, _ := json.Marshal(ev)
 		if !strings.Contains(string(b), `"tags":[]`) {
 			t.Fatalf("the event has no empty list of tags: %s", b)
+		}
+	}
+}
+
+// TestCardReadmeVectors: the README states both vectors, byte for byte,
+// so that another tool can check its own signer.
+func TestCardReadmeVectors(t *testing.T) {
+	b, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{vectorCard, vectorEmpty, vectorSecret()} {
+		if !strings.Contains(string(b), v) {
+			t.Errorf("the README does not state %.60s", v)
 		}
 	}
 }

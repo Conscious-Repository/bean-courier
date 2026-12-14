@@ -66,6 +66,9 @@ func cardPublish(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
+	if !signable(e.now()) {
+		return clockErr(e.now())
+	}
 
 	points := cardPoints
 	if *empty {
@@ -78,7 +81,7 @@ func cardPublish(e *env, args []string) error {
 	if !*empty {
 		e.p.line("  the address: %s", *addr)
 	}
-	e.p.line("  this machine's time: %s. The event is dated by this clock.", utc(e.now()))
+	e.p.line("  this machine's time now: %s. The event is dated by this clock when it is signed.", utc(e.now()))
 	for _, r := range relays {
 		e.p.line("  relay: %s", r.shown)
 	}
@@ -102,6 +105,9 @@ func cardPublish(e *env, args []string) error {
 	}
 	content := cardContent(*addr)
 	at := e.now()
+	if !signable(at) {
+		return clockErr(at)
+	}
 	ev, err := signCard(sk, at.Unix(), content)
 	if err != nil {
 		return errors.New("the event could not be signed. Nothing was signed")
@@ -141,9 +147,10 @@ func cardPublish(e *env, args []string) error {
 	e.p.line("  Run card find to see what your relays give for your key. A relay that hides the card shows none there too.")
 	e.p.line("  card find shows the first 12 digits of an event's id. Those of this event are %s. They name an event to the eye, and show nothing of who made it.", ev.ID[:12])
 	e.p.line("  A relay that is not in your file now was not asked, and keeps what it had of this key.")
-	if *empty {
+	switch {
+	case *empty:
 		e.p.line("  Each copy of the card stays.")
-	} else {
+	case public:
 		e.p.line("  Tell your peer the first 16 digits of your delivery key: %s.", pk[:16])
 		e.p.line("  Your peer needs your identity words and your address words in the same call.")
 	}
@@ -151,6 +158,11 @@ func cardPublish(e *env, args []string) error {
 		return fmt.Errorf("%s of %d did not answer OK, as the lines above say", count(n, "relay", "relays"), len(relays))
 	}
 	return nil
+}
+
+// clockErr refuses a clock that no card can hold.
+func clockErr(t time.Time) error {
+	return fmt.Errorf("this machine's clock says %s, and a card is dated from 1970 to 2106. Set the clock, then run card publish again. Nothing was signed", utc(t))
 }
 
 // utc is a time in UTC, to the second.

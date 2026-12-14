@@ -241,9 +241,21 @@ A card is a Nostr event, kind 19944, with no tag, signed by the delivery key. An
 
 - Its content is exactly `{"v":0,"address":"age1..."}`, or exactly `{"v":0}` for an empty card. No space, no other member, and no other order.
 - The address is a real `age` recipient: bech32 and not bech32m, the prefix `age`, 32 bytes, in lower case.
-- `created_at` is the time of the signing, in whole seconds.
+- `created_at` is the time of the signing, in whole seconds, from 1970 to 2106. `card publish` refuses a clock outside that range: its reader takes no other.
 - Kind 19944 is replaceable by NIP-01: a relay keeps the latest event of a key. With one timestamp, the lowest id stays.
 - The number is in no NIP. It is the form `"v":0`, and it locks with nothing.
+- `pubkey` is the delivery key, 64 hex digits. `tags` is `[]`. `id` and `sig` are those of NIP-01.
+
+These two events are test vectors. `nak` 0.22.3 signed them, and the tests read them.
+Their key is made up. Its secret is the SHA-256 of the ASCII text `bean-card scope example key, made up`, with no line end.
+That is `b6964d29125ca31b98e695597f2b7af153fa24c82cabc6ce1f3b84334fafc961`. It guards nothing, so a builder can check their own signer with it.
+
+```json
+{"kind":19944,"id":"af28988149487858d28c694edc78bdbaa820178d385b44e0c4154e45b56e1785","pubkey":"a540ada131c7777d2162ed545e2f744ea4efee19e357e60eb3f69afd4d182185","created_at":1796400000,"tags":[],"content":"{\"v\":0,\"address\":\"age15mhk44k6jxyf575ccsqlw37wyu6xu70g9y45v95t0akf6tsfn38qnnvpje\"}","sig":"46068bbfe0e1e3f64d9481a313492e8633c04969fb1c048609d457f36e4f606f72925f6dc892c116cc85ba68391c9a383df9b0f9c3b13549cff163c827959509"}
+{"kind":19944,"id":"b7831a1f6955dcdf94aeaa0181459466217884020a8573f04758eb4d217e3f64","pubkey":"a540ada131c7777d2162ed545e2f744ea4efee19e357e60eb3f69afd4d182185","created_at":1796400600,"tags":[],"content":"{\"v\":0}","sig":"c80fa8ef73d1a13e80c5b42fb9cbe58366e75a7eca9f8e6051778bc1837c8cb922a8f61693b5b7695332992516380562088b71cc9bc217c7aa150dd4014539e1"}
+```
+
+The first is a card, and the second is the empty card of the same key, ten minutes later. Another signer gives another `sig`, and the same `id`.
 
 ### `card-relays`
 
@@ -300,6 +312,7 @@ You write this file in the client's folder with an editor. No relay is built int
 
 - `-out` refuses 15 digits or fewer, two keys with those digits, your own key, and a file that is there already.
 - It writes nothing when a relay failed, or gave 1000 events: such a relay may hold another key with those digits.
+- A relay can also give fewer events than 1000 and hold more. The tool cannot tell that case.
 - One match does not show that the key is your peer's. A key can be made to match 16 digits when the true card is missing.
 
 ### The rules for an assistant

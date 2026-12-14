@@ -113,6 +113,9 @@ func run(e *env, args []string) int {
 	if e.verb == "" {
 		e.verb = "done"
 	}
+	if cmd == "card" && len(rest) > 0 && rest[0] == "find" {
+		e.verb = "asked"
+	}
 	var err error
 	switch cmd {
 	case "init":

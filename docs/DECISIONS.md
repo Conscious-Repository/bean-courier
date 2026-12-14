@@ -517,12 +517,20 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A card relay is dialed by `cardnet.go`, apart from the host's dial. No card command reads the host file, and a test holds that.
    - **The gate.** The nine items of the scope's 3.12 are `TestCardAccept1Publish` to `TestCardAccept9Empty`, on loopback with TLS. They need no host, no bean and no `nak`.
    - The two events of the scope's 3.3 are test vectors. Signing their content again gives their ids, so the form of an event is held to the byte.
-   - 56 guards are in `tools/guards.py`, under `C K`. Each was taken out once, and its test failed.
+   - 67 guards are in `tools/guards.py`, under `C K`. Each was taken out once, and its test failed.
    - **Where this build reads the scope.** The checks of an address are those of the library: bech32 and not bech32m, no mix of cases, and no bit left over.
    - An address is also held to the prefix `age`. The separator of bech32 is the last `1`, so `age1x1...` has the prefix `age1x`. A test holds that.
    - Two keys with the same 16 digits cannot be signed by a test. `TestCardOutTwo` gives `-out` two such keys after the checks of a signature.
    - No test holds that no output has address words: this tool never computes them. No output has identity words or the passphrase, as the client's tests hold today.
    - A refusal of a card command starts with `card publish` or `card find`. Each line at the margin starts with a fixed word, and `help` and the README list them.
+   - **Lap one of the audit of the diff.** Three new reviewers on `sonnet`, one for each paragon. Each said "merge with changes", and each wrote "must-fix: none".
+   - Two seats found that a clock past 2106 signed a card that the tool's own reader refuses. On a relay that keeps the latest, that card blocks each later card.
+   - So `card publish` refuses a clock outside 1970 to 2106, before the word and again at the signing. `TestCardClock` holds both.
+   - The lap's other changes: `card find` says "Nothing was asked" in a refusal, and not "Nothing was signed".
+   - After no relay took a card, `publish` no longer tells the person to read digits to a peer.
+   - `-out` checks the folder of its file before it dials. A key whose latest event is an empty card gives `-out` no card, and a test holds that.
+   - The talk with a card relay reuses the client's `send`, `next` and `waitOK`. Only the dial is its own, since it reads no body of a refusal.
+   - With a key of `init -plain`, `find` holds `delivery.pub` to the key, as `list` does. The README states both vectors whole, with their made-up secret.
    - **Size.** About 990 lines of Go, against the scope's 850 to 1150, and 1379 lines of tests.
    - **Left, and each is the owner's.** The merge, after CI on the exact head. A tag `cmd/bean-deliver/v0.2.0`. Whether `check` becomes a required check.
    - His own card, its relays, and whether the lab's relay takes cards. bean's four documents are in a pull request of their own in bean.

@@ -230,7 +230,7 @@ It never runs bean, and it opens no package.
 The rules for an assistant:
 - Never ask for, type or keep a passphrase, the host's address or a delivery key.
 - With a key that has a passphrase, run list, me and card find. The person runs the rest.
-  Each of those asks at a terminal, so this is held by more than a rule. An address for me comes from the person.
+  Each of the rest asks at a terminal, so this is held by more than a rule. An address for me comes from the person.
 - With a key with no passphrase, you may also run send, receive and take-back.
   Run one only when the person asked for that act, and named the file and the contact.
   list says which kind of key the folder holds.

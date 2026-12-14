@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -68,6 +70,9 @@ func cardFind(e *env, args []string) error {
 		if _, err := os.Lstat(*out); err == nil {
 			return fmt.Errorf("%s is there already. -out writes a new file, over no file. Nothing was asked", *out)
 		}
+		if fi, err := os.Stat(filepath.Dir(*out)); err != nil || !fi.IsDir() {
+			return fmt.Errorf("the folder of %s is not there. -out writes a new file in a folder that is. Nothing was asked", *out)
+		}
 		d, err := e.askFor("Type the first 16 or more digits of your peer's delivery key, as your peer read them to you in the call, then Enter. Type them yourself. An assistant does not type them for you:", false)
 		if err != nil {
 			return err
@@ -102,13 +107,16 @@ func cardFind(e *env, args []string) error {
 
 	if len(pins) == 0 {
 		e.p.line("card find: you have no contact pinned, so no line below compares a card with a pin.")
-		e.p.line("  To pin a peer from a card: card find -out <new file>, with the digits of the peer's key heard in a call, then contact add.")
+		e.p.line("  To pin a peer from a card, run card find -out <new file> with the digits heard in a call. Then run contact add.")
 		e.p.line("  Or the peer sends their contact file in a message.")
 	}
 	for _, p := range pins {
 		e.pinLine(p, h)
 	}
 	e.ownLine(own, h)
+	if !e.ownMatches(own) {
+		e.p.line("  %s is not the public half of the key, so the line above is of another key. list says more.", e.path(pubFile))
+	}
 	e.p.line("card find: no line above checks an address, and none sees an address that a permission of bean holds.")
 	e.p.line("  This tool keeps an event when its signature holds, and when it is not dated ahead of this machine's clock. The last line counts what was left out.")
 	for _, l := range full {
@@ -243,6 +251,21 @@ func (e *env) ownLine(own string, h heard) {
 	}
 }
 
+// ownMatches holds delivery.pub to a key with no passphrase, as list
+// does. With a passphrase it cannot, and ownLine says so.
+func (e *env) ownMatches(own string) bool {
+	s, err := e.keyString()
+	if err != nil || !e.plain {
+		return true
+	}
+	raw, err := plainKey(s)
+	if err != nil {
+		return true
+	}
+	pk, _ := nostr.GetPublicKey(hex.EncodeToString(raw))
+	return pk == own
+}
+
 // writeOut writes the one card whose key starts with the digits as a
 // contact file (3.6, -out).
 func (e *env) writeOut(out, digits, own string, pins []clearPin, h heard, unsure bool) error {
@@ -269,7 +292,7 @@ func (e *env) writeOut(out, digits, own string, pins []clearPin, h heard, unsure
 	_, a := readCard(h.latest[k])
 	c := contactFile{delivery: k, address: a}
 	if err := writeNew(out, append(c.bytes(), '\n')); err != nil {
-		return fmt.Errorf("nothing was written: %s could not be written. It must be a new file", out)
+		return fmt.Errorf("nothing was written: %s could not be written. It must be a new file, in a folder that you can write", out)
 	}
 	e.p.line("wrote: %s, a contact file from one card. Its delivery key is %s.", out, k)
 	e.p.line("  One card matched. That does not show that the key is your peer's. Compare more digits with your peer if you can.")

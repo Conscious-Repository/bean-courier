@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/btcsuite/btcd/btcutil/bech32"
 	"github.com/nbd-wtf/go-nostr"
@@ -47,6 +48,14 @@ func recipient(s string) bool {
 		return false
 	}
 	return true
+}
+
+// signable says whether a time fits a card: whole seconds from 0 to
+// 2^32, as the client's reader takes created_at (strict.go). The tool
+// signs no card that it would not read back.
+func signable(t time.Time) bool {
+	u := t.Unix()
+	return u >= 0 && u <= 1<<32
 }
 
 // signCard signs a card, or an empty card, at a time in whole seconds.

@@ -60,7 +60,7 @@ func TestCardAuth(t *testing.T) {
 		t.Fatalf("a challenge: %d AUTH sent\n%s", sc.auths, since(bob, mark))
 	}
 	sc.closeReq = "auth-required: a made-up reason"
-	bob.refused("failed: "+sc.line()+": it closed the request", nil, "card", "find")
+	bob.refused("failed: "+sc.line()+": the relay closed the request", nil, "card", "find")
 
 	alice := carder(t, sc)
 	sc.refuse = "auth-required: a made-up reason"
@@ -77,20 +77,20 @@ func TestCardRelayFails(t *testing.T) {
 	sc := newStandCards(t)
 	bob, sk, _ := pinned(t, sc)
 	sc.closeReq = "a made-up reason"
-	bob.refused("failed: "+sc.line()+": it closed the request", nil, "card", "find")
+	bob.refused("failed: "+sc.line()+": the relay closed the request", nil, "card", "find")
 	sc.closeReq = ""
 	one := signed(t, sk, today.Unix()-120, cardKind, nil, cardContent(""))
 	for i := 0; i < 1001; i++ {
 		sc.extra = append(sc.extra, one)
 	}
-	bob.refused("it sent more than the 1000 events", nil, "card", "find")
+	bob.refused("the relay sent more than the 1000 events", nil, "card", "find")
 	sc.extra = nil
 	sc.big = true
-	bob.refused("it sent a message past 64 KiB", nil, "card", "find")
+	bob.refused("the relay sent a message past 64 KiB", nil, "card", "find")
 	sc.big = false
 	sc.silent = true
 	bob.wait = &timeouts{dial: time.Second, relay: 300 * time.Millisecond, idle: time.Second, blob: time.Second}
-	bob.refused("it did not answer in time", nil, "card", "find")
+	bob.refused("the relay did not answer in time", nil, "card", "find")
 
 	// One byte, and then nothing.
 	roots, cfg := testCert(t)
@@ -111,7 +111,7 @@ func TestCardRelayFails(t *testing.T) {
 	bob.roots = roots
 	bob.writeRelays("wss://" + l.Addr().String() + "\n")
 	start := time.Now()
-	bob.refused("it did not answer in time", nil, "card", "find")
+	bob.refused("the relay did not answer in time", nil, "card", "find")
 	if time.Since(start) > 5*time.Second {
 		t.Fatal("the talk was not cut at its time")
 	}
@@ -148,11 +148,11 @@ func TestCardNoRelayText(t *testing.T) {
 	sc.notice = text
 	bob.must(nil, "card", "find")
 	sc.closeReq = text
-	bob.refused("it closed the request", nil, "card", "find")
+	bob.refused("the relay closed the request", nil, "card", "find")
 	sc.upgrade, sc.body = 403, text
-	bob.refused("it refused the connection with the code 403", nil, "card", "find")
+	bob.refused("the relay refused the connection with the code 403", nil, "card", "find")
 	alice := carder(t, sc)
-	alice.refused("NOT published: "+sc.line()+": it refused the connection with the code 403.", []string{"publish", testPass}, "card", "publish", "-empty")
+	alice.refused("NOT published: "+sc.line()+": the relay refused the connection with the code 403.", []string{"publish", testPass}, "card", "publish", "-empty")
 	for _, p := range []*person{bob, alice} {
 		if strings.Contains(p.out.String(), text) {
 			t.Fatalf("the output holds the relay's text:\n%s", p.out.String())
@@ -361,6 +361,14 @@ func TestCardPlainKey(t *testing.T) {
 	if !strings.Contains(since(p, mark), "  "+plainCard) || !strings.Contains(p.out.String()[:mark], "  "+plainCard) {
 		t.Fatalf("init and list:\n%s", p.out.String())
 	}
+	// find holds delivery.pub to a key with no passphrase.
+	_, other := testKey()
+	os.WriteFile(filepath.Join(p.dir, pubFile), []byte(other+"\n"), 0o600)
+	mark = p.out.Len()
+	p.must(nil, "card", "find")
+	if !strings.Contains(since(p, mark), "is not the public half of the key, so the line above is of another key") {
+		t.Fatalf("find with a delivery.pub of another key:\n%s", since(p, mark))
+	}
 }
 
 // TestCardPublishAnswers: a relay's words are cut to 120 printable
@@ -374,15 +382,20 @@ func TestCardPublishAnswers(t *testing.T) {
 	if strings.Contains(p.out.String(), "\x1b") {
 		t.Fatal("a control byte was shown")
 	}
-	sc.refuse, sc.okWhy = "", "duplicate: made-up words of an OK"
 	mark := p.out.Len()
+	p.refused("card publish: no relay said that it took the event.", []string{"publish", testPass}, "card", "publish", "-address", madeAddr(t))
+	if strings.Contains(since(p, mark), "Tell your peer") || strings.Contains(since(p, mark), "as public") {
+		t.Fatalf("a card that no relay took:\n%s", since(p, mark))
+	}
+	sc.refuse, sc.okWhy = "", "duplicate: made-up words of an OK"
+	mark = p.out.Len()
 	p.must([]string{"publish", testPass}, "card", "publish", "-empty")
-	if strings.Contains(since(p, mark), "made-up words") || strings.Contains(since(p, mark), "duplicate") {
-		t.Fatalf("a true OK shows its words:\n%s", since(p, mark))
+	if strings.Contains(since(p, mark), "made-up words") || strings.Contains(since(p, mark), "duplicate") || !strings.Contains(since(p, mark), "  Count the event as public from now on.") {
+		t.Fatalf("a true OK:\n%s", since(p, mark))
 	}
 	sc.drop = true
 	mark = p.out.Len()
-	p.refused("not known: "+sc.line()+": it ended the talk before its answer was whole. The relay may hold the event, or not.", []string{"publish", testPass}, "card", "publish", "-empty")
+	p.refused("not known: "+sc.line()+": the relay ended the conversation before its answer was whole. The relay may hold the event, or not.", []string{"publish", testPass}, "card", "publish", "-empty")
 	if strings.Contains(since(p, mark), "NOT published") || !strings.Contains(since(p, mark), "  Count the event as public from now on.") {
 		t.Fatalf("no OK:\n%s", since(p, mark))
 	}
@@ -431,7 +444,7 @@ func TestCardFindWrites(t *testing.T) {
 // own key.
 func TestCardOut(t *testing.T) {
 	sc := newStandCards(t)
-	bob, _, _ := pinned(t, sc)
+	bob, sk, _ := pinned(t, sc)
 	var peer nostr.Event
 	json.Unmarshal(sc.held()[0], &peer)
 	dir := t.TempDir()
@@ -466,6 +479,18 @@ func TestCardOut(t *testing.T) {
 	}
 	bob.must([]string{"publish", testPass}, "card", "publish", "-address", madeAddr(t))
 	bob.refused("nothing was written: the one card with those digits is of your own delivery key", []string{bob.pub()[:16]}, "card", "find", "-out", out)
+	// A folder that is not there: refused before any dial.
+	n := len(sc.reqs)
+	bob.refused("the folder of "+filepath.Join(dir, "nope", "x")+" is not there", nil, "card", "find", "-out", filepath.Join(dir, "nope", "x"))
+	if len(sc.reqs) != n {
+		t.Fatal("-out dialed for a folder that is not there")
+	}
+	// A key whose latest event is an empty card has no card to write.
+	sc.hold(signed(t, sk, today.Unix()-1, cardKind, nil, cardContent("")))
+	bob.refused("no card that this tool kept has a key that starts with those digits", []string{peer.PubKey[:16]}, "card", "find", "-out", out)
+	if _, err := os.Lstat(out); err == nil {
+		t.Fatal("-out wrote a file for an empty card")
+	}
 }
 
 // TestCardOutTwo: two keys with the same digits, which no test can sign
@@ -517,13 +542,16 @@ func TestCardWords(t *testing.T) {
 	bob.must(nil, "card", "find")
 	sc.closeReq = "x"
 	bob.run(nil, "card", "find")
-	words := " made host wrote contact pinned list card publish card find signed asking OK NOT published not known failed not checked left out "
+	words := map[string]bool{}
+	for _, w := range []string{"made", "host", "wrote", "contact", "pinned", "list", "card publish", "card find", "signed", "asking", "OK", "NOT published", "not known", "failed", "not checked", "left out"} {
+		words[w] = true
+	}
 	for _, l := range strings.Split(strings.TrimSuffix(bob.out.String(), "\n"), "\n") {
 		if strings.HasPrefix(l, "  ") {
 			continue
 		}
 		word, _, _ := strings.Cut(l, ":")
-		if !strings.Contains(words, " "+word+" ") {
+		if !words[word] {
 			t.Errorf("a line at the margin starts with no fixed word: %q", l)
 		}
 	}
@@ -539,4 +567,39 @@ func TestCardWords(t *testing.T) {
 			t.Errorf("the README does not list %q", w)
 		}
 	}
+}
+
+// TestCardClock: a clock that no card can hold signs nothing, and dials
+// nothing (the client's reader takes created_at to 2^32).
+func TestCardClock(t *testing.T) {
+	sc := newStandCards(t)
+	p := carder(t, sc)
+	for _, at := range []time.Time{time.Unix(1<<32+1, 0), time.Unix(-1, 0)} {
+		p.at(at)
+		p.refused("a card is dated from 1970 to 2106. Set the clock, then run card publish again. Nothing was signed", nil, "card", "publish", "-empty")
+	}
+	// A clock that turns during the prompts: nothing is signed either.
+	n := 0
+	p.clock = func() time.Time {
+		n++
+		if n > 2 {
+			return time.Unix(1<<32+1, 0)
+		}
+		return today
+	}
+	p.refused("a card is dated from 1970 to 2106", []string{"publish", testPass}, "card", "publish", "-empty")
+	p.at(time.Unix(1<<32, 0))
+	p.must([]string{"publish", testPass}, "card", "publish", "-empty")
+	if sc.conns != 1 {
+		t.Fatalf("%d connections", sc.conns)
+	}
+}
+
+// TestCardFindVerb: a refusal of find says what was not done: nothing
+// was asked.
+func TestCardFindVerb(t *testing.T) {
+	sc := newStandCards(t)
+	p := carder(t, sc)
+	os.WriteFile(filepath.Join(p.dir, contactsDir), []byte("not a folder"), 0o600)
+	p.refused("could not be read as a folder of pins. The person looks at it: it is a folder of the person's own, mode 0700. Nothing was asked\n", nil, "card", "find")
 }
