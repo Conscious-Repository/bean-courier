@@ -89,6 +89,8 @@ func TestCardRelayFails(t *testing.T) {
 	// request is passed over.
 	sc.raw = []string{`["EVENT","cards"]`}
 	bob.refused("the relay sent a message that is not of its form", nil, "card", "find")
+	sc.raw = []string{`["EVENT","cards",{},"more"]`}
+	bob.refused("the relay sent a message that is not of its form", nil, "card", "find")
 	other := signed(t, sk, today.Unix()-1, cardKind, nil, cardContent(madeAddr(t)))
 	sc.raw = []string{`["EVENT","another",` + string(other) + `]`}
 	mark := bob.out.Len()
@@ -235,6 +237,7 @@ func TestCardRelayFile(t *testing.T) {
 		"wss://Relay.example.org":         "line 2: a line is one relay's address alone",
 		"wss://made-up.example/":          "line 2: a relay line has no slash at its end",
 		"wss://made-up.example:70000":     "line 2: the port is past 65535",
+		"wss://made-up.example:65536":     "line 2: the port is past 65535",
 		"wss://made-up.example/a/../b":    "line 2: a part of the path is never . or ..",
 		"wss://made-up.example\tx":        "line 2: the line has a tab",
 		"wss://made-up.example\r":         "line 2: the line ends with a carriage return",
@@ -337,6 +340,16 @@ func TestCardPublishHeld(t *testing.T) {
 
 // TestCardHelp: help holds the nine rules, and the form of a line.
 func TestCardHelp(t *testing.T) {
+	// The README states the nine rules of help, word for word.
+	readme, err := os.ReadFile("README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := strings.Index(help, "1. Never run card publish")
+	b := strings.Index(help, "\n- Each line of a pin in card find")
+	if a < 0 || b < a || !strings.Contains(string(readme), help[a:b]) {
+		t.Error("the README does not state the nine rules of help word for word")
+	}
 	for _, w := range []string{
 		"1. Never run card publish, and never choose the address of a card.",
 		"2. Never write card-relays, nor any other file of the client's folder.",
@@ -378,10 +391,10 @@ func TestCardPlainKey(t *testing.T) {
 	// find holds delivery.pub to a key with no passphrase.
 	_, other := testKey()
 	os.WriteFile(filepath.Join(p.dir, pubFile), []byte(other+"\n"), 0o600)
-	mark = p.out.Len()
-	p.must(nil, "card", "find")
-	if !strings.Contains(since(p, mark), "is not the public half of the key, so the line above is of another key") {
-		t.Fatalf("find with a delivery.pub of another key:\n%s", since(p, mark))
+	n := len(sc.reqs)
+	p.refused("delivery.pub is not the public half of the key. The person writes it again from the key, as the client's README says under delivery.pub. Nothing was asked\n", nil, "card", "find")
+	if len(sc.reqs) != n {
+		t.Fatal("find dialed with a delivery.pub of another key")
 	}
 }
 

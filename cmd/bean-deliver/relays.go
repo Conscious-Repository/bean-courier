@@ -13,9 +13,9 @@ import (
 // command writes it. It is adapted from the file of choices of
 // bean-packs (choices.go), whose lines start with a word. These do not.
 const (
-	relaysFile = "card-relays"
-	maxRelays  = 1 << 20 // the limit of bean-packs, far past any file that a person writes
-	pathPart   = `((/[A-Za-z0-9._~-]+)*)`
+	relaysFile   = "card-relays"
+	maxRelayFile = 1 << 20 // bytes: the limit of bean-packs, far past any file that a person writes
+	pathPart     = `((/[A-Za-z0-9._~-]+)*)`
 )
 
 var cardRelayForm = regexp.MustCompile(`^wss://` + namePart + portPart + pathPart + `$`)
@@ -31,7 +31,8 @@ const lineForm = "one relay's address alone: wss://, a name in lower case, an op
 // the other way, and what each run shows.
 func (e *env) noRelays(why string) error {
 	return more{errors.New(why), []string{
-		"The person writes " + e.path(relaysFile) + " with an editor, one line for each relay: " + lineForm + ".",
+		"The person writes " + e.path(relaysFile) + " with an editor, one line for each relay.",
+		"A line is " + lineForm + ".",
 		"A line comes from the person's group or peer. No relay is built into this tool.",
 		"list and card find show each relay's name, also to an assistant that runs them.",
 		"The other way needs no relay: bean-deliver me writes a contact file, and the person sends it in a message."}}
@@ -46,7 +47,7 @@ func (e *env) relayFile() (rs []cardRelay, bad []string, err error) {
 	if fi, err := os.Stat(path); err == nil && !fi.Mode().IsRegular() {
 		return nil, nil, fmt.Errorf("%s is not a plain file. The person writes it as a plain file with an editor", path)
 	}
-	b, err := readSmall(path, maxRelays)
+	b, err := readSmall(path, maxRelayFile)
 	switch {
 	case os.IsNotExist(err):
 		return nil, nil, err

@@ -783,8 +783,6 @@ GUARDS += [
      [('cmd/bean-deliver/cardfind.go', 'err != nil || !fi.IsDir() {', 'err == nil && !fi.IsDir() {')]),
     ('C K out: a card, not an empty card', 'TestCardOut',
      [('cmd/bean-deliver/card.go', 'if w, _ := readCard(ev); w == isCard {', 'if w, _ := readCard(ev); w != isOther {')]),
-    ('C K find: the own key held to delivery.pub', 'TestCardPlainKey',
-     [('cmd/bean-deliver/cardfind.go', '\tif !e.ownMatches(own) {\n', '\tif false {\n')]),
     ('C K net: an EVENT with no event', 'TestCardRelayFails',
      [('cmd/bean-deliver/cardnet.go', '\t\t\tif len(m) != 2 {\n\t\t\t\treturn nil, errNotOfForm', '\t\t\tif len(m) != 2 && false {\n\t\t\t\treturn nil, errNotOfForm')]),
     ('C K net: another request passed over', 'TestCardRelayFails',
@@ -803,6 +801,12 @@ GUARDS += [
      [('cmd/bean-deliver/cardfind.go', '\te.p.line("%s A relay can show an old card.", eventLine(h.latest[k]))\n', '')]),
     ('C K publish: a later event held', 'TestCardReplaced',
      [('cmd/bean-deliver/cardpublish.go', 'if strings.Contains(why, "replaced:") {', 'if false {')]),
+    ('C K net: an EVENT with more', 'TestCardRelayFails',
+     [('cmd/bean-deliver/cardnet.go', '\t\t\tif len(m) != 2 {\n\t\t\t\treturn nil, errNotOfForm', '\t\t\tif len(m) < 2 {\n\t\t\t\treturn nil, errNotOfForm')]),
+    ('C K relays: the port 65536', 'TestCardRelayFile',
+     [('cmd/bean-deliver/relays.go', 'n > 65535 {', 'n > 65536 {')]),
+    ('C K find: no dial with another delivery.pub', 'TestCardPlainKey',
+     [('cmd/bean-deliver/cardfind.go', '\tif !e.ownMatches(own) {\n\t\treturn fmt.Errorf(', '\tif false {\n\t\treturn fmt.Errorf(')]),
 ]
 
 # The guards of bean-packs (DECISIONS 22). Each file is in cmd/bean-packs,

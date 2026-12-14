@@ -517,7 +517,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A card relay is dialed by `cardnet.go`, apart from the host's dial. No card command reads the host file, and a test holds that.
    - **The gate.** The nine items of the scope's 3.12 are `TestCardAccept1Publish` to `TestCardAccept9Empty`, on loopback with TLS. They need no host, no bean and no `nak`.
    - The two events of the scope's 3.3 are test vectors. Signing their content again gives their ids, so the form of an event is held to the byte.
-   - 76 entries of `tools/guards.py` have a name that starts with `C K`. Some names are in double quotes, since they hold an apostrophe.
+   - 78 entries of `tools/guards.py` have a name that starts with `C K`. Some names are in double quotes, since they hold an apostrophe.
    - Each guard was taken out once, and its test failed. So was each other guard of the file.
    - **Where this build reads the scope.** The checks of an address are those of the library: bech32 and not bech32m, no mix of cases, and no bit left over.
    - An address is also held to the prefix `age`. The separator of bech32 is the last `1`, so `age1x1...` has the prefix `age1x`. A test holds that.
@@ -548,6 +548,13 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The README says that a reader takes the seven members of NIP-01 alone, and that two relays shown alike may differ in their path.
    - Not taken: a limit on the count of relay lines. The scope's 3.4 says that a number for it would have no reason.
    - Not taken: a line for a pin whose key had an event left out as dated ahead. The scope's author cut it under the owner's words (cut 3), and it is his to reverse.
-   - **Size.** About 1000 lines of Go, against the scope's 850 to 1150, and about 1530 lines of tests.
+   - **Lap four.** Three new reviewers. Each said "merge with changes", and each wrote "must-fix: none". It is the second lap in a row with no must-fix.
+   - Taken from it: with a key of `init -plain`, `card find` refuses a `delivery.pub` of another key before it dials. Lap two had a line after the answers.
+   - The README states the nine rules of `help` word for word, and a test holds that. Its short form had dropped words of rule 8.
+   - A test each for a long `EVENT` and the port 65536. The limit of the file is named `maxRelayFile`, since it counts bytes and not relays.
+   - The author checked these changes against the three paragons, as the audit skill says for a few lines. No reviewer read them.
+   - Not taken: a floor for the clock at the date of the build, which would be a rule with no reason in the format. The scope's 3.3 accepts a slow clock, and `find` prints the time.
+   - Not taken: `-out` that counts the digits among all keys, and not only among keys with a card. The scope's 3.6 says "among the keys that have a card".
+   - **Size.** About 1000 lines of Go, against the scope's 850 to 1150, and about 1540 lines of tests.
    - **Left, and each is the owner's.** The merge, after CI on the exact head. A tag `cmd/bean-deliver/v0.2.0`. Whether `check` becomes a required check.
    - His own card, its relays, and whether the lab's relay takes cards. bean's four documents are in a pull request of their own in bean.

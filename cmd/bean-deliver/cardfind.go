@@ -56,6 +56,9 @@ func cardFind(e *env, args []string) error {
 	if err != nil {
 		return fmt.Errorf("%s. Nothing was asked", err)
 	}
+	if !e.ownMatches(own) {
+		return fmt.Errorf("%s is not the public half of the key. The person writes it again from the key, as the client's README says under delivery.pub. Nothing was asked", e.path(pubFile))
+	}
 	relays, err := e.readRelays()
 	if err != nil {
 		return err
@@ -119,9 +122,6 @@ func cardFind(e *env, args []string) error {
 		e.pinLine(p, h)
 	}
 	e.ownLine(own, h)
-	if !e.ownMatches(own) {
-		e.p.line("  %s is not the public half of the key, so the line above is of another key. list says more.", e.path(pubFile))
-	}
 	e.p.line("card find: no line above checks an address, and none sees an address that a permission of bean holds.")
 	e.p.line("  This tool keeps an event when its signature holds, and when it is not dated ahead of this machine's clock. The last line counts what was left out.")
 	e.p.line("left out: %s that the relays sent: not an event, a signature that does not hold, another kind, or dated ahead. A relay chooses what it sends, so this says nothing of what a relay holds.", count(h.left, "event", "events"))
@@ -260,7 +260,8 @@ func (e *env) ownLine(own string, h heard) {
 }
 
 // ownMatches holds delivery.pub to a key with no passphrase, as list
-// does. With a passphrase it cannot, and ownLine says so.
+// does, before find dials. With a passphrase it cannot, and ownLine says
+// so.
 func (e *env) ownMatches(own string) bool {
 	s, err := e.keyString()
 	if err != nil || !e.plain {
