@@ -132,6 +132,9 @@ func cardPublish(e *env, args []string) error {
 			public = true
 			e.p.line("NOT published: %s: %s.", r.shown, why)
 			e.p.line("  The relay said no after it got the event. It may keep it all the same.")
+			if strings.Contains(why, "replaced:") {
+				e.p.line("  It may hold a later event of this key. Check this machine's clock, then run card find.")
+			}
 		case putAway:
 			e.p.line("NOT published: %s: %s.", r.shown, why)
 			e.p.line("  The relay was not reached, and did not get the event.")

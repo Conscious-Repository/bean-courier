@@ -245,6 +245,7 @@ A card is a Nostr event, kind 19944, with no tag, signed by the delivery key. An
 - Kind 19944 is replaceable by NIP-01: a relay keeps the latest event of a key. With one timestamp, the lowest id stays.
 - The number is in no NIP. It is the form `"v":0`, and it locks with nothing.
 - `pubkey` is the delivery key, 64 hex digits. `tags` is `[]`. `id` and `sig` are those of NIP-01.
+- The event has exactly the seven members of NIP-01, each once. `created_at` and `kind` are whole numbers in digits. A reader of this tool reads no other event.
 
 These two events are test vectors. `nak` 0.22.3 signed them, and the tests read them.
 Their key is made up. Its secret is the SHA-256 of the ASCII text `bean-card scope example key, made up`, with no line end.
@@ -266,7 +267,8 @@ You write this file in the client's folder with an editor. No relay is built int
 - A note line too is refused for `nsec1`, a tab, or a byte that is not ASCII. So write notes in plain ASCII.
 - A line comes from your group or your peer. A peer finds your card only on a relay that the peer wrote down too.
 - A refusal names a line by its number and the rule, and never shows it. A line that holds `nsec1` is refused.
-- Each command and `list` show a relay as `wss://`, its name and its port, and `/…` for a path.
+- Each command and `list` show a relay as `wss://`, its name and its port, and `/…` for a path. So two lines that differ only in their path show alike.
+- A line can name a machine of your own network, such as `localhost`. The tool dials what the file names.
 - A relay's name is its operator's word. It can name a group or a condition, and an assistant that runs `list` sees it.
 - The file has no seal. A program that runs as you can add a relay that hides a card. So each command prints each relay that it asks.
 - With no file, or no relay line, each card command stops before it dials. The other way needs no relay: `me`, and the contact file in a message.
@@ -299,7 +301,7 @@ You write this file in the client's folder with an editor. No relay is built int
 - One line for each pin, and one for your own key. Each starts with `not checked`. No line checks an address.
 - A card with another address than your pin prints both, and what to do. Call your peer first. Your pin stays.
 - To seal to the new address, hear its eight words in the call, and type them into bean yourself. A permission of bean keeps its own address.
-- To make that line go, after the call: hear the identity words again, then `card find -out`, then remove the pin's file, then `contact add`.
+- To make that line go, after the call, hear the identity words again. Then run `card find -out`, remove the pin's file, and run `contact add`.
   The pin may hold your only copy of those words. After that, `card find` says "the same address", while an old permission still seals to the old one.
 - It never says that a card does not exist. A relay can give fewer events than it has, or an old card.
 - So it works on a relay with few cards, such as a group's. On a large or a flooded relay, a card can be missing.

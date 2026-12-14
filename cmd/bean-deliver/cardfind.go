@@ -73,7 +73,7 @@ func cardFind(e *env, args []string) error {
 		if fi, err := os.Stat(filepath.Dir(*out)); err != nil || !fi.IsDir() {
 			return fmt.Errorf("the folder of %s is not there. -out writes a new file in a folder that is. Nothing was asked", *out)
 		}
-		d, err := e.askFor("Type the first 16 or more digits of your peer's delivery key, as your peer read them to you in the call, then Enter. Type them yourself. An assistant does not type them for you:", false)
+		d, err := e.askFor("Type the first 16 or more digits of your peer's delivery key, as read to you in the call, then Enter. Type them yourself. An assistant does not type them for you:", false)
 		if err != nil {
 			return err
 		}
@@ -84,6 +84,9 @@ func cardFind(e *env, args []string) error {
 	}
 
 	now := e.now()
+	if !signable(now) {
+		return fmt.Errorf("this machine's clock says %s, and a card is dated from 1970 to 2106. Set the clock, then run card find again. Nothing was asked", utc(now))
+	}
 	e.p.line("card find: a card is a key's own claim. It says nothing of who holds the key.")
 	e.p.line("  Each relay below learns your network address, your clock, and that you ask for bean cards.")
 	e.p.line("  This machine's time now: %s. An event dated more than 5 minutes after it is left out.", utc(now))
@@ -300,6 +303,7 @@ func (e *env) writeOut(out, digits, own string, pins []clearPin, h heard, unsure
 		return fmt.Errorf("nothing was written: %s could not be written. It must be a new file, in a folder that you can write", out)
 	}
 	e.p.line("wrote: %s, a contact file from one card. Its delivery key is %s.", out, k)
+	e.p.line("%s A relay can show an old card.", eventLine(h.latest[k]))
 	e.p.line("  One card matched. That does not show that the key is your peer's. Compare more digits with your peer if you can.")
 	e.p.line("  A relay that gives fewer events than it has cannot be told, so another key may have those digits.")
 	for _, p := range pins {

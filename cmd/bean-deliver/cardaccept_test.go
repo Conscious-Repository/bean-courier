@@ -79,6 +79,9 @@ func TestCardAccept3FirstContact(t *testing.T) {
 	carol.at(today)
 	out := filepath.Join(t.TempDir(), "alice.contact")
 	carol.must([]string{alice.pub()[:16]}, "card", "find", "-out", out)
+	if !strings.Contains(carol.out.String(), "  Its key states the day 2026-12-14 UTC. Its event id starts ") || !strings.Contains(carol.out.String(), ". A relay can show an old card.") {
+		t.Fatalf("-out names no day or id:\n%s", carol.out.String())
+	}
 	got, err := os.ReadFile(out)
 	if err != nil || !bytes.Equal(got, mine) {
 		t.Fatalf("the file: %q, want the bytes of me: %q", got, mine)

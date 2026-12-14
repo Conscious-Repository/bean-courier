@@ -797,6 +797,12 @@ GUARDS += [
      [('cmd/bean-deliver/cardfind.go', '\te.p.line("  This machine\'s time now: %s. An event dated more than 5 minutes after it is left out.", utc(now))\n', '')]),
     ('C K find: an own event ahead', 'TestCardFindClock',
      [('cmd/bean-deliver/cardfind.go', '\t\tif h.ahead[own] {\n', '\t\tif false {\n')]),
+    ('C K find: the clock refused', 'TestCardReplaced',
+     [('cmd/bean-deliver/cardfind.go', '\tif !signable(now) {\n', '\tif false {\n')]),
+    ('C K out: the day and the id', 'TestCardAccept3FirstContact',
+     [('cmd/bean-deliver/cardfind.go', '\te.p.line("%s A relay can show an old card.", eventLine(h.latest[k]))\n', '')]),
+    ('C K publish: a later event held', 'TestCardReplaced',
+     [('cmd/bean-deliver/cardpublish.go', 'if strings.Contains(why, "replaced:") {', 'if false {')]),
 ]
 
 # The guards of bean-packs (DECISIONS 22). Each file is in cmd/bean-packs,

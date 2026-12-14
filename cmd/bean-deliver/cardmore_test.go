@@ -655,3 +655,17 @@ func TestCardFindClock(t *testing.T) {
 		t.Fatalf("the line of 1000 events comes after the pins:\n%s", out)
 	}
 }
+
+// TestCardReplaced: a relay that keeps a later event refuses an older
+// one, as nos.lol did in the trial. publish names the clock and find.
+func TestCardReplaced(t *testing.T) {
+	sc := newStandCards(t)
+	p := carder(t, sc)
+	p.at(today)
+	p.must([]string{"publish", testPass}, "card", "publish", "-empty")
+	p.at(today.Add(-time.Hour))
+	p.refused("NOT published: "+sc.line()+": it said: replaced: have newer event.\n  The relay said no after it got the event. It may keep it all the same.\n  It may hold a later event of this key. Check this machine's clock, then run card find.\n", []string{"publish", testPass}, "card", "publish", "-empty")
+	// find refuses a clock that no card can hold.
+	p.at(time.Unix(1<<32+1, 0))
+	p.refused("a card is dated from 1970 to 2106. Set the clock, then run card find again. Nothing was asked", nil, "card", "find")
+}
