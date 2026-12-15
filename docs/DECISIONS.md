@@ -574,3 +574,13 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Not shown yet.** No third lap read the last form of the scope. No run has shown that a public relay takes a card of about 2.2 KB.
    - `make prose` now reads `docs/ROADMAP.md` and the plans.
    - **Left, and each is the owner's.** The merge of each phase. The tag `cmd/bean-deliver/v0.3.0`. Whether a runner may land a phase with no word from him: `main` has no protection, so nothing but this rule stops it.
+
+28. **A lane merges its own phases (2026-12-14).** It answers the last point of 27. It changes the triggers of CI, and no code.
+   - **The owner's words.** The assistant asked whether his start of a lane is his word for a merge. He answered: "Yes, lanes merge".
+   - **The rule.** When the owner starts a lane, that is his word to merge each phase of its plan. A phase lands once its checks pass on the exact commit, and its checks by hand are made.
+   - A tag and a release stay his word, one by one. Outside a lane, a pull request merges only when he asks.
+   - **How the commit gets its checks.** A runner pushes the commit to a branch `land/<name>` first. CI now runs on `land/**`. `main` then takes that very commit as a fast-forward.
+   - The runner's part is not built yet. Until it is, a lane lands after the runner's own check, and CI runs after the land.
+   - A red CI on `main` is mended or reverted before the next phase, and before any tag. The tag is what a person installs.
+   - bean's DECISIONS 378 records the same rule for bean, whose `main` already refuses a commit with no `check`.
+   - **Left.** The runner's change, in its own repository. Then a protection for `main` here, with `check` required: that is the owner's word.
