@@ -20,7 +20,7 @@ import (
 // either takes that upload back, or prints the take-back command (S17).
 func cmdSend(e *env, args []string) error {
 	if len(args) != 3 {
-		return useErr("send <name> <package> <share id>")
+		return useErr("send <name> <package> <share or reply id>")
 	}
 	name, file, share := args[0], args[1], args[2]
 	if !nameForm.MatchString(name) {
@@ -46,7 +46,7 @@ func cmdSend(e *env, args []string) error {
 	}
 	// S2
 	if !shareForm.MatchString(share) {
-		return useErr("a share id is sha256: and 64 hex digits in lower case, as bean prints it after share record. Nothing was sent")
+		return useErr("a share or reply id is sha256: and 64 hex digits in lower case, as bean prints it after share record or reply record. Nothing was sent")
 	}
 	body, kind, err := readPackage(file)
 	if err != nil {
@@ -66,7 +66,7 @@ func cmdSend(e *env, args []string) error {
 	shown := hostName(e)
 	e.p.line("to send: %s", file)
 	e.p.line("  %d bytes, SHA-256 %s", n.size, n.sha256)
-	e.p.line("  share id %s", n.share)
+	e.p.line("  share or reply id %s", n.share)
 	e.p.line("  to the key pinned as %s, through %s", name, shown)
 	sk, pk, err := e.openKey(e.passPrompt(shown))
 	if err != nil {
@@ -84,7 +84,7 @@ func cmdSend(e *env, args []string) error {
 	// Only the opened pin counts. A stanza tells us how the file was
 	// sealed, never which address it was sealed to.
 	if addressKind(p.address) == "hybrid" && kind == "classical" {
-		return fmt.Errorf("nothing was sent: your pin for %s holds a new address, and this package is sealed the old way. Seal it again to the new address. If %s truly went back to an old address, remove the pin, and pin again with the words by voice.", name, name)
+		return fmt.Errorf("nothing was sent: your pin for %s holds a new address, and this package is sealed the old way. Seal it again to the new address. If %s truly went back to an old address, confirm the change by voice before replacing the pin.", name, name)
 	}
 	now := e.now()
 	exp := expiration(now)
@@ -135,7 +135,7 @@ func cmdSend(e *env, args []string) error {
 	for _, l := range e.takeBackLine(n.sha256) {
 		e.p.line("  %s", l)
 	}
-	e.p.line("  Tell %s the share id by another way than the host.", name)
+	e.p.line("  Tell %s the share or reply id by another way than the host.", name)
 	return nil
 }
 

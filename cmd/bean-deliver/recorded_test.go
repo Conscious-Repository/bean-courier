@@ -73,7 +73,7 @@ func TestRecordedReplay(t *testing.T) {
 	said := p.out.String()[before:]
 	for _, want := range []string{
 		"receive: 2 packages wait, 1300 bytes in all, as the notices name them\n",
-		"  " + filepath.Join(out, a.hash+".bean") + " is there already, from a share received at ",
+		"  " + filepath.Join(out, a.hash+".bean") + " is there already, from a package received at ",
 		"receive: notices from the relay: 4. Packages received: 2. Seen before, and skipped: 1. In the folder already: 1.\n",
 	} {
 		if !strings.Contains(said, want) {
@@ -124,7 +124,7 @@ func TestSeenShare(t *testing.T) {
 	si.wraps = []json.RawMessage{readTestdata(t, "relay", "wrap-a2.json")}
 	before := p.out.Len()
 	p.must([]string{testPass}, "receive", "-out", out)
-	if said := p.out.String()[before:]; !strings.Contains(said, "  "+file+" is there already, from a share received at ") || !strings.Contains(said, "In the folder already: 1.") {
+	if said := p.out.String()[before:]; !strings.Contains(said, "  "+file+" is there already, from a package received at ") || !strings.Contains(said, "In the folder already: 1.") {
 		t.Fatalf("the same share and its file:\n%s", said)
 	}
 	lines := func() int {

@@ -284,9 +284,9 @@ func TestSendBeforeThePrompt(t *testing.T) {
 	}{
 		{1, "send: no contact is pinned as nobody, written so. bean-deliver list shows the names that are. Nothing was sent", []string{"nobody", f, share}},
 		{1, "send: no contact is pinned as Peer, written so.", []string{"Peer", f, share}},
-		{2, "send: a share id is sha256: and 64 hex digits in lower case, as bean prints it after share record. Nothing was sent", []string{"peer", f, "sha256:" + strings.ToUpper(goodHash)}},
-		{2, "send: a share id is sha256:", []string{"peer", f, "sha256:" + goodHash[:63]}},
-		{2, "send: a share id is sha256:", []string{"peer", f, goodHash}},
+		{2, "send: a share or reply id is sha256: and 64 hex digits in lower case, as bean prints it after share record or reply record. Nothing was sent", []string{"peer", f, "sha256:" + strings.ToUpper(goodHash)}},
+		{2, "send: a share or reply id is sha256:", []string{"peer", f, "sha256:" + goodHash[:63]}},
+		{2, "send: a share or reply id is sha256:", []string{"peer", f, goodHash}},
 		{2, "send: " + empty + " is empty, or larger than 64 MiB, the most that the host takes. Nothing was sent", []string{"peer", empty, share}},
 		{2, "send: " + big + " is empty, or larger than 64 MiB", []string{"peer", big, share}},
 	} {
@@ -306,7 +306,7 @@ func TestSendBeforeThePrompt(t *testing.T) {
 	// sends nothing.
 	asked := len(p.asked)
 	p.refused("send: the passphrase does not open the delivery key. Nothing was sent", []string{"a wrong passphrase"}, "send", "peer", f, share)
-	if said := p.out.String()[:p.atAsk[asked]]; !strings.Contains(said, "to send: "+f+"\n") || !strings.Contains(said, "  share id "+share+"\n") || !strings.Contains(said, "  to the key pinned as peer, through "+si.s.URL+"/…\n") {
+	if said := p.out.String()[:p.atAsk[asked]]; !strings.Contains(said, "to send: "+f+"\n") || !strings.Contains(said, "  share or reply id "+share+"\n") || !strings.Contains(said, "  to the key pinned as peer, through "+si.s.URL+"/…\n") {
 		t.Fatalf("the lines before the prompt:\n%s", said)
 	}
 	if uploadsOf(p) != "" || len(si.log) != 0 {

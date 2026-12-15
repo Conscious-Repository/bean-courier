@@ -80,9 +80,18 @@ func TestHybridExchange(t *testing.T) {
 		if err != nil || kind != "hybrid" {
 			t.Fatal("expected a hybrid package")
 		}
+		sent := sender.out.Len()
 		sender.must([]string{testPass}, "send", reader.name, file, id)
+		if !strings.Contains(sender.out.String()[sent:], "share or reply id "+id) {
+			t.Fatal("send did not show the expected record id")
+		}
 		inbox := t.TempDir()
+		received := reader.out.Len()
 		reader.must([]string{testPass}, "receive", "-out", inbox)
+		said := reader.out.String()[received:]
+		if !strings.Contains(said, "share or reply whose id starts "+id[7:19]) || strings.Contains(said, id) {
+			t.Fatal("receive must show only the prefix of the notice's record id")
+		}
 		path := filepath.Join(inbox, hashOf(sealed)+".bean")
 		if !bytes.Equal(sealedFile(t, path), sealed) {
 			t.Fatal("courier changed the sealed bytes")

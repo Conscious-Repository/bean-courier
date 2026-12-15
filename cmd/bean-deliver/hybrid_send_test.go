@@ -94,7 +94,7 @@ func TestSendRefusesAClassicalPackageForAHybridPin(t *testing.T) {
 	a := hybridAddress(t)
 	p := senderTo(t, si, a)
 	file, _ := pkgFile(t, 5000)
-	want := "nothing was sent: your pin for peer holds a new address, and this package is sealed the old way. Seal it again to the new address. If peer truly went back to an old address, remove the pin, and pin again with the words by voice."
+	want := "nothing was sent: your pin for peer holds a new address, and this package is sealed the old way. Seal it again to the new address. If peer truly went back to an old address, confirm the change by voice before replacing the pin."
 	p.refused(want, []string{testPass}, "send", "peer", file, "sha256:"+goodHash)
 
 	// The clear line cannot overrule the sealed one.

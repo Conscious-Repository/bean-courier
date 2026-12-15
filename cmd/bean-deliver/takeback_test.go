@@ -43,7 +43,7 @@ func TestTakeBack(t *testing.T) {
 	si.hook["DELETE"] = func(w http.ResponseWriter, r *http.Request) bool { return true }
 	p.refused("take-back: NOT taken back: the host answers 200 for "+hash+"\n  the delete with the key of line 1 of uploads, at ", []string{testPass}, "take-back", hash)
 	// Each delete is told apart, and a 200 carries no words.
-	if !strings.Contains(p.out.String(), ", to peer, a share whose id starts "+goodHash[:12]+": the host answered 200\n  the delete with the key of line 2 of uploads") {
+	if !strings.Contains(p.out.String(), ", to peer, a share or reply whose id starts "+goodHash[:12]+": the host answered 200\n  the delete with the key of line 2 of uploads") {
 		t.Fatalf("take-back:\n%s", p.out.String())
 	}
 	if !strings.Contains(p.out.String(), ": the host answered 200\n  The keys of its uploads stay in "+filepath.Join(p.dir, uploadsFile)+". This tries again, later:\n  bean-deliver -dir "+p.dir+" take-back "+hash+"\n") {

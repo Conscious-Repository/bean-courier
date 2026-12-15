@@ -653,6 +653,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
 
 35. **Check real hybrid files in both directions (2026-12-15).** This extends the loopback trial in 18.
    - A header alone cannot show that bean can open what the client delivers. The new test uses a hybrid build of bean and two temporary logs.
+   - The same notice field carries either record ID. The client names both possibilities and shows only the first 12 digits on receipt.
    - Each peer checks the other's file against the sender's identity words and record ID. The test checks the sealed bytes after each trip.
    - After the host stops, the first peer checks the signed reply. Without a terminal, bean must leave the log alone.
    - Set `BEAN` to the absolute path of that build for `make cross`. Without it, the original trial still runs on its own.

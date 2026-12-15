@@ -78,7 +78,7 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 | `host` | reads the host's address at a prompt with no echo, and stores it sealed. It writes over no host on record: to replace one, move the file `host` away under another name first | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
-| `send <name> <package> <share id>` | uploads the package, reads it back, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes, but not with a key of `init -plain` |
+| `send <name> <package> <share or reply id>` | uploads the package, reads it back, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes, but not with a key of `init -plain` |
 | `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first and no `..` part, since the printed command holds it. Or go into the folder, and name it as a dot | as `send` |
 | `take-back <sha256>` | deletes a package of your own from the host on record, with the key of each upload of it that names that host | as `send` |
 | `card publish -address <age1...>` | publishes a card: your delivery key and this address, signed, on each relay of `card-relays`. See [Peer cards](#peer-cards) | yes, with either kind of key |
@@ -103,7 +103,7 @@ Each refusal before the upload says that nothing was sent. The host and pin chec
 
 - Before the prompt, `send` checks the form of the key, `delivery.pub`, `host`, and the pin that it names. A damaged pin of another contact does not stop it.
 - `receive` and `contact add` check the form of each pin, so one damaged pin stops them until the person puts it right.
-- Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
+- Before the prompt, `send` shows the file, its size and hash, the share or reply id, the contact and the host.
 - The check against a hybrid pin uses the pin that opens with the delivery key. It comes before any upload record or network request.
 
 - The upload's own key goes into `uploads`, synced, before the upload. Its line names the host that `send` is about to dial.
@@ -146,6 +146,7 @@ bean check-bundle -key <your key file> -signer "<the contact's eight words>" -sh
 bean accept -key <your key file> -signer "<eight words>" -reply <the reply id from the sender> -label=<name> "<file>"
 ```
 
+The notice uses the same field for a share and a reply. The courier cannot tell which one the sealed package holds.
 The share or reply id comes from the sender by another way than the host. A fetched file is only bytes until bean checks it.
 
 ### take-back
