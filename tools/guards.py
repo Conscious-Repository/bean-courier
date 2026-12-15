@@ -651,6 +651,8 @@ GUARDS += [
      [('cmd/bean-deliver/lock_unix.go', 'if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {', 'if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil && false {')]),
     ('C receive prints bean accept for a reply', 'TestReplyGuidance',
      [('cmd/bean-deliver/receive.go', '\te.p.line(`  bean accept -key <your key file> -signer "%s" -reply <the reply id from the sender> -label=%s "%s"`, p.words, p.name, f)\n', '')]),
+    ('C K address change and permission', 'TestFindNeverMovesAHybridPin',
+     [('cmd/bean-deliver/cardfind.go', 'Hybrid bean stops a classical permission. ', '')]),
     ('C K recipient: bech32 and not bech32m', 'TestAddressKindRefusesBech32m',
      [('cmd/bean-deliver/card.go', 'canonical != s', 'canonical == ""')]),
     ('C K recipient: the prefix age', 'TestRecipient',

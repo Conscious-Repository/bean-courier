@@ -203,6 +203,15 @@ func TestFindNeverMovesAHybridPin(t *testing.T) {
 	if !strings.Contains(bob.out.String(), "ANOTHER address than your pin") {
 		t.Fatal("find did not flag the change")
 	}
+	for _, point := range []string{
+		"Hybrid bean stops a classical permission.",
+		"Older builds can still seal to the old address.",
+		"A hybrid permission can still seal to its own address.",
+	} {
+		if !strings.Contains(bob.out.String(), point) {
+			t.Errorf("card find omitted %q", point)
+		}
+	}
 	if after, err := os.ReadFile(pin); err != nil || !bytes.Equal(before, after) {
 		t.Fatal("find changed a hybrid pin")
 	}

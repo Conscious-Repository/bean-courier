@@ -306,7 +306,9 @@ You write this file in the client's folder with an editor. No relay is built int
 - A card with another address than your pin prints both, and what to do. Call your peer first. Your pin stays.
 - To seal to the new address, hear its eight words in the call, and type them into bean yourself. A permission of bean keeps its own address.
 - To make that line go, after the call, hear the identity words again. Then run `card find -out`, remove the pin's file, and run `contact add`.
-  The pin may hold your only copy of those words. After that, `card find` says "the same address", while an old permission still seals to the old one.
+  The pin may hold your only copy of those words. After that, `card find` says "the same address". Check each permission separately with `bean permit show`.
+  A hybrid permission can still seal to its own address. The hybrid build of bean stops a classical permission. Earlier builds can still use it.
+  To change a permission, follow [step 8 of Bean's upgrade guide](https://github.com/Conscious-Repository/bean/blob/main/UPGRADING.md#0813-in-preparation).
 - It never says that a card does not exist. A relay can give fewer events than it has, or an old card.
 - So it works on a relay with few cards, such as a group's. On a large or a flooded relay, a card can be missing.
 - A relay that fails gives nothing, and the exit is 1. The exit is 0 when each relay answered, whatever the lines say. The lines are the result.

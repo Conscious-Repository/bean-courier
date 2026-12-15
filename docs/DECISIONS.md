@@ -630,3 +630,8 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A reader selected the publisher, event and host separately. A separate verifier reproduced the synthetic comparison offline. The signed link survived removal of the reader's copy.
    - **Repeat.** Pass this checkout's reader binary to Bean's `tools/compare/test_announcement.py` after the Bean binary. The test uses only synthetic files and no live service.
    - **Limit.** Neither a publisher nor a host becomes a default. A reader tag remains a separate decision.
+
+34. **A changed card must distinguish a pin from a permission (2026-12-15).** This corrects the warning in 26 for the hybrid build of bean.
+   - A card and a pin leave the address of a standing permission unchanged. A hybrid permission can keep using its address.
+   - The hybrid build of bean stops a classical permission. Earlier builds can still use it. The client cannot see which permissions a person holds.
+   - The loopback test checks the warning and compares the whole pin before and after discovery.
