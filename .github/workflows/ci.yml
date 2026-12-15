@@ -2,7 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # land/**: a runner of plans pushes a phase's commit there first, so
+    # that the checks run on the exact commit before main takes it
+    # (DECISIONS 28).
+    branches: [main, 'land/**']
   pull_request:
     branches: [main]
   workflow_dispatch:

@@ -49,8 +49,11 @@ The two kinds, by the numbers:
 - No run reads a real log, or a folder of a person's client. Keys, contacts and packages in a test are made up.
 - If a run starts bean, it starts it with `env -u BEAN_DIR` and a scratch folder after `-dir`.
 - No run publishes to a relay that is not on loopback.
-- No run tags or releases. A phase lands only by the owner's word.
-- One phase is one branch from `main`, and one pull request, with a new entry of `docs/DECISIONS.md` in the same commit.
+- No run tags or releases. Each is the owner's word.
+- One phase is one branch from `main`, with a new entry of `docs/DECISIONS.md` in the same commit.
+- A lane lands a phase by itself, once its checks pass on the exact commit and the manual checks are made (DECISIONS 28). The owner's start of the lane is his word for that merge.
+- Until the runner pushes a branch first, CI runs after the land. A red CI on `main` is mended or reverted before the next phase, and before any tag.
+- Outside a lane, a phase is a pull request, and it merges only when the owner asks.
 - Before the push: `make check`, and the whole of `make guards`. `tools/guards.py` edits the tree in place, so run it only where no other run works.
 - The client is a module of its own. Its tests run from `cmd/bean-deliver`.
 - The documents keep the house style. `make prose` reads this folder too.
@@ -81,12 +84,12 @@ A phase is done when its automated checks pass on the exact head, and its manual
 
 | Phase | What | Automated checks | Manual checks | Status |
 | --- | --- | --- | --- | --- |
-| C1 | **The client holds both kinds of address:** items 1 to 4 of the approach. `send` does not change yet. | New tests, by these names. `TestAddressKindTakesTwoForms`. `TestAddressKindRefusesBech32m`. `TestAddressKindRefusesUpperCase`. `TestAddressKindRefusesOtherLengths`. `TestContactFileHoldsAHybridAddress`. `TestNoticeStaysAt512`. `TestPinHoldsAHybridAddress`. `TestListShowsTheKind`. `TestCardCarriesAHybridAddress`, on loopback. `TestFindNeverMovesAHybridPin`. `go list -deps ./...` in the client names no `filippo.io/age`. `make check` and `make guards` pass. CI passes on the exact head. | A reviewer of another model than the writer reads the diff against the three lists of bean's audit skill. The merge is the owner's. | not started |
-| C2 | **`send` takes either stanza, and guards a hybrid pin:** items 5 to 8 of the approach. | New tests, by these names. `TestSendTakesEitherStanza`. `TestSendRefusesTwoStanzas`. `TestSendRefusesAClassicalPackageForAHybridPin`. `TestSendToAClassicalPinIsAsBefore`. `make guards` takes out the check of the stanza and the check of the pin, and sees a test fail for each. `make check` passes. CI passes on the exact head. | A reviewer of another model than the writer reads the diff, as in C1. The owner reads the words of the refusal. The merge is the owner's. After it, the tag `cmd/bean-deliver/v0.3.0` is the owner's word. | not started |
+| C1 | **The client holds both kinds of address:** items 1 to 4 of the approach. `send` does not change yet. | New tests, by these names. `TestAddressKindTakesTwoForms`. `TestAddressKindRefusesBech32m`. `TestAddressKindRefusesUpperCase`. `TestAddressKindRefusesOtherLengths`. `TestContactFileHoldsAHybridAddress`. `TestNoticeStaysAt512`. `TestPinHoldsAHybridAddress`. `TestListShowsTheKind`. `TestCardCarriesAHybridAddress`, on loopback. `TestFindNeverMovesAHybridPin`. `go list -deps ./...` in the client names no `filippo.io/age`. `make check` and `make guards` pass. CI passes on the exact head. | A reviewer of another model than the writer reads the diff against the three lists of bean's audit skill. | not started |
+| C2 | **`send` takes either stanza, and guards a hybrid pin:** items 5 to 8 of the approach. | New tests, by these names. `TestSendTakesEitherStanza`. `TestSendRefusesTwoStanzas`. `TestSendRefusesAClassicalPackageForAHybridPin`. `TestSendToAClassicalPinIsAsBefore`. `make guards` takes out the check of the stanza and the check of the pin, and sees a test fail for each. `make check` passes. CI passes on the exact head. | A reviewer of another model than the writer reads the diff, as in C1. The owner reads the words of the refusal. After the land, the tag `cmd/bean-deliver/v0.3.0` is the owner's word. | not started |
 
 ## Rollback
 
-Each phase is one squash commit, and a revert takes it back. Before the tag, no person has the change. After the tag, a person who pinned a hybrid address keeps a pin that an older client does not read. That person installs the new client again, or removes the pin.
+A revert takes a phase back. Before the tag, no person has the change. After the tag, a person who pinned a hybrid address keeps a pin that an older client does not read. That person installs the new client again, or removes the pin.
 
 ## Concepts added or retired
 
