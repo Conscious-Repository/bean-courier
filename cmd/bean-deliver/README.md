@@ -26,7 +26,7 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$(go env GOPATH)/bin/bean-d
 
 This build takes classical and hybrid addresses and packages. The tag `cmd/bean-deliver/v0.2.0` takes only classical contacts and sends only classical packages.
 Its `receive` can still fetch a hybrid package if it can read all its pins. It cannot open the package.
-For hybrid addresses, use the hybrid build of bean (planned for 0.8.13) and this client on both sides. The host needs no change.
+Both peers need the [hybrid build of bean](https://github.com/Conscious-Repository/bean/pull/120) and a delivery client with C2. The host needs no change.
 
 Run every command that asks for a passphrase, courier address, or identity words **yourself** in a terminal that no AI assistant reads.
 

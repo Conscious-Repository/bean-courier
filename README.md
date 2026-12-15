@@ -254,6 +254,8 @@ make nak
 
 `make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for the client in `cmd/bean-deliver`, a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
 
+Use `make cross` with the same tools and path to test delivery with the first trial. Add `BEAN=/absolute/path/to/bean` for a hybrid share and reply with synthetic records. The second test needs a hybrid build of bean.
+
 ## Not here
 
 A NixOS module and a virtual machine wait for a second real case. See entry 12 of the decisions.

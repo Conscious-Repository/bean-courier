@@ -70,10 +70,11 @@ guards:
 	$(PY) -I tools/guards.py
 
 # The cross test with trial 1 (DECISIONS 18). It is not in CI: it needs
-# nak, and bean beside this repository, or BEAN_RUN.
+# nak, and bean beside this repository, or BEAN_RUN. Set BEAN to the
+# absolute path of a hybrid bean binary to exercise a real share and reply.
 BEAN_RUN ?= $(CURDIR)/../bean/examples/delivery/run.sh
 cross:
-	cd $(CLIENT) && BEAN_RUN=$(BEAN_RUN) go test -tags cross -count=1 -run '^TestCross$$' -v .
+	cd $(CLIENT) && BEAN_RUN="$(BEAN_RUN)" go test -tags cross -count=1 -run '^Test(Cross|HybridExchange)$$' -v .
 
 # Item 6 of the acceptance test of bean-packs (DECISIONS 22). It installs
 # this release of bean into a scratch folder, and runs the test there.
