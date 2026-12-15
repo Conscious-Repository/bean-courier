@@ -57,13 +57,24 @@ func TestAccept6OfflineComparison(t *testing.T) {
 		}
 	}
 
-	// find and fetch, as a person would, in this run.
+	// The person starts with only a relay. A second key copies the title
+	// and names the same bytes. No key or host is recorded by browse.
 	r := newReader(t)
-	r.choices("publisher "+exampleKey+" example", "relay "+r.relay.url(), "host "+r.a.line())
-	r.relay.hold(exampleKey, []byte(exampleEvent))
-	r.a.put(fixture(t))
-	out, code := r.run("find")
+	r.choices("relay " + r.relay.url())
+	other := r.signer.announce(t, exampleDigest, exampleTitle)
+	r.relay.hold("", raw(t, other), []byte(exampleEvent))
+	out, code := r.run("browse")
 	exitIs(t, code, 0, out)
+	has(t, out, "candidate key "+exampleKey+" (not recorded)", "candidate key "+other.PubKey+" (not recorded)")
+	noFile(t, r.dir+"/packs")
+
+	// The person chooses the example's key from its own source.
+	r.choices("publisher "+exampleKey+" example", "relay "+r.relay.url(), "host "+r.a.line())
+	r.relay.hold(exampleKey, raw(t, other), []byte(exampleEvent))
+	r.a.put(fixture(t))
+	out, code = r.run("find")
+	exitIs(t, code, 0, out)
+	hasNot(t, out, other.PubKey)
 	m := regexp.MustCompile(`(?m)^pack ([0-9a-f]{64})$`).FindStringSubmatch(out)
 	if m == nil || m[1] != exampleDigest {
 		t.Fatalf("find did not show the pack:\n%s", out)

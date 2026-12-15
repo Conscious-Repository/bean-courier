@@ -291,7 +291,7 @@ func TestNoFlagAnywhere(t *testing.T) {
 		w.choices("publisher "+r.signer.pk+" a", l)
 		out, code := w.run("list")
 		exitIs(t, code, 1, out)
-		has(t, out, "line holds the name of a flag of bean. The person asks the publisher for its address again")
+		has(t, out, "line holds the name of a flag of bean. The person checks the address with its source")
 		hasNot(t, out, "ccept-pack", "ccept-Pack", "nknown-pack")
 	}
 	d := r.a.put(fixture(t))

@@ -203,7 +203,7 @@ func (c *choices) readLine(l string, keys, names, seen map[string]bool) string {
 			return why
 		}
 		if flagIn(f[1]) {
-			return fmt.Sprintf("the %s line holds the name of a flag of bean. The person asks the publisher for its address again", f[0])
+			return fmt.Sprintf("the %s line holds the name of a flag of bean. The person checks the address with its source", f[0])
 		}
 		if seen[f[1]] {
 			return "" // one relay or one host twice counts once
@@ -246,7 +246,7 @@ func addressWords(kind, a string) string {
 	}
 	m := form.FindStringSubmatch(a)
 	if m == nil {
-		return fmt.Sprintf("a %s line is %s://, a name in lower case, an optional port, and an optional path of letters, digits, . _ ~ and -. The person copies it again from the publisher's page", kind, scheme)
+		return fmt.Sprintf("a %s line is %s://, a name in lower case, an optional port, and an optional path of letters, digits, . _ ~ and -. The person checks the address with its source", kind, scheme)
 	}
 	if p := m[6]; p != "" {
 		if n, err := strconv.Atoi(p); err != nil || n > 65535 {
