@@ -39,7 +39,7 @@ func cmdFetch(e *env, args []string) error {
 	if len(c.hosts) == 0 {
 		return fmt.Errorf("%s has no host line. The person adds a host of a publisher's page with an editor. Nothing was fetched", c.path)
 	}
-	dir, err := e.packs()
+	dir, err := e.outputDir(packsDir)
 	if err != nil {
 		return err
 	}
@@ -59,10 +59,9 @@ func cmdFetch(e *env, args []string) error {
 	return nil
 }
 
-// packs gives the folder packs/, and makes it for its owner only at the
-// first fetch. It must be a folder, and no link.
-func (e *env) packs() (string, error) {
-	dir := e.path(packsDir)
+// outputDir creates a private folder on first use and refuses links.
+func (e *env) outputDir(name string) (string, error) {
+	dir := e.path(name)
 	fi, err := os.Lstat(dir)
 	if os.IsNotExist(err) {
 		if err := mkdir(dir, 0o700); err == nil {
@@ -71,11 +70,11 @@ func (e *env) packs() (string, error) {
 		// Another run may have made it meanwhile.
 		fi, err = os.Lstat(dir)
 		if err != nil {
-			return "", fmt.Errorf("%s could not be made. Nothing was fetched", dir)
+			return "", fmt.Errorf("%s could not be made. Nothing was saved", dir)
 		}
 	}
 	if err != nil || !fi.IsDir() {
-		return "", fmt.Errorf("%s is not a folder: a link or a file is refused there. The person moves it away. Nothing was fetched", dir)
+		return "", fmt.Errorf("%s is not a folder: a link or a file is refused there. The person moves it away. Nothing was saved", dir)
 	}
 	return dir, nil
 }
