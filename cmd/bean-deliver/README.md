@@ -130,7 +130,7 @@ Each refusal before the upload says that nothing was sent. The host and pin chec
 - It prints the count of each class of notice that ended with no package, and nothing of those notices. Then it exits 1.
 - A notice from a key that no contact pins stays off `seen-wraps`, so that a pin put right later finds it.
 - A share that came before from the same contact, with the same hash and its file in the folder, is in the folder already. That is no failure.
-- Any other share that came before from that contact is refused. The words name the line of `seen-shares` to remove to take it again.
+- A repeated record id from that contact with a missing or different file stops the fetch. The words name the line of `seen-shares` to remove to take it again.
 - A 404 says that the host has no blob under that hash. It may have been taken back, or it died after 7 days. Ask the sender to share again.
 - A notice whose package was taken back keeps `receive` at exit 1 until the notice expires, as a stranger's notice does.
 - Anyone who holds the host's address can send notices to your delivery key. A stranger's notice is not recorded, so it cannot be put aside, and it counts at each run.
@@ -438,9 +438,9 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 | `card-relays` | the relays of `card publish` and `card find`, one on each line. The person writes it, and no command does |
 | `host` | `https://<name>[:port]` in clear, then the whole address sealed |
 | `contacts/<name>` | `<delivery key> <address>` in clear, then the pin sealed |
-| `uploads` | a line for each upload: hash, share id, contact, the upload's key in clear, time, host. A line of a build before v0.1.2 has no host |
+| `uploads` | a line for each upload: hash, share or reply id, contact, the upload's key in clear, time, host. A line of a build before v0.1.2 has no host |
 | `seen-wraps` | a line for each wrap at an end: id, expiration, time added |
-| `seen-shares` | a line for each package written: contact, share id, hash, time |
+| `seen-shares` | a line for each package written: contact, record id from the notice, hash, time |
 | `lock` | held while a mutating command runs, so two runs do not race |
 
 - A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` the second line holds the same text in clear.

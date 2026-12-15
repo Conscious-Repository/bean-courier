@@ -146,15 +146,15 @@ pub:
 			at, ok = parseWhole(f[3])
 		}
 		if !ok || !nameForm.MatchString(f[0]) || !shareForm.MatchString(f[1]) || !hex64.MatchString(f[2]) {
-			fault("  share or reply seen, line %d: does not read", i+1)
+			fault("  seen-shares, line %d: does not read", i+1)
 			continue
 		}
 		// The first 12 digits only, as receive shows them: the whole id
 		// for check-bundle comes from the sender, by another way.
-		e.p.line("  share or reply seen, line %d: from %s, as %s.bean, at %s. Its id starts %s", i+1, f[0], f[2], stamp(time.Unix(at, 0)), f[1][7:19])
+		e.p.line("  package received, line %d: from %s, as %s.bean, at %s. The notice named an id starting %s", i+1, f[0], f[2], stamp(time.Unix(at, 0)), f[1][7:19])
 	}
 	if len(ls) > 0 {
-		e.p.line("  A share or reply id shows here as its first 12 digits. The person takes the whole id from the sender, by another way than the host.")
+		e.p.line("  The notice alone cannot prove what the package holds. The person takes the whole id from the sender, by another way than the host.")
 	}
 	// seen-wraps holds no line to show, but receive refuses it when it
 	// does not read.

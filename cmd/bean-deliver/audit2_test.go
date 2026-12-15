@@ -19,7 +19,7 @@ func TestListShares(t *testing.T) {
 	before := p.out.Len()
 	p.must(nil, "list")
 	said := p.out.String()[before:]
-	if strings.Contains(said, a.share) || !strings.Contains(said, ". Its id starts "+a.share[7:19]+"\n") || !strings.Contains(said, "The person takes the whole id from the sender, by another way than the host.") {
+	if strings.Contains(said, a.share) || !strings.Contains(said, "package received, line ") || !strings.Contains(said, ". The notice named an id starting "+a.share[7:19]+"\n") || !strings.Contains(said, "The person takes the whole id from the sender, by another way than the host.") {
 		t.Fatalf("list:\n%s", said)
 	}
 }

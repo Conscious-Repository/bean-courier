@@ -212,7 +212,7 @@ func (r *reading) seenShare(p pin, o opened) bool {
 		return true
 	}
 	r.count[rShareSeen]++
-	r.e.p.line("  a share or reply seen before, from the key pinned as %s: it was received at %s as %s.bean.", p.name, stamp(time.Unix(s.at, 0)), s.hash)
+	r.e.p.line("  an id seen before from the key pinned as %s. The earlier package arrived at %s as %s.bean.", p.name, stamp(time.Unix(s.at, 0)), s.hash)
 	r.e.p.line("  To take it again, the person removes line %d of %s, and runs receive again.", s.n, r.e.path(seenShares))
 	return true
 }
@@ -351,7 +351,7 @@ var classWords = []struct {
 	{rNoOpen, "do not open with this delivery key"},
 	{rForged, "forged: the seal's signer is not the key that the notice names"},
 	{rStranger, "from a key that is not pinned, and the next run looks again"},
-	{rShareSeen, "a share or reply seen before, as the lines above say"},
+	{rShareSeen, "an id seen before, as the lines above say"},
 	{rGone, "the host has no blob under that hash. It may have been taken back, or its 7 days by the host's stated rule are over. The person asks the sender to share again"},
 	{rNoAnswer, "the host did not answer, and the next run tries again"},
 	{rHostRefused, "the host did not serve the blob, and the next run tries again"},
