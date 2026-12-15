@@ -584,3 +584,36 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A red CI on `main` is mended or reverted before the next phase, and before any tag. The tag is what a person installs.
    - bean's DECISIONS 378 records the same rule for bean, whose `main` already refuses a commit with no `check`.
    - **Left.** The runner's change, in its own repository. Then a protection for `main` here, with `check` required: that is the owner's word.
+
+31. **Browse signed pack announcements before choosing a publisher (2026-12-15).** This extends 22. Decisions 29 and 30 belong to the two changes for hybrid addresses in review.
+   - **Need.** A person who knows one relay can discover candidate publishers and packs. They decide which key to follow after checking it independently.
+   - **Scope.** This changes choices four and nine of bean's decision 371 (c) for `browse` alone. The formats of an event and a pack stay the same.
+   - **Request.** One relay line suffices. Each distinct relay gets one request for kind 1063 with `#t` set to `bean-pack` and a limit of 1000. No author filter goes out.
+   - **Separation.** `find` still needs a publisher. It sends each recorded key to every listed relay. A separate folder lets a person try a relay without adding it to later searches.
+   - **Evidence.** The reader checks the form, event id, signature and tags locally. It lists the full key, claimed SHA-256, event id and quoted title.
+   - Two keys can name the same file. One event counts once. Every relay that supplied the event in a complete answer appears once beside it.
+   - **Limits.** The relay can omit, cap or replay claims. One key can fill the answer. An incomplete answer contributes no claims and the command reports failure.
+   - A signature cannot establish who owns a key or how sound a pack is. A relay repeats a claim. It makes no independent check for the reader.
+   - **Choice.** The command writes no file and follows no link. Only the person records a key. Download and comparison remain separate acts.
+   - **Proof.** A test starts with one relay and two keys claiming one file. The person records one key, then `find` excludes the other. The offline comparison starts the same way.
+   - **Left.** The owner decides on the reader release. The automated tests use local relays and synthetic data. See 33 for the public trial.
+   - **Review.** The summary counts complete replies separately from the sources of a claim. One empty relay and one with an event make two replies and one source.
+   - The guide names public relays that serve kind 1063 without authentication. It warns that the whole relay address is printed. A trial uses its own folder throughout.
+   - **Bounds.** As in `find`, a message past 64 KiB fails that relay. Other relays still contribute complete answers. The cap covers the whole message.
+   - **Interoperation.** A separate trial used `nak` 0.22.3 on loopback with a local TLS proxy. Two temporary keys announced one made-up pack. The reader found both claims.
+   - After selection, the reader fetched the file from Blossom and checked it by hash. With the proxy closed, bean 0.8.13 compared one made-up reading.
+
+32. **Keep one signed pack announcement by event ID (2026-12-15).** This narrows the display and file rules of 22.
+   - **Need.** In the Stele rehearsal two signers named one pack. The digest alone cannot say which claim the reader chose.
+   - **Choice.** Only an explicit `find -keep <event-id>` keeps a claim. Every listed relay must complete its answers, or the person uses a local file.
+   - The event must pass the same checks as any entry of `find`, including the recorded publisher key. `find` now prints each event ID.
+   - **File.** Keep the complete event as one line in `announcements/<event-id>`. Preserve the tag order. Refuse links at the directory and never replace a file.
+   - **Limits.** The file proves what a key signed. It cannot prove who held the key or that a download occurred. The reader never reads personal records.
+   - **Checks.** Reopen the file offline. Exercise two signers, a bad signature, a missing ID, a partial run and an occupied destination.
+
+33. **Test both sides of the announcement file for 0.9 (2026-12-15).** This follows 31 and 32.
+   - **Why.** Two announcements can name one file. A reader must be able to take the exact signed claim to an independent verifier.
+   - **Evidence.** Starting with a public relay alone returned 13 verified events. A second client obtained the same events as the signed file.
+   - A reader selected the publisher, event and host separately. A separate verifier reproduced the synthetic comparison offline. The signed link survived removal of the reader's copy.
+   - **Repeat.** Pass this checkout's reader binary to Bean's `tools/compare/test_announcement.py` after the Bean binary. The test uses only synthetic files and no live service.
+   - **Limit.** Neither a publisher nor a host becomes a default. A reader tag remains a separate decision.

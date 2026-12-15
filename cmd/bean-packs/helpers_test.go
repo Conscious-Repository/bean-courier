@@ -78,8 +78,8 @@ func raw(t *testing.T, e nostr.Event) json.RawMessage {
 }
 
 // standRelay is a made-up relay on loopback with TLS. For each REQ it
-// sends the events of the filter's one author, then EOSE, unless a hook
-// plays the answer. It logs each REQ as it came.
+// sends the events held for the filter's one author ("" for browse),
+// then EOSE, unless a hook plays the answer. It logs each REQ as it came.
 type standRelay struct {
 	s      *httptest.Server
 	mu     sync.Mutex
