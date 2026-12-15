@@ -558,3 +558,19 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Size.** About 1000 lines of Go, against the scope's 850 to 1150, and about 1540 lines of tests.
    - **Left, and each is the owner's.** The merge, after CI on the exact head. A tag `cmd/bean-deliver/v0.2.0`. Whether `check` becomes a required check.
    - His own card, its relays, and whether the lab's relay takes cards. bean's four documents are in a pull request of their own in bean.
+
+27. **Plans in `docs/plans/`, and the plan for hybrid addresses in the client (2026-12-14).** It builds nothing. This pull request is no word for a merge, a tag or a release.
+   - **The owner's words.** On 2026-12-14 he adopted a revised 0.9, which is bean's DECISIONS 376. He said that the work waits on his own hours at one computer. He then asked for a plan: "Yes, write plan".
+   - **A plan.** A file in `docs/plans/` holds one build, with one table of phases. A phase is one branch and one pull request. It is done when its named tests pass on the exact head, and its checks by hand are made.
+   - `docs/ROADMAP.md` is new. It lists the builds of this repository that have a plan. The open paths stay in bean's roadmap.
+   - The header of a plan names the project and the kind of assistant, in a form that a runner of plans can read.
+   - **The design.** It is the client's part of bean's scope for hybrid encryption, after two audit laps. bean's DECISIONS 377 records the whole.
+   - One strict check of an address, with no import of `age`: a round trip through bech32, and exactly two forms.
+   - A contact file gets a cap of its own. The notice stays at 512 characters. A pin may be up to 8 KiB.
+   - `send` reads the header as bean does, and takes either stanza. For a hybrid pin, it refuses a classical package.
+   - A card stays `v:0`. No command is new. The host's program does not change.
+   - **What no run does.** No run tags or releases. No run publishes to a relay that is not on loopback. No run reads a person's folder.
+   - **Two phases, not one.** After the first, the client holds both kinds and `send` is as before. That state harms nobody: no bean makes a hybrid package yet.
+   - **Not shown yet.** No third lap read the last form of the scope. No run has shown that a public relay takes a card of about 2.2 KB.
+   - `make prose` now reads `docs/ROADMAP.md` and the plans.
+   - **Left, and each is the owner's.** The merge of each phase. The tag `cmd/bean-deliver/v0.3.0`. Whether a runner may land a phase with no word from him: `main` has no protection, so nothing but this rule stops it.

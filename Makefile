@@ -8,7 +8,8 @@
 PY ?= python3
 CLIENT = cmd/bean-deliver
 PACKS = cmd/bean-packs
-DOCS = README.md docs/PEER.md docs/DECISIONS.md $(CLIENT)/README.md $(PACKS)/README.md
+DOCS = README.md docs/PEER.md docs/DECISIONS.md docs/ROADMAP.md $(CLIENT)/README.md $(PACKS)/README.md \
+	$(wildcard docs/plans/*.md)
 
 .PHONY: check fmt vet lines test client same prose build nak guards cross accept
 
