@@ -23,7 +23,8 @@ import (
 const usage = `usage: bean-packs [-dir <folder>] <command>
 
   browse                asks each relay for pack announcements from any key
-  find [-file <path>]   asks each relay, and shows each announcement of a recorded key that verifies
+  find [-file <path>] [-keep <event-id>]
+                        shows signed announcements by recorded keys and can save one
   fetch <sha256>...     fetches the named packs from the hosts of your file of choices
   list                  shows the choices as the tool reads them, and the packs; dials nothing
   help                  the rules for an assistant, the form of the file of choices, and a first run

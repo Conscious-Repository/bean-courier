@@ -13,7 +13,8 @@ you, who runs it, and never an assistant.
 THE FILE OF CHOICES
 
 The folder is ~/.bean-packs, or the one that -dir names. It holds one file
-that you write, choices, and the fetched packs, packs/<sha256>.
+that you write, choices, the packs in packs/<sha256>, and announcements
+that you chose to keep in announcements/<event-id>.
 
 You write choices yourself, with an editor. No command writes it.
 To browse with no publisher in mind, a single line is enough:
@@ -75,6 +76,7 @@ RULES FOR AN ASSISTANT
 5. An assistant passes -dir only for a folder that the person named.
 
 An assistant runs browse, find or help only when the person asks for it.
+Only the person chooses an event id for -keep.
 It never uses a candidate from browse to fetch a pack or record a key.
 It runs fetch only when asked, with a digest the person supplied or
 pointed to on the first line of an entry of find. A digest is
@@ -89,9 +91,11 @@ THE COMMANDS
 
   browse                asks each relay once for announcements by any key
                         and shows candidates without fetching any files
-  find [-file <path>]   asks each relay for each recorded key; with -file,
-                        reads a file of announcements, one on each line,
-                        and dials nothing
+  find [-file <path>] [-keep <event-id>]
+                        asks each relay for every recorded key again
+                        unless -file names a local file of announcements.
+                        -keep saves one signed event by its full id, after
+                        all answers complete. It replaces no file.
   fetch <sha256>...     fetches each named pack from the host lines, in
                         their order, and holds the bytes to the SHA-256
   list                  shows the choices as the tool reads them, and

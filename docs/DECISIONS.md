@@ -602,3 +602,11 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Bounds.** As in `find`, a message past 64 KiB fails that relay. Other relays still contribute complete answers. The cap covers the whole message.
    - **Interoperation.** A separate trial used `nak` 0.22.3 on loopback with a local TLS proxy. Two temporary keys announced one made-up pack. The reader found both claims.
    - After selection, the reader fetched the file from Blossom and checked it by hash. With the proxy closed, bean 0.8.13 compared one made-up reading.
+
+32. **Keep one signed pack announcement by event ID (2026-12-15).** This narrows the display and file rules of 22.
+   - **Need.** In the Stele rehearsal two signers named one pack. The digest alone cannot say which claim the reader chose.
+   - **Choice.** Only an explicit `find -keep <event-id>` keeps a claim. Every listed relay must complete its answers, or the person uses a local file.
+   - The event must pass the same checks as any entry of `find`, including the recorded publisher key. `find` now prints each event ID.
+   - **File.** Keep the complete event as one line in `announcements/<event-id>`. Preserve the tag order. Refuse links at the directory and never replace a file.
+   - **Limits.** The file proves what a key signed. It cannot prove who held the key or that a download occurred. The reader never reads personal records.
+   - **Checks.** Reopen the file offline. Exercise two signers, a bad signature, a missing ID, a partial run and an occupied destination.

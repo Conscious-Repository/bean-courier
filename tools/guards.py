@@ -870,6 +870,14 @@ GUARDS += [
     packs("event a mark of two elements", "TestEventForm", "find.go", 'case len(t) == 2 && t[0] == "t" && t[1] == mark:', 'case len(t) >= 2 && t[0] == "t" && t[1] == mark:'),
     packs("event once by its id", "TestEventDuplicates", "find.go", "if ok && !seen[en.id] {", "if ok {"),
     packs("event the order by digest", "TestEventOrder", "find.go", "return a.digest < b.digest", "return a.digest > b.digest"),
+    # Keep just the full event the person chose.
+    packs("keep exact id", "TestFindKeepRefusal", "find.go", "if en.id == keep {", "if true {"),
+    packs("keep one id", "TestFindKeepRefusal", "find.go", 'keep != "" || !hex64.MatchString(id)', '!hex64.MatchString(id)'),
+    packs("keep valid id", "TestFindKeepRefusal", "find.go", 'keep != "" || !hex64.MatchString(id)', 'keep != ""'),
+    packs("keep whole answer", "TestFindKeepRefusal", "find.go", "if len(failed) > 0 {", "if false {"),
+    packs("keep matching event", "TestFindKeepRefusal", "find.go", "if selected == nil {", "if false {"),
+    packs("keep only when asked", "TestFindKeep", "find.go", 'if keep != "" {', "if true {"),
+    packs("keep one line", "TestFindKeep", "find.go", 'if err := json.Compact(&line, selected); err != nil {', 'if _, err := line.Write(selected); err != nil {'),
     # find (scope 3.3, 3.6).
     packs("find no key, no dial", "TestRelayNeedsLines", "find.go", "if len(c.publishers) == 0 {", "if false {"),
     packs("find no relay, no file", "TestRelayNeedsLines", "find.go", 'if *file == "" && len(c.relays) == 0 {', "if false {"),

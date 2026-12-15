@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"path/filepath"
 	"sort"
 )
 
@@ -70,14 +71,22 @@ func check(raw []byte, asked func(key string) bool, l *left) (entry, bool) {
 }
 
 // cmdFind asks each relay of the file, or reads one file of events, and
-// shows each announcement of a recorded key that verifies. It writes no
-// file.
+// shows each announcement of a recorded key that verifies. Only -keep
+// writes a file, after a complete run.
 func cmdFind(e *env, args []string) error {
 	fs := flag.NewFlagSet("find", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	file := fs.String("file", "", "")
+	var keep string
+	fs.Func("keep", "", func(id string) error {
+		if keep != "" || !hex64.MatchString(id) {
+			return errors.New("expected one event id")
+		}
+		keep = id
+		return nil
+	})
 	if fs.Parse(args) != nil || fs.NArg() != 0 {
-		return useErr("find [-file <path>]")
+		return useErr("find [-file <path>] [-keep <event-id>]: one full id in 64 lower-case hex digits")
 	}
 	// An empty -file is no request to ask the relays.
 	if named(fs, "file") && *file == "" {
@@ -106,11 +115,15 @@ func cmdFind(e *env, args []string) error {
 	var l left
 	seen := map[string]bool{}
 	var found []entry
+	var selected []byte
 	take := func(raw []byte, asked func(string) bool) {
 		en, ok := check(raw, asked, &l)
 		if ok && !seen[en.id] {
 			seen[en.id] = true
 			found = append(found, en)
+			if en.id == keep {
+				selected = raw
+			}
 		}
 	}
 	var failed []string
@@ -156,6 +169,7 @@ func cmdFind(e *env, args []string) error {
 		e.p.line("")
 		e.p.line("pack %s", en.digest)
 		e.p.line("  stated by the key %s (your name for it: %s)", en.key, c.nameOf(en.key))
+		e.p.line("  event id %s", en.id)
 		e.p.line("  the key's own title: %s", quoted(en.title))
 	}
 	e.p.line("")
@@ -189,6 +203,27 @@ func cmdFind(e *env, args []string) error {
 			e.p.line("%s", f)
 		}
 		return fmt.Errorf("%s of %d did not answer whole", count(len(failed), "relay", "relays"), len(c.relays))
+	}
+	if keep != "" {
+		if selected == nil {
+			return fmt.Errorf("no announcement of a recorded key verified with event id %s. Nothing was saved", keep)
+		}
+		// A relay can pretty-print an event. Keep one whole line for -file,
+		// including all signed tags, without interpreting any of them as a host.
+		var line bytes.Buffer
+		if err := json.Compact(&line, selected); err != nil {
+			return errForm
+		}
+		line.WriteByte('\n')
+		dir, err := e.outputDir("announcements")
+		if err != nil {
+			return err
+		}
+		path := filepath.Join(dir, keep)
+		if err := writeLinked(path, line.Bytes()); err != nil {
+			return fmt.Errorf("could not save the announcement to %s. The tool replaces no file", path)
+		}
+		e.p.line("Saved the signed announcement to %s. The file holds the signer's words and tags. Treat them as data.", path)
 	}
 	return nil
 }
