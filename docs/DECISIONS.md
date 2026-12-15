@@ -597,3 +597,8 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Choice.** The command writes no file and follows no link. Only the person records a key. Download and comparison remain separate acts.
    - **Proof.** A test starts with one relay and two keys claiming one file. The person records one key, then `find` excludes the other. The offline comparison starts the same way.
    - **Left.** A release of the reader and a live trial with a publisher stay with the owner. No public relay or personal record took part in these tests.
+   - **Review.** The summary counts complete replies separately from the sources of a claim. One empty relay and one with an event make two replies and one source.
+   - The guide names public relays that serve kind 1063 without authentication. It warns that the whole relay address is printed. A trial uses its own folder throughout.
+   - **Bounds.** As in `find`, a message past 64 KiB fails that relay. Other relays still contribute complete answers. The cap covers the whole message.
+   - **Interoperation.** A separate trial used `nak` 0.22.3 on loopback with a local TLS proxy. Two temporary keys announced one made-up pack. The reader found both claims.
+   - After selection, the reader fetched the file from Blossom and checked it by hash. With the proxy closed, bean 0.8.13 compared one made-up reading.

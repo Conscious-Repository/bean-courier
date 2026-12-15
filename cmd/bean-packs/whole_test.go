@@ -56,6 +56,7 @@ func TestNoWords(t *testing.T) {
 	r := newReader(t)
 	d := r.a.put(fixture(t))
 	r.relay.hold(r.signer.pk, raw(t, r.signer.announce(t, d, "a pack")))
+	r.relay.hold("", []byte(exampleEvent))
 	var all string
 	for _, args := range [][]string{{"browse"}, {"find"}, {"fetch", d}, {"fetch", d}, {"list"}, {"fetch", strings.Repeat("0", 64)}} {
 		out, _ := r.run(args...)

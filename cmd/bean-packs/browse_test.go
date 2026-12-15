@@ -15,6 +15,9 @@ import (
 // learns none of them. Repeating a relay line still sends just one REQ.
 func TestBrowseFilter(t *testing.T) {
 	r := newReader(t)
+	r.relay.first = func(ctx context.Context, c *websocket.Conn) {
+		send(ctx, c, "AUTH", "a test challenge")
+	}
 	r.choices("publisher "+r.signer.pk+" lab-a", "relay "+r.relay.url(),
 		"relay "+r.relay.url(), "host "+r.a.line(), "host "+r.b.line())
 	before := tree(t, r.dir)
@@ -61,7 +64,8 @@ func TestBrowseSelectThenFind(t *testing.T) {
 	bad.Sig = strings.Repeat("0", 128)
 	wrong := b.sign(t, 1064, "other kind", one.Tags)
 	unmarked := a.sign(t, 1063, "no mark", nostr.Tags{{"x", exampleDigest}})
-	r.relay.hold("", raw(t, two), raw(t, bad), raw(t, wrong), raw(t, unmarked), raw(t, one))
+	upper := strings.Replace(exampleEvent, exampleKey, strings.ToUpper(exampleKey), 1)
+	r.relay.hold("", raw(t, two), raw(t, bad), raw(t, wrong), raw(t, unmarked), []byte(upper), raw(t, one))
 	out, code := r.run("browse")
 	exitIs(t, code, 0, out)
 	for _, event := range []nostr.Event{one, two} {
@@ -69,7 +73,7 @@ func TestBrowseSelectThenFind(t *testing.T) {
 			"  claimed SHA-256 "+exampleDigest+"\n  event id "+event.ID+"\n"+
 			"  the key's own title: "+quoted(exampleTitle)+"\n  seen on "+r.relay.url()+"\n")
 	}
-	has(t, out, "1 with bad id or signature, 1 malformed, 1 of another kind", "Anyone can sign", "independently")
+	has(t, out, "1 with bad id or signature, 2 malformed, 1 of another kind", "Anyone can sign", "independently")
 	hasNot(t, out, "\npack ", quoted(bad.Content), bad.ID, wrong.ID, unmarked.ID, "url.invalid")
 	if strings.Count(out, "\ncandidate key ") != 2 || strings.Index(out, one.ID) >= strings.Index(out, two.ID) {
 		t.Fatalf("want two candidates ordered by key:\n%s", out)
@@ -91,6 +95,19 @@ func TestBrowseSelectThenFind(t *testing.T) {
 	exitIs(t, code, 0, out)
 	has(t, out, "\npack "+exampleDigest+"\n", "  stated by the key "+a.pk+" (your name for it: chosen)")
 	hasNot(t, out, b.pk)
+}
+
+// A complete answer can be empty. It counts as an answer, never as
+// another source of an announcement.
+func TestBrowseEmptyRelay(t *testing.T) {
+	w := newWorld(t)
+	a, b := newRelay(t), newRelay(t)
+	w.choices("relay "+a.url(), "relay "+b.url())
+	a.hold("", []byte(exampleEvent))
+	out, code := w.run("browse")
+	exitIs(t, code, 0, out)
+	has(t, out, "1 candidate. 2 relays answered.", "  seen on "+a.url(), b.url()+" gave 0 events")
+	hasNot(t, out, "  seen on "+b.url())
 }
 
 func TestBrowseSources(t *testing.T) {
@@ -151,6 +168,18 @@ func TestBrowseLimit(t *testing.T) {
 	exitIs(t, code, 1, out)
 	has(t, out, "no relay gave a complete answer")
 	hasNot(t, out, exampleKey, "0 candidates")
+}
+
+func TestBrowseLargeMessage(t *testing.T) {
+	r := newReader(t)
+	other := newRelay(t)
+	r.choices("relay "+r.relay.url(), "relay "+other.url())
+	r.relay.hold("", []byte(exampleEvent), []byte(`{"title":"`+strings.Repeat("a", maxEvent)+`"}`))
+	other.hold("", []byte(exampleEvent))
+	out, code := r.run("browse")
+	exitIs(t, code, 1, out)
+	has(t, out, "past 64 KiB", "  seen on "+other.url(), "1 candidate. 1 relay answered.")
+	hasNot(t, out, "  seen on "+r.relay.url())
 }
 
 func TestBrowseTitles(t *testing.T) {

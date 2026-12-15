@@ -83,7 +83,7 @@ func cmdBrowse(e *env, args []string) error {
 	}
 
 	e.p.line("")
-	e.p.line("%s from %s. Each event counts once, even if several relays sent it.",
+	e.p.line("%s. %s answered. Each event counts once, even if several relays sent it.",
 		count(len(found), "candidate", "candidates"), count(answered, "relay", "relays"))
 	e.p.line("A relay can omit or replay announcements and return fewer than 1000. One key can fill the list.")
 	e.p.line("A signature shows which key made the claim. Check who holds that key independently before recording it.")
