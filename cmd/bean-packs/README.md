@@ -8,15 +8,15 @@ The design is bean's scope of public pack discovery (bean DECISIONS 369). The bu
 
 ## Install
 
-**For `browse` and `find -keep`, build from a checkout with both changes.** Check that `bean-packs help` lists both. The release `v0.1.1` below lacks them.
+**Use v0.2.0 or later for `browse` and `find -keep`.** Check that `bean-packs help` lists both. The earlier release `v0.1.1` lacks them.
 
 `go.mod` asks for Go 1.27.5. Go 1.21 or later downloads it for the build. With `GOTOOLCHAIN=local`, an older Go stops. The earlier tag `v0.1.0` asks for Go 1.25, and builds with your own Go.
 
 ```bash
-go install github.com/Conscious-Repository/bean-courier/cmd/bean-packs@v0.1.1
+go install github.com/Conscious-Repository/bean-courier/cmd/bean-packs@v0.2.0
 ```
 
-From the root of the checkout, build the reader and check its commands.
+To build the same source yourself, start at the root of a checkout of `cmd/bean-packs/v0.2.0`.
 
 ```bash
 cd cmd/bean-packs
