@@ -97,6 +97,16 @@ func TestContactFileHoldsAHybridAddress(t *testing.T) {
 	}
 }
 
+func TestMeRequiresTheWholePublicKey(t *testing.T) {
+	p := carder(t)
+	p.edit(pubFile, func(s string) string { return strings.TrimSuffix(s, "\n") + "a\n" })
+	out := filepath.Join(p.dir, "bad.contact")
+	p.refused("is not a public key", nil, "me", "-address", hybridAddress(t), "-out", out)
+	if _, err := os.Lstat(out); !os.IsNotExist(err) {
+		t.Fatal("wrote a contact the reader cannot take")
+	}
+}
+
 func TestPinHoldsAHybridAddress(t *testing.T) {
 	a := hybridAddress(t)
 	alice, bob := carder(t), carder(t)
@@ -204,8 +214,10 @@ func TestFindNeverMovesAHybridPin(t *testing.T) {
 		t.Fatal("find did not flag the change")
 	}
 	for _, point := range []string{
-		"Hybrid bean stops a classical permission.",
+		"Hybrid bean refuses to seal under a classical permission.",
+		"It stays in force until you stop it.",
 		"Older builds can still seal to the old address.",
+		"Move the old pin to a private folder outside contacts/.",
 		"A hybrid permission can still seal to its own address.",
 	} {
 		if !strings.Contains(bob.out.String(), point) {
