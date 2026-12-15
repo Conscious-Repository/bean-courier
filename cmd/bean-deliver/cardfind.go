@@ -282,7 +282,7 @@ func (e *env) writeOut(out, digits, own string, pins []clearPin, h heard, unsure
 	e.p.line("  A relay that gives fewer events than it has cannot be told, so another key may have those digits.")
 	for _, p := range pins {
 		if p.delivery == k {
-			e.p.line("  That key is pinned as %s. contact add refuses it until %s is removed.", p.name, e.path(contactsDir, p.name))
+			e.p.line("  That key is pinned as %s. contact add refuses it until you move %s outside contacts/.", p.name, e.path(contactsDir, p.name))
 		}
 	}
 	e.p.line("  The next step: bean-deliver contact add <name> %s, with the identity words heard in the call.", out)
