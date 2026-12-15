@@ -49,15 +49,15 @@ func TestTitleWords(t *testing.T) {
 	}
 }
 
-// TestNoWords: no output holds "on your list". No output of find, fetch
-// or list holds -accept-pack or -unknown-pack. help names each flag once,
+// TestNoWords: no output holds "on your list". No output of browse, find,
+// fetch or list holds -accept-pack or -unknown-pack. help names each flag once,
 // in a rule.
 func TestNoWords(t *testing.T) {
 	r := newReader(t)
 	d := r.a.put(fixture(t))
 	r.relay.hold(r.signer.pk, raw(t, r.signer.announce(t, d, "a pack")))
 	var all string
-	for _, args := range [][]string{{"find"}, {"fetch", d}, {"fetch", d}, {"list"}, {"fetch", strings.Repeat("0", 64)}} {
+	for _, args := range [][]string{{"browse"}, {"find"}, {"fetch", d}, {"fetch", d}, {"list"}, {"fetch", strings.Repeat("0", 64)}} {
 		out, _ := r.run(args...)
 		hasNot(t, out, "-accept-pack", "accept", "unknown-pack", "on your list", "verified pack", "trusted")
 		all += out
@@ -122,7 +122,7 @@ func TestWritesOnlyPacks(t *testing.T) {
 	d := r.a.put(fixture(t))
 	r.relay.hold(r.signer.pk, raw(t, r.signer.announce(t, d, "a pack")))
 	choices, _ := os.ReadFile(r.dir + "/choices")
-	for _, args := range [][]string{{"find"}, {"fetch", d}, {"list"}, {"help"}, {"fetch", strings.Repeat("0", 64)}} {
+	for _, args := range [][]string{{"browse"}, {"find"}, {"fetch", d}, {"list"}, {"help"}, {"fetch", strings.Repeat("0", 64)}} {
 		r.run(args...)
 		if now, _ := os.ReadFile(r.dir + "/choices"); !bytes.Equal(now, choices) {
 			t.Fatalf("%v changed choices", args)

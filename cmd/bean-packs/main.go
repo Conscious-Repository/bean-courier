@@ -22,6 +22,7 @@ import (
 
 const usage = `usage: bean-packs [-dir <folder>] <command>
 
+  browse                asks each relay for pack announcements from any key
   find [-file <path>]   asks each relay, and shows each announcement of a recorded key that verifies
   fetch <sha256>...     fetches the named packs from the hosts of your file of choices
   list                  shows the choices as the tool reads them, and the packs; dials nothing
@@ -111,6 +112,8 @@ func run(e *env, args []string) int {
 	}
 	var err error
 	switch cmd {
+	case "browse":
+		err = cmdBrowse(e, rest)
 	case "find":
 		err = cmdFind(e, rest)
 	case "fetch":

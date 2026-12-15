@@ -120,13 +120,16 @@ func (e *env) link() *link {
 
 // relay is one talk with one relay.
 type relay struct {
-	ws  *websocket.Conn
-	ctx context.Context
+	ws     *websocket.Conn
+	ctx    context.Context
+	cancel context.CancelFunc
 }
 
 func (l *link) dialRelay(ctx context.Context, url string) (*relay, error) {
+	ctx, cancel := context.WithTimeout(ctx, l.t.relay)
 	ws, resp, err := websocket.Dial(ctx, url, &websocket.DialOptions{HTTPClient: l.c, CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
+		defer cancel()
 		if resp == nil {
 			return nil, errors.New(netErr(err))
 		}
@@ -134,10 +137,13 @@ func (l *link) dialRelay(ctx context.Context, url string) (*relay, error) {
 		return nil, fmt.Errorf("it answered %d at the upgrade, and %s", resp.StatusCode, words(resp))
 	}
 	ws.SetReadLimit(maxEvent)
-	return &relay{ws: ws, ctx: ctx}, nil
+	return &relay{ws: ws, ctx: ctx, cancel: cancel}, nil
 }
 
-func (r *relay) close() { r.ws.Close(websocket.StatusNormalClosure, "") }
+func (r *relay) close() {
+	r.ws.Close(websocket.StatusNormalClosure, "")
+	r.cancel()
+}
 
 func (r *relay) send(v ...any) error {
 	b, err := json.Marshal(v)
@@ -177,6 +183,20 @@ func (r *relay) next() (string, []json.RawMessage, error) {
 
 var errNotOfForm = errors.New("it sent a message that is not of its form")
 
+func packFilter() map[string]any {
+	return map[string]any{"kinds": []int{announceKind}, "#t": []string{mark}, "limit": maxAnswer}
+}
+
+// Only browse asks for announcements of any key. It sends no local choices.
+func (l *link) browse(ctx context.Context, url string) ([]json.RawMessage, error) {
+	r, err := l.dialRelay(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	defer r.close()
+	return r.request("bean-packs-0", packFilter())
+}
+
 // answer is what one relay gave for each key, before any check.
 type answer struct {
 	events map[string][]json.RawMessage // by key
@@ -189,8 +209,6 @@ type answer struct {
 // CLOSED, or an end before EOSE fails the whole relay: what it sent
 // before is not given.
 func (l *link) ask(ctx context.Context, url string, keys []string) (*answer, error) {
-	ctx, cancel := context.WithTimeout(ctx, l.t.relay)
-	defer cancel()
 	r, err := l.dialRelay(ctx, url)
 	if err != nil {
 		return nil, err
@@ -199,11 +217,9 @@ func (l *link) ask(ctx context.Context, url string, keys []string) (*answer, err
 	a := &answer{events: map[string][]json.RawMessage{}}
 	for i, key := range keys {
 		sub := fmt.Sprintf("bean-packs-%d", i)
-		filter := map[string]any{"kinds": []int{announceKind}, "#t": []string{mark}, "authors": []string{key}, "limit": maxAnswer}
-		if err := r.send("REQ", sub, filter); err != nil {
-			return nil, err
-		}
-		got, err := r.read(sub)
+		filter := packFilter()
+		filter["authors"] = []string{key}
+		got, err := r.request(sub, filter)
 		if err != nil {
 			return nil, err
 		}
@@ -211,11 +227,23 @@ func (l *link) ask(ctx context.Context, url string, keys []string) (*answer, err
 			a.full = append(a.full, key)
 		}
 		a.events[key] = got
-		if err := r.send("CLOSE", sub); err != nil {
-			return nil, err
-		}
 	}
 	return a, nil
+}
+
+// A failed request gives no events, even those sent before the failure.
+func (r *relay) request(sub string, filter map[string]any) ([]json.RawMessage, error) {
+	if err := r.send("REQ", sub, filter); err != nil {
+		return nil, err
+	}
+	got, err := r.read(sub)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.send("CLOSE", sub); err != nil {
+		return nil, err
+	}
+	return got, nil
 }
 
 // read reads the events of one request until its EOSE. A message for

@@ -13,8 +13,8 @@ import (
 
 // The announcement (scope 3.1): kind 1063, one x tag of two elements with
 // a digest in lower case, and at least one tag that is exactly t and
-// bean-pack. The tool reads nothing else of it but the key and the
-// content, which is the key's own title.
+// bean-pack. The title comes from content. The id identifies the
+// entire event. A URL in an event is never a place to ask.
 const (
 	announceKind = 1063
 	mark         = "bean-pack"
@@ -151,17 +151,7 @@ func cmdFind(e *env, args []string) error {
 			}
 		}
 	}
-	// The order is not the signer's: by digest, then key, then id.
-	sort.Slice(found, func(i, j int) bool {
-		a, b := found[i], found[j]
-		if a.digest != b.digest {
-			return a.digest < b.digest
-		}
-		if a.key != b.key {
-			return a.key < b.key
-		}
-		return a.id < b.id
-	})
+	sortEntries(found)
 	for _, en := range found {
 		e.p.line("")
 		e.p.line("pack %s", en.digest)
@@ -201,6 +191,20 @@ func cmdFind(e *env, args []string) error {
 		return fmt.Errorf("%s of %d did not answer whole", count(len(failed), "relay", "relays"), len(c.relays))
 	}
 	return nil
+}
+
+// sortEntries puts both lists in digest, key and event id order.
+func sortEntries(found []entry) {
+	sort.Slice(found, func(i, j int) bool {
+		a, b := found[i], found[j]
+		if a.digest != b.digest {
+			return a.digest < b.digest
+		}
+		if a.key != b.key {
+			return a.key < b.key
+		}
+		return a.id < b.id
+	})
 }
 
 // leftOut says what a source can leave out.

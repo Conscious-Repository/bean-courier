@@ -584,3 +584,16 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A red CI on `main` is mended or reverted before the next phase, and before any tag. The tag is what a person installs.
    - bean's DECISIONS 378 records the same rule for bean, whose `main` already refuses a commit with no `check`.
    - **Left.** The runner's change, in its own repository. Then a protection for `main` here, with `check` required: that is the owner's word.
+
+31. **Browse signed pack announcements before choosing a publisher (2026-12-15).** This extends 22. Decisions 29 and 30 belong to the two changes for hybrid addresses in review.
+   - **Need.** A person who knows one relay can discover candidate publishers and packs. They decide which key to follow after checking it independently.
+   - **Scope.** This changes choices four and nine of bean's decision 371 (c) for `browse` alone. The formats of an event and a pack stay the same.
+   - **Request.** One relay line suffices. Each distinct relay gets one request for kind 1063 with `#t` set to `bean-pack` and a limit of 1000. No author filter goes out.
+   - **Separation.** `find` still needs a publisher. It sends each recorded key to every listed relay. A separate folder lets a person try a relay without adding it to later searches.
+   - **Evidence.** The reader checks the form, event id, signature and tags locally. It lists the full key, claimed SHA-256, event id and quoted title.
+   - Two keys can name the same file. One event counts once. Every relay that supplied the event in a complete answer appears once beside it.
+   - **Limits.** The relay can omit, cap or replay claims. One key can fill the answer. An incomplete answer contributes no claims and the command reports failure.
+   - A signature cannot establish who owns a key or how sound a pack is. A relay repeats a claim. It makes no independent check for the reader.
+   - **Choice.** The command writes no file and follows no link. Only the person records a key. Download and comparison remain separate acts.
+   - **Proof.** A test starts with one relay and two keys claiming one file. The person records one key, then `find` excludes the other. The offline comparison starts the same way.
+   - **Left.** A release of the reader and a live trial with a publisher stay with the owner. No public relay or personal record took part in these tests.

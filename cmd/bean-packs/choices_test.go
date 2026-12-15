@@ -11,7 +11,7 @@ import (
 func TestChoicesNoFile(t *testing.T) {
 	r := newReader(t)
 	os.Remove(r.dir + "/choices")
-	for _, args := range [][]string{{"find"}, {"find", "-file", r.dir + "/x"}, {"fetch", exampleDigest}, {"list"}} {
+	for _, args := range [][]string{{"browse"}, {"find"}, {"find", "-file", r.dir + "/x"}, {"fetch", exampleDigest}, {"list"}} {
 		out, code := r.run(args...)
 		exitIs(t, code, 1, out)
 		has(t, out, "there is no file of choices at "+r.dir+"/choices", "The person writes that file with an editor", "bean-packs help shows its form")
