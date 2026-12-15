@@ -305,9 +305,9 @@ You write this file in the client's folder with an editor. No relay is built int
 - One line for each pin, and one for your own key. Each starts with `not checked`. No line checks an address.
 - A card with another address than your pin prints both, and what to do. Call your peer first. Your pin stays.
 - To seal to the new address, hear its eight words in the call, and type them into bean yourself. A permission of bean keeps its own address.
-- To make that line go, after the call, hear the identity words again. Then run `card find -out`, remove the pin's file, and run `contact add`.
+- Check the delivery key digits, address words and identity words on the call. Then run `card find -out`. Move the old pin outside `contacts/` and run `contact add`. Keep the old pin private in case you need to put it back.
   The pin may hold your only copy of those words. After that, `card find` says "the same address". Check each permission separately with `bean permit show`.
-  A hybrid permission can still seal to its own address. The hybrid build of bean stops a classical permission. Earlier builds can still use it.
+  A hybrid permission can still seal to its own address. Hybrid bean refuses to seal under a classical permission. It stays in force until you stop it. Earlier builds can still use it.
   To change a permission, follow [step 8 of Bean's upgrade guide](https://github.com/Conscious-Repository/bean/blob/main/UPGRADING.md#0813-in-preparation).
 - It never says that a card does not exist. A relay can give fewer events than it has, or an old card.
 - So it works on a relay with few cards, such as a group's. On a large or a flooded relay, a card can be missing.
@@ -473,7 +473,9 @@ It holds no name, no host and no words. The words come by voice. `me` and `conta
 
 `contact add` and `list` show `classical` or `hybrid` beside the address. A classical address has 62 characters and a hybrid address has 1959.
 An old pin may hold an address with no valid checksum. `list` marks it `unrecognized`. It reads only the clear line.
-To change a pin, confirm the new address and the identity words by voice. Remove `contacts/<name>` yourself, then run `contact add` again.
+To change a pin, get the current contact file first. Check the delivery key digits, identity words and address words by voice.
+Move `contacts/<name>` to a private folder outside `contacts/`. Run `contact add` and type the identity words yourself.
+If it fails, you can put the old file back. Confirm the current address before sending.
 An older client cannot read a hybrid pin. Keep the newer client if you keep that pin.
 
 **The delivery key** is written with work factor 18, which takes 256 MiB and about half a second. The passphrase is read as NFKC, as NIP-49 says. bean's key file takes the bytes as typed.

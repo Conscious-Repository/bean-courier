@@ -190,13 +190,15 @@ var changedPoints = []string{
 	"Call the peer first. Until then you do not know which of the two addresses your peer reads.",
 	"Hear the eight words of the address that your peer reads, and type them into bean yourself. bean refuses an address with other words.",
 	"A standing permission keeps its own address. Changing a pin leaves that permission unchanged.",
-	"Hybrid bean stops a classical permission. Older builds can still seal to the old address.",
+	"Hybrid bean refuses to seal under a classical permission.",
+	"It stays in force until you stop it. Older builds can still seal to the old address.",
 	"A hybrid permission can still seal to its own address. Check bean permit show before sending again.",
 	"bean permit show has your permissions. bean refuses a label that is there with another address.",
 	"To move one, bean wants another label. bean's documents have permit stop and permit make.",
 	"A new permission can send each covered record again. bean permit make shows the count.",
 	"This line may stay. No package is sealed to a pin's address.",
-	"To make it go, after the call: hear the identity words again, then card find -out, then remove the pin's file, then contact add.",
+	"Check the delivery key digits and identity words on the call too. Run card find -out.",
+	"Move the old pin to a private folder outside contacts/. Run contact add. If it fails, you can put the old pin back.",
 }
 
 // pinLast follows the path of the pin's file.

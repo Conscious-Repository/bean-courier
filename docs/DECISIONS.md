@@ -633,5 +633,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
 
 34. **A changed card must distinguish a pin from a permission (2026-12-15).** This corrects the warning in 26 for the hybrid build of bean.
    - A card and a pin leave the address of a standing permission unchanged. A hybrid permission can keep using its address.
-   - The hybrid build of bean stops a classical permission. Earlier builds can still use it. The client cannot see which permissions a person holds.
+   - Hybrid bean refuses to seal under a classical permission. It stays in force until the person stops it. Earlier builds can still use it. The client cannot see which permissions a person holds.
    - The loopback test checks the warning and compares the whole pin before and after discovery.
+   - Move a pin outside the folder before replacing it, so a failed change can be undone. Keep the old pin private.
+   - The local public key needs exactly 64 hex digits too. One extra digit could produce a contact that the peer could never pin.

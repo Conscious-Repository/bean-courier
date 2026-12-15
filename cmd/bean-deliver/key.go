@@ -150,7 +150,7 @@ func (e *env) readPub() (string, error) {
 		return "", fmt.Errorf("%s could not be read. %s", e.path(pubFile), again)
 	}
 	pk := string(bytes.TrimSuffix(b, []byte("\n")))
-	if !nostr.IsValidPublicKey(pk) {
+	if !hex64.MatchString(pk) || !nostr.IsValidPublicKey(pk) {
 		return "", fmt.Errorf("%s is not a public key. %s", e.path(pubFile), again)
 	}
 	return pk, nil
