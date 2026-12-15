@@ -47,9 +47,14 @@ func unseal(sk, pk, sealed string) (string, error) {
 	return nip44.Decrypt(sealed, ck)
 }
 
+const (
+	maxHostFile = 4 << 10
+	maxPinFile  = 8 << 10 // the address occurs in both lines
+)
+
 // twoLines reads a file of a clear line and a sealed line.
-func twoLines(path string) (clear, sealed string, err error) {
-	ls, err := lines(path, 4096)
+func twoLines(path string, limit int64) (clear, sealed string, err error) {
+	ls, err := lines(path, limit)
 	if err != nil || len(ls) != 2 {
 		return "", "", errors.New("not two lines")
 	}
@@ -72,7 +77,7 @@ func writeHost(e *env, sk, pk string, a address) error {
 // and an escape never reaches the terminal. take-back holds each line of
 // uploads to it before the prompt, and to the sealed line after it.
 func hostBase(e *env) string {
-	clear, _, err := twoLines(e.path(hostFile))
+	clear, _, err := twoLines(e.path(hostFile), maxHostFile)
 	if err != nil || !baseForm.MatchString(clear) {
 		return ""
 	}
@@ -88,7 +93,7 @@ func hostName(e *env) string {
 }
 
 func openHost(e *env, sk, pk string) (address, error) {
-	clear, sealed, err := twoLines(e.path(hostFile))
+	clear, sealed, err := twoLines(e.path(hostFile), maxHostFile)
 	if err != nil {
 		return address{}, fmt.Errorf("the host file %s does not read as two lines. The person moves it away under another name, then runs bean-deliver host again, at their own terminal. Nothing was %s", e.path(hostFile), e.verb)
 	}
@@ -137,7 +142,7 @@ func writePin(e *env, sk, pk string, p pin) error {
 
 func openPin(e *env, sk, pk, name string) (pin, error) {
 	refused := fmt.Errorf("the pin %s does not hold: its sealed line does not open, or its clear line says another thing. The person removes that file, and adds the contact again at their own terminal, with the eight words from a new call. Nothing was %s", e.path(contactsDir, name), e.verb)
-	clear, sealed, err := twoLines(e.path(contactsDir, name))
+	clear, sealed, err := twoLines(e.path(contactsDir, name), maxPinFile)
 	if err != nil {
 		return pin{}, refused
 	}

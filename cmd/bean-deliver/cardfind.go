@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -136,36 +135,6 @@ func cardFind(e *env, args []string) error {
 		}
 	}
 	return fail
-}
-
-// clearPin is the clear line of one pin, as list reads it.
-type clearPin struct {
-	name, delivery, address string
-	bad                     bool
-}
-
-// clearPins reads the clear line of each pin, in the order of the names.
-func (e *env) clearPins() ([]clearPin, error) {
-	names, err := e.pinNames()
-	if err != nil {
-		return nil, err
-	}
-	var sorted []string
-	for n := range names {
-		sorted = append(sorted, n)
-	}
-	sort.Strings(sorted)
-	var ps []clearPin
-	for _, n := range sorted {
-		clear, _, err := twoLines(e.path(contactsDir, n))
-		f := fields(clear)
-		if err != nil || len(f) != 2 || !hex64.MatchString(f[0]) || !ageForm.MatchString(f[1]) {
-			ps = append(ps, clearPin{name: n, bad: true})
-			continue
-		}
-		ps = append(ps, clearPin{name: n, delivery: f[0], address: f[1]})
-	}
-	return ps, nil
 }
 
 // pinUnchanged ends the line of a pin with no card that decides.

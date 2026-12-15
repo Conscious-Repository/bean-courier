@@ -31,24 +31,36 @@ func cardContent(address string) string {
 	return cardHead + address + cardTail
 }
 
-// recipient holds an address to a real age recipient: bech32 and not
-// bech32m, the prefix age in lower case, and 32 bytes. So one key has one
-// spelling: the library refuses a mix of cases, and a bit left over in
-// the last symbol.
-func recipient(s string) bool {
-	if !strings.HasPrefix(s, "age1") {
-		return false
+const maxAddress = 1959
+
+// addressKind checks the spelling and length. Only the sealer checks
+// the key inside. Encoding back as bech32 rules out bech32m and upper case.
+func addressKind(s string) string {
+	if len(s) > maxAddress {
+		return ""
 	}
-	hrp, five, v, err := bech32.DecodeGeneric(s)
-	if err != nil || v != bech32.Version0 || hrp != "age" {
-		return false
+	hrp, five, err := bech32.DecodeNoLimit(s)
+	if err != nil {
+		return ""
+	}
+	canonical, err := bech32.Encode(hrp, five)
+	if err != nil || canonical != s {
+		return ""
 	}
 	raw, err := bech32.ConvertBits(five, 5, 8, false)
-	if err != nil || len(raw) != 32 {
-		return false
+	if err != nil {
+		return ""
 	}
-	return true
+	switch {
+	case hrp == "age" && len(raw) == 32:
+		return "classical"
+	case hrp == "age1pq" && len(raw) == 1216:
+		return "hybrid"
+	}
+	return ""
 }
+
+func recipient(s string) bool { return addressKind(s) != "" }
 
 // signable says whether a time fits a card: whole seconds from 0 to
 // 2^32, as the client's reader takes created_at (strict.go). The tool

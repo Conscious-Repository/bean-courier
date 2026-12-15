@@ -261,7 +261,7 @@ func TestPlain(t *testing.T) {
 		t.Fatalf("the plain host file: %q", h)
 	}
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight"}, "contact", "add", "peer", p.dir+"/peer.contact")
 	f, hash := pkgFile(t, 5000)

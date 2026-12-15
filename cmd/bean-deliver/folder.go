@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -94,13 +95,50 @@ func (e *env) needHost(verb string) error {
 	return nil
 }
 
+// clearPin is the clear line of one pin, as list reads it.
+type clearPin struct {
+	name, delivery, address string
+	bad                     bool
+}
+
+// clearPins reads the clear line of each pin, in the order of the names.
+func (e *env) clearPins() ([]clearPin, error) {
+	names, err := e.pinNames()
+	if err != nil {
+		return nil, err
+	}
+	var sorted []string
+	for n := range names {
+		sorted = append(sorted, n)
+	}
+	sort.Strings(sorted)
+	var ps []clearPin
+	for _, n := range sorted {
+		ps = append(ps, e.readClearPin(n))
+	}
+	return ps, nil
+}
+
+// Only the old client could pin an unchecked address. Its limit was
+// 200 characters after age1. Anything longer must pass the full check.
+func pinAddress(s string) bool {
+	return ageForm.MatchString(s) && (len(s) <= 204 || recipient(s))
+}
+
+func (e *env) readClearPin(name string) clearPin {
+	clear, _, err := twoLines(e.path(contactsDir, name), maxPinFile)
+	f := fields(clear)
+	if err != nil || len(f) != 2 || !hex64.MatchString(f[0]) || !pinAddress(f[1]) {
+		return clearPin{name: name, bad: true}
+	}
+	return clearPin{name: name, delivery: f[0], address: f[1]}
+}
+
 // needPin holds a pin file to its form before any prompt: two lines, the
 // first a delivery key and an address. The sealed line opens only with
 // the key, after the passphrase.
 func (e *env) needPin(name string) error {
-	clear, _, err := twoLines(e.path(contactsDir, name))
-	f := fields(clear)
-	if err != nil || len(f) != 2 || !hex64.MatchString(f[0]) || !ageForm.MatchString(f[1]) {
+	if e.readClearPin(name).bad {
 		// receive and contact add read each pin, so one damaged pin stops
 		// them for every contact: the words say so.
 		stops := ""

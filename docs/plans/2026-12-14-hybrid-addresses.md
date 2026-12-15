@@ -7,7 +7,7 @@
 - **Agent:** agy
 - **Model:** opus
 - **Effort:** high
-- **Owns:** C1: cmd/bean-deliver/, docs/; C2: cmd/bean-deliver/, tools/guards.py, docs/, README.md
+- **Owns:** C1: cmd/bean-deliver/, tools/guards.py, docs/; C2: cmd/bean-deliver/, tools/guards.py, docs/, README.md
 - **Beside it:** bean's part is the plan `docs/plans/2026-12-14-hybrid-encryption.md` in `Conscious-Repository/bean`. This plan needs nothing of it, and can run first.
 
 ## Desired end state
@@ -84,7 +84,7 @@ A phase is done when its automated checks pass on the exact head, and its manual
 
 | Phase | What | Automated checks | Manual checks | Status |
 | --- | --- | --- | --- | --- |
-| C1 | **The client holds both kinds of address:** items 1 to 4 of the approach. `send` does not change yet. | New tests, by these names. `TestAddressKindTakesTwoForms`. `TestAddressKindRefusesBech32m`. `TestAddressKindRefusesUpperCase`. `TestAddressKindRefusesOtherLengths`. `TestContactFileHoldsAHybridAddress`. `TestNoticeStaysAt512`. `TestPinHoldsAHybridAddress`. `TestListShowsTheKind`. `TestCardCarriesAHybridAddress`, on loopback. `TestFindNeverMovesAHybridPin`. `go list -deps ./...` in the client names no `filippo.io/age`. `make check` and `make guards` pass. CI passes on the exact head. | A reviewer of another model than the writer reads the diff against the three lists of bean's audit skill. | not started |
+| C1 | **The client holds both kinds of address:** items 1 to 4 of the approach. `send` does not change yet. | New tests, by these names. `TestAddressKindTakesTwoForms`. `TestAddressKindRefusesBech32m`. `TestAddressKindRefusesUpperCase`. `TestAddressKindRefusesOtherLengths`. `TestContactFileHoldsAHybridAddress`. `TestNoticeStaysAt512`. `TestPinHoldsAHybridAddress`. `TestListShowsTheKind`. `TestCardCarriesAHybridAddress`, on loopback. `TestFindNeverMovesAHybridPin`. `go list -deps ./...` in the client names no `filippo.io/age`. `make check` and `make guards` pass. CI passes on the exact head. | A reviewer of another model than the writer reads the diff against the three lists of bean's audit skill. | in review |
 | C2 | **`send` takes either stanza, and guards a hybrid pin:** items 5 to 8 of the approach. | New tests, by these names. `TestSendTakesEitherStanza`. `TestSendRefusesTwoStanzas`. `TestSendRefusesAClassicalPackageForAHybridPin`. `TestSendToAClassicalPinIsAsBefore`. `make guards` takes out the check of the stanza and the check of the pin, and sees a test fail for each. `make check` passes. CI passes on the exact head. | A reviewer of another model than the writer reads the diff, as in C1. The owner reads the words of the refusal. After the land, the tag `cmd/bean-deliver/v0.3.0` is the owner's word. | not started |
 
 ## Rollback

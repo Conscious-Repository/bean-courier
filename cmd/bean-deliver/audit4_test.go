@@ -64,6 +64,6 @@ func TestDamagedPinStops(t *testing.T) {
 	p := sender(t, si)
 	os.WriteFile(p.dir+"/"+contactsDir+"/peer", []byte("x\n"), 0o600)
 	_, other := testKey()
-	os.WriteFile(p.dir+"/other.contact", append(contactFile{delivery: other, address: "age1madeup"}.bytes(), '\n'), 0o600)
+	os.WriteFile(p.dir+"/other.contact", append(contactFile{delivery: other, address: vectorAddr}.bytes(), '\n'), 0o600)
 	p.refused("adds the contact again at their own terminal, with the eight words from a new call. Until then, this command stops at that pin, whoever it is for. Nothing was pinned\n", nil, "contact", "add", "other", p.dir+"/other.contact")
 }

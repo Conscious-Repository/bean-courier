@@ -584,3 +584,16 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A red CI on `main` is mended or reverted before the next phase, and before any tag. The tag is what a person installs.
    - bean's DECISIONS 378 records the same rule for bean, whose `main` already refuses a commit with no `check`.
    - **Left.** The runner's change, in its own repository. Then a protection for `main` here, with `check` required: that is the owner's word.
+
+29. **The client holds classical and hybrid reader addresses (2026-12-15).** This is C1 of the [plan for hybrid addresses](plans/2026-12-14-hybrid-addresses.md).
+   - The old limit of 90 characters in the decoder would stop a hybrid address. The client checks the length before it decodes.
+   - The address must encode back to the same lower case bech32 text. The prefix and byte count must agree.
+   - A classical address has prefix `age` and 32 bytes. A hybrid address has prefix `age1pq` and 1216 bytes.
+   - The client checks the form and checksum. The tool that seals the package checks the key inside. The client still imports no `age`.
+   - A contact file grows from 512 to 2300 printable characters. A notice stays at 512. A pin grows from 4 to 8 KiB.
+   - The host file keeps its own 4 KiB limit. The guard tests now exercise both limits and the new address reader.
+   - `contact add` and `list` show the kind. An old pin that passed only the loose check still reads. `list` calls its address `unrecognized`.
+   - Review found that a damaged long address could pass as an old pin. Only the old limit of 204 characters gets that allowance.
+   - A card stays at version 0. An older client skips a hybrid address. On loopback, a card with another address leaves the pin unchanged.
+   - `send` still takes only a classical package. C2 must read both headers and stop a classical package for a hybrid pin before any upload.
+   - The merge, the tag and a trial on a public relay each stay with the owner.

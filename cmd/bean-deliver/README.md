@@ -24,6 +24,9 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$(go env GOPATH)/bin/bean-d
 
 ## Quick start (two peers)
 
+**This build can pin both kinds of address.** `send` still takes only classical packages. It does not yet compare the package with the pin.
+Wait for C2 before sending to a hybrid address.
+
 Run every command that asks for a passphrase, courier address, or identity words **yourself** in a terminal that no AI assistant reads.
 
 ### One-time setup (both peers)
@@ -240,7 +243,8 @@ A card never pins a peer, and never changes a pin. Every check by voice stays.
 A card is a Nostr event, kind 19944, with no tag, signed by the delivery key. Another tool can write one.
 
 - Its content is exactly `{"v":0,"address":"age1..."}`, or exactly `{"v":0}` for an empty card. No space, no other member, and no other order.
-- The address is a real `age` recipient: bech32 and not bech32m, the prefix `age`, 32 bytes, in lower case.
+- The address uses lower case bech32. A classical address has prefix `age` and 32 bytes. A hybrid address has prefix `age1pq` and 1216 bytes.
+- An older client treats a hybrid card as a form it cannot read. A card of either kind still has version 0.
 - `created_at` is the time of the signing, in whole seconds, from 1970 to 2106. `card publish` refuses a clock outside that range: its reader takes no other.
 - Kind 19944 is replaceable by NIP-01: a relay keeps the latest event of a key. With one timestamp, the lowest id stays.
 - The number is in no NIP. It is the form `"v":0`, and it locks with nothing.
@@ -457,13 +461,18 @@ The first is for a key with a passphrase: `nak` asks for it. The second is for a
 
 With a key of `init -plain`, `list` holds `delivery.pub` against the key, and names one that does not match. With a passphrase, `me` and `list` cannot check it, since they ask nothing. So `me` may write a contact file with a wrong key. `send`, `receive` and `take-back` refuse after the passphrase.
 
-**The contact file** that `me` writes is public text, at most 512 printable ASCII characters:
+**The contact file** that `me` writes is public text, at most 2300 printable ASCII characters:
 
 ```text
 {"v":0,"delivery":"<64 hex digits>","address":"age1..."}
 ```
 
-It holds no name, no host and no words. The words come by voice. `me` and `contact add` each show the first 16 digits of the delivery key, which two people may compare in the call. The client checks nothing of the address but its form.
+It holds no name, no host and no words. The words come by voice. `me` and `contact add` each show the first 16 digits of the delivery key, which two people may compare in the call. The client checks the form and checksum of the address. The tool that seals the package checks the key inside.
+
+`contact add` and `list` show `classical` or `hybrid` beside the address. A classical address has 62 characters and a hybrid address has 1959.
+An old pin may hold an address with no valid checksum. `list` marks it `unrecognized`. It reads only the clear line.
+To change a pin, confirm the new address and the identity words by voice. Remove `contacts/<name>` yourself, then run `contact add` again.
+An older client cannot read a hybrid pin. Keep the newer client if you keep that pin.
 
 **The delivery key** is written with work factor 18, which takes 256 MiB and about half a second. The passphrase is read as NFKC, as NIP-49 says. bean's key file takes the bytes as typed.
 

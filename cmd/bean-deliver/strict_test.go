@@ -59,13 +59,18 @@ func TestNoticeForm(t *testing.T) {
 		"bytes after it":      good + ` {}`,
 		"no UTF-8":            good[:len(good)-1] + "\xff}",
 		"a list":              `[` + good + `]`,
-		"513 characters":      strings.Replace(good, `{`, `{`+strings.Repeat(" ", 513-len(good)), 1),
 	} {
 		if _, err := readNotice([]byte(bad)); err == nil {
 			t.Errorf("%s: taken", name)
 		}
 	}
-	// 512 characters with spaces is still a notice.
+}
+
+func TestNoticeStaysAt512(t *testing.T) {
+	good := string(notice{sha256: goodHash, size: 4000, share: "sha256:" + goodHash}.bytes())
+	if _, err := readNotice([]byte(good + strings.Repeat(" ", 513-len(good)))); err == nil {
+		t.Error("513 characters: taken")
+	}
 	if _, err := readNotice([]byte(strings.Replace(good, `{`, `{`+strings.Repeat(" ", 512-len(good)), 1))); err != nil {
 		t.Errorf("512 characters: refused")
 	}
@@ -73,7 +78,7 @@ func TestNoticeForm(t *testing.T) {
 
 func TestContactForm(t *testing.T) {
 	_, pk := testKey()
-	good := contactFile{delivery: pk, address: "age1madeupaddressqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"}
+	good := contactFile{delivery: pk, address: vectorAddr}
 	if c, err := readContact(good.bytes()); err != nil || c != good {
 		t.Fatalf("a good contact file is refused: %v", err)
 	}

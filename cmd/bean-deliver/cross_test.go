@@ -95,7 +95,7 @@ func TestCross(t *testing.T) {
 	trialPub, _ := nostr.GetPublicKey(trialSK)
 	os.WriteFile(filepath.Join(trial, "delivery.key"), []byte(trialSK+"\n"), 0o600)
 	contact := filepath.Join(tmp, "trial.contact")
-	os.WriteFile(contact, append(contactFile{delivery: trialPub, address: "age1madeuptrialqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"}.bytes(), '\n'), 0o600)
+	os.WriteFile(contact, append(contactFile{delivery: trialPub, address: vectorAddr}.bytes(), '\n'), 0o600)
 	goer.must([]string{trialWords, testPass}, "contact", "add", "trial", contact)
 
 	// One way: this client sends, and run.sh's receive reads.

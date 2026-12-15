@@ -158,7 +158,7 @@ func TestWrongPassphraseWords(t *testing.T) {
 	si := newStandIn(t)
 	p := sender(t, si)
 	_, peer := testKey()
-	os.WriteFile(p.dir+"/other.contact", append(contactFile{delivery: peer, address: "age1madeup"}.bytes(), '\n'), 0o600)
+	os.WriteFile(p.dir+"/other.contact", append(contactFile{delivery: peer, address: vectorAddr}.bytes(), '\n'), 0o600)
 	p.refused("contact: the passphrase does not open the delivery key. Nothing was pinned\n", []string{"one two three four five six seven eight", "wrong"}, "contact", "add", "other", p.dir+"/other.contact")
 	os.Rename(p.dir+"/"+hostFile, p.dir+"/host.old")
 	p.refused("host: the passphrase does not open the delivery key. Nothing was stored\n", []string{si.address(), "wrong"}, "host")
@@ -179,6 +179,7 @@ func TestListFaults(t *testing.T) {
 	}
 	_, peer := testKey()
 	for name, body := range map[string]string{
+		"an address past 1959":       peer + " age1" + strings.Repeat("a", 1956) + "\nx\n",
 		"an address of another form": peer + " npub1madeup\nx\n",
 		"one line":                   peer + " age1madeup\n",
 	} {
@@ -288,9 +289,9 @@ func TestOutcomeWords(t *testing.T) {
 	}
 	starts("made", []string{testPass, testPass}, "init")
 	starts("host", []string{si.address(), testPass}, "host")
-	starts("wrote", nil, "me", "-address", "age1madeup", "-out", p.dir+"/me.contact")
+	starts("wrote", nil, "me", "-address", vectorAddr, "-out", p.dir+"/me.contact")
 	_, peer := testKey()
-	os.WriteFile(p.dir+"/peer.contact", append(contactFile{delivery: peer, address: "age1madeup"}.bytes(), '\n'), 0o600)
+	os.WriteFile(p.dir+"/peer.contact", append(contactFile{delivery: peer, address: vectorAddr}.bytes(), '\n'), 0o600)
 	before := p.out.Len()
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
 	if !strings.Contains(p.out.String()[before:], "\npinned: ") {

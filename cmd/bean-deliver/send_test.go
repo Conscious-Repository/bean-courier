@@ -39,7 +39,7 @@ func TestSendRefusesWhatIsNotSealed(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
@@ -86,7 +86,7 @@ func TestNameEscape(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"https://delivery.example.org/" + madeUpSecret, testPass}, "host")
@@ -154,7 +154,7 @@ func TestReadBack(t *testing.T) {
 	p.must([]string{testPass, testPass}, "init")
 	p.must([]string{s.URL + "/" + madeUpSecret, testPass}, "host")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
@@ -219,7 +219,7 @@ func TestRelayRefuses(t *testing.T) {
 	p.must([]string{testPass, testPass}, "init")
 	p.must([]string{s.URL + "/" + madeUpSecret, testPass}, "host")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
@@ -239,7 +239,7 @@ func sender(t *testing.T, si *standIn) *person {
 	p.must([]string{testPass, testPass}, "init")
 	p.must([]string{si.address(), testPass}, "host")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
@@ -316,12 +316,12 @@ func TestPinCase(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "bob", contact)
 	_, other := testKey()
-	c = contactFile{delivery: other, address: "age1madeup"}
+	c = contactFile{delivery: other, address: vectorAddr}
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.refused("the name Bob is taken: "+filepath.Join(p.dir, contactsDir, "bob")+" is there. To unpin, the person removes that file", nil, "contact", "add", "Bob", contact)
 	p.refused("the name bob is taken: "+filepath.Join(p.dir, contactsDir, "bob")+" is there. To unpin, the person removes that file", nil, "contact", "add", "bob", contact)

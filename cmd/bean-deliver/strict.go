@@ -151,7 +151,7 @@ var (
 	hex64     = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	hex128    = regexp.MustCompile(`^[0-9a-f]{128}$`)
 	shareForm = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	ageForm   = regexp.MustCompile(`^age1[0-9a-z]{1,200}$`)
+	ageForm   = regexp.MustCompile(`^age1[0-9a-z]+$`)
 )
 
 // readEvent reads a signed event of seven members, or a rumor of five:
@@ -273,8 +273,10 @@ func readNotice(b []byte) (notice, error) {
 	return notice{sha256: h, size: size, share: share}, nil
 }
 
+const maxContact = 2300
+
 // contactFile is what a person hands to a peer (3.7): exactly three
-// members, at most 512 printable ASCII characters. The delivery key is a
+// members, at most 2300 printable ASCII characters. The delivery key is a
 // point of the curve.
 type contactFile struct {
 	delivery string
@@ -287,7 +289,7 @@ func (c contactFile) bytes() []byte {
 
 func readContact(b []byte) (contactFile, error) {
 	var c contactFile
-	if !printable(b, maxNotice) {
+	if !printable(b, maxContact) {
 		return c, errForm
 	}
 	v, err := strictRead(b)
@@ -301,7 +303,7 @@ func readContact(b []byte) (contactFile, error) {
 	_, ok0 := m["v"].whole(0, 0)
 	d, ok1 := m["delivery"].text(hex64)
 	a, ok2 := m["address"].text(ageForm)
-	if !ok0 || !ok1 || !ok2 || !nostr.IsValidPublicKey(d) {
+	if !ok0 || !ok1 || !ok2 || !recipient(a) || !nostr.IsValidPublicKey(d) {
 		return c, errForm
 	}
 	return contactFile{delivery: d, address: a}, nil
