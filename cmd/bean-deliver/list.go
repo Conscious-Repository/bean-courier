@@ -245,8 +245,8 @@ The rules for an assistant:
   Try no folder again by yourself. Say in which folder the act failed, by the folder's name.
   The person can name one folder for one act: which contact goes through which host is their choice.
 
-This build can pin either kind of address. Send only classical packages to classical pins.
-It cannot send a hybrid package or check the package against the pin yet.
+Send takes a package for one classical or hybrid reader. A hybrid pin stops a classical package.
+The header cannot tell you which address the sender used. Check the address words by voice.
 
 The steps for one package:
 - For a share: the sender runs bean share -for <the peer's address> -out <file>.

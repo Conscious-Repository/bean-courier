@@ -24,8 +24,9 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$(go env GOPATH)/bin/bean-d
 
 ## Quick start (two peers)
 
-**This build can pin both kinds of address.** `send` still takes only classical packages. It does not yet compare the package with the pin.
-Wait for C2 before sending to a hybrid address.
+This build takes classical and hybrid addresses and packages. The tag `cmd/bean-deliver/v0.2.0` takes only classical contacts and sends only classical packages.
+Its `receive` can still fetch a hybrid package if it can read all its pins. It cannot open the package.
+For hybrid addresses, use the hybrid build of bean (planned for 0.8.13) and this client on both sides. The host needs no change.
 
 Run every command that asks for a passphrase, courier address, or identity words **yourself** in a terminal that no AI assistant reads.
 
@@ -37,6 +38,9 @@ Run every command that asks for a passphrase, courier address, or identity words
 4. **Export your contact file:** `bean-deliver me -address <your age1 address> -out me.contact`.
 5. **Exchange contact files and verify by voice:** Send `me.contact` to your peer in any message. In a voice call, read each other your eight `bean` identity words (`bean whoami`) and eight address words. Also compare the first 16 digits of your delivery key.
 6. **Pin your peer:** `bean-deliver contact add <name> <peer.contact>`, then type the eight identity words you heard in the call.
+
+Choose a name other than `peer` in any letter case. `bean accept` reserves that label.
+If you already pinned someone as `peer`, change `-label=peer` in the printed command. You can keep the pin.
 
 ### Send and receive a share
 
@@ -53,7 +57,11 @@ The same courier path carries a signed reply back. `bean-deliver` never opens a 
 2. **Recipient sends the reply:** `bean-deliver send <name> reply.bean <reply id>`. Send `<reply id>` to the original sender out of band.
 3. **Original sender fetches and accepts it:** Run `bean-deliver receive -out <folder>`, then run the printed `bean accept -key` command at your own terminal. Confirm the signer's identity words and reply id before typing `y`.
 
-`send` checks only that a file starts with an `age` X25519 header (`age-encryption.org/v1` and `-> X25519 `). The design and audit history are in entries 16 to 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
+`send` reads up to 4 KiB of the `age` header. It requires one reader stanza, `X25519` for classical or `mlkem768x25519` for hybrid.
+After it opens the pin, `send` stops a classical package for a hybrid pin. Nothing reaches the host.
+In this refusal, the new address is hybrid and the old way is classical. Check the address words before you seal again.
+A classical pin allows either kind of package. A header names no reader, so you still need to check the address words by voice.
+See [decision 30](../../docs/DECISIONS.md) for what this check can tell you.
 
 ## Build notes
 
@@ -91,11 +99,12 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 
 ### send
 
-Each refusal before the upload says that nothing was sent. Each comes before any prompt, but for the sealed lines of `host` and of the pin, which open only with the key.
+Each refusal before the upload says that nothing was sent. The host and pin checks need the delivery key to open their sealed lines.
 
 - Before the prompt, `send` checks the form of the key, `delivery.pub`, `host`, and the pin that it names. A damaged pin of another contact does not stop it.
 - `receive` and `contact add` check the form of each pin, so one damaged pin stops them until the person puts it right.
 - Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
+- The check against a hybrid pin uses the pin that opens with the delivery key. It comes before any upload record or network request.
 
 - The upload's own key goes into `uploads`, synced, before the upload. Its line names the host that `send` is about to dial.
 - That host says where the send went. It does not say that the upload arrived.
@@ -244,6 +253,7 @@ A card is a Nostr event, kind 19944, with no tag, signed by the delivery key. An
 
 - Its content is exactly `{"v":0,"address":"age1..."}`, or exactly `{"v":0}` for an empty card. No space, no other member, and no other order.
 - The address uses lower case bech32. A classical address has prefix `age` and 32 bytes. A hybrid address has prefix `age1pq` and 1216 bytes.
+- A hybrid address starts with `age1pq1`. Decode with the bech32 checksum and a limit of 1959 characters in place of 90.
 - An older client treats a hybrid card as a form it cannot read. A card of either kind still has version 0.
 - `created_at` is the time of the signing, in whole seconds, from 1970 to 2106. `card publish` refuses a clock outside that range: its reader takes no other.
 - Kind 19944 is replaceable by NIP-01: a relay keeps the latest event of a key. With one timestamp, the lowest id stays.
@@ -471,7 +481,8 @@ It holds no name, no host and no words. The words come by voice. `me` and `conta
 
 `contact add` and `list` show `classical` or `hybrid` beside the address. A classical address has 62 characters and a hybrid address has 1959.
 An old pin may hold an address with no valid checksum. `list` marks it `unrecognized`. It reads only the clear line.
-To change a pin, confirm the new address and the identity words by voice. Remove `contacts/<name>` yourself, then run `contact add` again.
+To change a pin, get the current contact file first. Check the delivery key digits, identity words and address words by voice.
+Remove `contacts/<name>` yourself, then run `contact add` again. Type the identity words when it asks.
 An older client cannot read a hybrid pin. Keep the newer client if you keep that pin.
 
 **The delivery key** is written with work factor 18, which takes 256 MiB and about half a second. The passphrase is read as NFKC, as NIP-49 says. bean's key file takes the bytes as typed.

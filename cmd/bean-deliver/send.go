@@ -48,7 +48,7 @@ func cmdSend(e *env, args []string) error {
 	if !shareForm.MatchString(share) {
 		return useErr("a share id is sha256: and 64 hex digits in lower case, as bean prints it after share record. Nothing was sent")
 	}
-	body, err := readPackage(file)
+	body, kind, err := readPackage(file)
 	if err != nil {
 		return err
 	}
@@ -80,6 +80,11 @@ func cmdSend(e *env, args []string) error {
 	p, err := openPin(e, sk, pk, name)
 	if err != nil {
 		return err
+	}
+	// Only the opened pin counts. A stanza tells us how the file was
+	// sealed, never which address it was sealed to.
+	if addressKind(p.address) == "hybrid" && kind == "classical" {
+		return fmt.Errorf("nothing was sent: your pin for %s holds a new address, and this package is sealed the old way. Seal it again to the new address. If %s truly went back to an old address, remove the pin, and pin again with the words by voice.", name, name)
 	}
 	now := e.now()
 	exp := expiration(now)
@@ -196,53 +201,79 @@ func answered(st int) string {
 	return fmt.Sprint(st)
 }
 
-// The start of a package of bean that is sealed to an address: an age
-// file whose first stanza is X25519. A key file with a passphrase, and a
-// package sealed with words, are scrypt.
 const (
-	ageHeader = "age-encryption.org/v1\n"
-	x25519    = "-> X25519 "
+	ageHeader    = "age-encryption.org/v1\n"
+	x25519       = "-> X25519 "
+	mlkem        = "-> mlkem768x25519 "
+	maxAgeHeader = 4 << 10
 )
 
-// readPackage reads a file of 1 byte to 64 MiB (S6), and holds its first
-// two lines to the start of a package sealed to an address (S3, S4, S5).
-// The rest is not checked. It opens no symbolic link, and refuses a file
-// that changed between the look and the open.
-func readPackage(file string) ([]byte, error) {
+// stanzaKind reads only the header after the version line. Require one
+// stanza, a header end, and LF lines. Never scan the encrypted body.
+func stanzaKind(head []byte) string {
+	kind := ""
+	for len(head) > 0 {
+		line, rest, ok := bytes.Cut(head, []byte("\n"))
+		if !ok || bytes.IndexByte(line, '\r') >= 0 {
+			return ""
+		}
+		head = rest
+		switch {
+		case kind == "" && bytes.HasPrefix(line, []byte(x25519)) && len(line) > len(x25519):
+			kind = "classical"
+		case kind == "" && bytes.HasPrefix(line, []byte(mlkem)) && len(line) > len(mlkem):
+			kind = "hybrid"
+		case kind == "" || bytes.HasPrefix(line, []byte("->")):
+			return ""
+		case bytes.HasPrefix(line, []byte("---")):
+			if !bytes.HasPrefix(line, []byte("--- ")) || len(line) <= 4 {
+				return ""
+			}
+			return kind
+		}
+	}
+	return ""
+}
+
+// readPackage reads a file of 1 byte to 64 MiB (S6) and checks for one
+// reader stanza (S3, S4, S5). It opens no symbolic link, and refuses a
+// file that changed between the look and the open.
+func readPackage(file string) ([]byte, string, error) {
 	notFile := useErr("%s is not a file: a folder, a link or a device is refused. Name the file itself. Nothing was sent", file)
 	fi, err := os.Lstat(file)
 	if err != nil {
-		return nil, useErr("%s could not be read. Nothing was sent", file)
+		return nil, "", useErr("%s could not be read. Nothing was sent", file)
 	}
 	if !fi.Mode().IsRegular() {
-		return nil, notFile
+		return nil, "", notFile
 	}
 	if fi.Size() == 0 || fi.Size() > maxBlob {
-		return nil, useErr("%s is empty, or larger than 64 MiB, the most that the host takes. Nothing was sent", file)
+		return nil, "", useErr("%s is empty, or larger than 64 MiB, the most that the host takes. Nothing was sent", file)
 	}
 	f, err := os.Open(file)
 	if err != nil {
-		return nil, useErr("%s could not be read. Nothing was sent", file)
+		return nil, "", useErr("%s could not be read. Nothing was sent", file)
 	}
 	defer f.Close()
 	open, err := f.Stat()
 	if err != nil || !os.SameFile(fi, open) {
-		return nil, notFile
+		return nil, "", notFile
 	}
 	// A read keeps its own bound, also behind the look at the size. This
 	// cap fails no test alone, as os.SameFile does: no test grows a file
 	// between the look and the read.
 	b, err := io.ReadAll(io.LimitReader(f, maxBlob+1))
-	if err != nil {
-		return nil, useErr("%s could not be read. Nothing was sent", file)
+	if err != nil || len(b) > maxBlob {
+		return nil, "", useErr("%s could not be read. Nothing was sent", file)
 	}
 	if !bytes.HasPrefix(b, []byte(ageHeader)) {
-		return nil, useErr("%s is not a sealed package: it does not start as an age file does. Nothing was sent", file)
+		return nil, "", useErr("%s is not a sealed package: it does not start as an age file does. Nothing was sent", file)
 	}
-	if !bytes.HasPrefix(b[len(ageHeader):], []byte(x25519)) {
-		return nil, useErr("%s is not sealed to an address: it may be a key file with a passphrase, or a package sealed with words. Nothing was sent", file)
+	kind := stanzaKind(b[len(ageHeader):min(len(b), maxAgeHeader)])
+	if kind == "" {
+		return nil, "", useErr("%s needs an age header with one classical or hybrid reader. Check for a key file, a package sealed with words or several readers. Nothing was sent", file)
 	}
-	return b, nil
+	return b, kind, nil
 }
 
 func stamp(t time.Time) string { return t.Format("2006-01-02 15:04 MST") }

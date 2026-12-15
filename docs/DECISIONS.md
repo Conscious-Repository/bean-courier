@@ -597,3 +597,16 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A card stays at version 0. An older client skips a hybrid address. On loopback, a card with another address leaves the pin unchanged.
    - `send` still takes only a classical package. C2 must read both headers and stop a classical package for a hybrid pin before any upload.
    - The merge, the tag and a trial on a public relay each stay with the owner.
+
+30. **Send a package for one reader and check the kind against the pin (2026-12-15).** This is C2 of the [plan for hybrid addresses](plans/2026-12-14-hybrid-addresses.md).
+   - The old check stopped at the start of the first stanza. It missed a second reader and refused every hybrid package.
+   - The client looks for a single `X25519` or `mlkem768x25519` stanza and the end of the header within 4 KiB.
+   - It reads the header of the bytes it sends. No field of a card, a notice or a signed record decides the kind.
+   - A classical package stops at a hybrid pin. This check follows the opening of the pin and comes before the upload record or any network request.
+   - A classical pin still takes a classical package. It also takes a hybrid package, so a peer can change reader keys before the pin moves.
+   - This catches a slip. A header cannot prove who can read the package. The sender still checks the address words by voice.
+   - A test uses a header from `age` v1.3.2 over made-up text. The client imports no `age`. The host, notices and cards stay as they were.
+   - The person changes a pin by removing its file and pinning again with the words by voice. A relay cannot move it.
+   - On loopback, a signed hybrid share and reply arrived unchanged. The last client could still fetch a hybrid package with classical pins.
+   - The test also found that bean reserves the label `peer`. The guide explains how to use another label without changing the pin.
+   - The merges, tag and any trial on a public relay stay with the owner.

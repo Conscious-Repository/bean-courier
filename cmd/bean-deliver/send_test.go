@@ -26,7 +26,7 @@ import (
 func sealedLike(n int) []byte {
 	share := make([]byte, 32)
 	rand.Read(share)
-	head := []byte(ageHeader + x25519 + base64.RawStdEncoding.EncodeToString(share) + "\n")
+	head := []byte(ageHeader + x25519 + base64.RawStdEncoding.EncodeToString(share) + "\nYQ\n--- bWFj\n")
 	b := make([]byte, n)
 	copy(b, head)
 	rand.Read(b[len(head):])
@@ -61,7 +61,7 @@ func TestSendRefusesWhatIsNotSealed(t *testing.T) {
 		{link, link + " is not a file: a folder, a link or a device is refused. Name the file itself. Nothing was sent"},
 		{dir, dir + " is not a file: a folder, a link or a device is refused. Name the file itself. Nothing was sent"},
 		{text, text + " is not a sealed package: it does not start as an age file does. Nothing was sent"},
-		{scrypt, scrypt + " is not sealed to an address: it may be a key file with a passphrase, or a package sealed with words. Nothing was sent"},
+		{scrypt, scrypt + " needs an age header with one classical or hybrid reader. Check for a key file, a package sealed with words or several readers. Nothing was sent"},
 	} {
 		asked := len(p.asked)
 		p.ends(2, c.want, nil, "send", "peer", c.file, share)
@@ -234,12 +234,16 @@ func TestRelayRefuses(t *testing.T) {
 // sender is a made-up person with a key, the stand-in as host, and one
 // peer pinned as "peer".
 func sender(t *testing.T, si *standIn) *person {
+	return senderTo(t, si, vectorAddr)
+}
+
+func senderTo(t *testing.T, si *standIn, addr string) *person {
 	p := newPerson(t)
 	p.roots = si.roots()
 	p.must([]string{testPass, testPass}, "init")
 	p.must([]string{si.address(), testPass}, "host")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: vectorAddr}
+	c := contactFile{delivery: peer, address: addr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
