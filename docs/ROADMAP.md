@@ -6,7 +6,9 @@ The open paths of this repository are in bean's roadmap: `docs/ROADMAP.md` of `C
 
 **Keep a public claim (decision 32).** `find -keep` can save one signed event from a file or a fresh relay search. The person chooses its full ID. The feature awaits a reader release. Bean can link that event to a private comparison separately.
 
-The loopback test covers discovery, a choice of publisher, a fetch and an offline comparison. A public announcement and a live run still need a publisher and a relay. The reader needs a new tag before a versioned install includes `browse`.
+**Live check on 2026-12-15.** A fresh reader with one public relay found 13 announcements. After a separate key check, `find` confirmed them. The reader kept one event, then fetched its pack from a separately chosen HTTPS host. Bean compared synthetic readings offline. A separate verifier checked the signed link and reproduced both results.
+
+The loopback trial also used a second signer and a separate Blossom mirror. The public run used one publisher. The private exchange trial remains separate. A new reader tag must include both `browse` and `find -keep`.
 
 | # | Bet | Plan | Why now |
 |---|---|---|---|

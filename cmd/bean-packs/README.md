@@ -8,7 +8,7 @@ The design is bean's scope of public pack discovery (bean DECISIONS 369). The bu
 
 ## Install
 
-**For `browse`, build from a checkout that includes the change.** The release `v0.1.1` below predates this command.
+**For `browse` and `find -keep`, build from a checkout with both changes.** Check that `bean-packs help` lists both. The release `v0.1.1` below lacks them.
 
 `go.mod` asks for Go 1.27.5. Go 1.21 or later downloads it for the build. With `GOTOOLCHAIN=local`, an older Go stops. The earlier tag `v0.1.0` asks for Go 1.25, and builds with your own Go.
 
@@ -42,6 +42,7 @@ The folder is `~/.bean-packs`, or the one that `-dir` names. `-dir` goes before 
 ```text
 choices               your file: which keys, relays and hosts
 packs/<sha256>        each fetched pack, under its digest
+announcements/<event-id>  one signed event saved by find -keep
 ```
 
 Exit codes: 0 done, 1 failed or refused, 2 an error of use.
