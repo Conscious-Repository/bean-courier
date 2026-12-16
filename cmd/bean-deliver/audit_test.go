@@ -217,7 +217,7 @@ func TestTakeBackLine(t *testing.T) {
 		"/made up/client": {"bean-deliver take-back " + goodHash, "The person puts -dir and the client's folder before take-back, as they named it for this command."},
 	} {
 		e := &env{dir: dir, named: true}
-		if got := e.takeBackLine(goodHash); strings.Join(got, "|") != strings.Join(want, "|") {
+		if got := e.takeBackLine(address{secret: madeUpSecret}, goodHash); strings.Join(got, "|") != strings.Join(want, "|") {
 			t.Errorf("%s: %q", dir, got)
 		}
 	}

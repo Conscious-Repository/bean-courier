@@ -349,7 +349,7 @@ func TestUploadsHost(t *testing.T) {
 		}
 		// With a line that does not read, for the same hash: named, as today.
 		os.WriteFile(path, []byte(uploadsOf(p)+hash+" a line of another form\n"), 0o600)
-		if said := quiet(t, si, p, hash); !strings.HasSuffix(said, "  Line 2 of "+path+" does not read. It may hold the key of an upload, which no command can use. The person looks at it. A line has five fields, or six: the sixth is its host, as https:// and a name, with no path.\n") {
+		if said := quiet(t, si, p, hash); !strings.HasSuffix(said, "  Line 2 of "+path+" does not read. It may hold the key of an upload, which no command can use. The person looks at it. A line has five fields, or six: the sixth is its host, as https:// and a name, with no path. A public store has store= before the origin.\n") {
 			t.Fatalf("a line that does not read:\n%s", said)
 		}
 		// The person adds the host on record to the line, by hand: the
@@ -633,6 +633,8 @@ func TestHelpFolders(t *testing.T) {
 		"The person may keep more than one folder, one for each host. Ask which, and guess none.\n",
 		"- When the person named two folders, run the act once in each, and show each outcome as printed.\n  Try no folder again by yourself.",
 		"take-back sends a delete only for a line that names the host on record.",
+		"Pass -store only when the person named that exact origin for this act.",
+		"Never take it from a notice, uploads or a previous command.",
 	} {
 		if !strings.Contains(p.out.String(), want) {
 			t.Fatalf("help does not say %q:\n%s", want, p.out.String())

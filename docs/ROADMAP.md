@@ -15,3 +15,9 @@ The loopback trial also used a second signer and a separate Blossom mirror. The 
 **Test a hybrid exchange (decision 35).** Run `make cross BEAN=/absolute/path/to/bean` with a hybrid build of bean. See the [test requirements](../README.md#check-the-code). Two test peers use a host on loopback. They exchange a sealed share and reply. The first peer checks the reply offline and stops before accepting it.
 
 **Released on 2026-12-15.** The [two client changes](plans/2026-12-14-hybrid-addresses.md) shipped together in `cmd/bean-deliver/v0.3.0`. A hybrid pin stops a classical package before upload. The host and the card format stay the same. The trial with two people remains open.
+
+**Separate stores (decision 36, source build).** [Name a store in the notice](plans/2026-12-16-named-store.md) adds an optional origin inside the seal.
+The reader must choose that origin independently. The hybrid loopback test now also uses a different store in each direction.
+
+**Next for 0.9.** Design a route on a card. Both peers still use the configured private relay.
+Requests, blocks, an open host and the two-person trial remain open. One trial path needs a third-party relay and Blossom store without this project's server.

@@ -156,6 +156,16 @@ func appendLine(path, line string) error {
 	if err != nil {
 		return err
 	}
+	// Keep a synced upload key readable by take-back, including the LF.
+	fi, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return err
+	}
+	if fi.Size()+int64(len(line))+1 > maxList {
+		f.Close()
+		return errTooLong
+	}
 	if _, err := f.WriteString(line + "\n"); err != nil {
 		f.Close()
 		return err

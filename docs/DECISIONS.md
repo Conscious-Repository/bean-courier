@@ -657,3 +657,14 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Each peer checks the other's file against the sender's identity words and record ID. The test checks the sealed bytes after each trip.
    - After the host stops, the first peer checks the signed reply. Without a terminal, bean must leave the log alone.
    - Set `BEAN` to the absolute path of that build for `make cross`. Without it, the original trial still runs on its own.
+
+36. **Name a separate store inside the seal (2026-12-16).** This extends 24 and 35 for [build two](plans/2026-12-16-named-store.md) of bean 0.9.
+   - A digest identifies the bytes. It cannot tell a peer where to read them. The optional version 1 notice adds only a store origin.
+   - The sender chooses where to upload. The reader independently authorizes one exact origin per run for all pinned contacts. A claim never chooses the connection.
+   - Both versions use the same seal, relay, package checks and offline verification. Version 0 still uses the private host.
+   - Check approval before recording a duplicate. Compare local files by digest and size. Conflicting sizes leave the total unknown.
+   - The public root and private path may share a name. Prefix the public origin in `uploads` with `store=`. Older readers preserve these lines as unreadable.
+   - Keep the upload key readable under the list limit. Public deletion works after removal of the relay file.
+   - An automatic public delete could withdraw a prior upload. Keep that decision with the sender. A stale 404 alone must never cost a public key for deletion.
+   - Require a 200 for every public delete and then a 404 for the fetch before removing those lines. This gives no proof of erasure.
+   - A v0.3.0 reader remembers a version 1 wrap as malformed. Upgrade both sides first. A missed delivery needs a fresh wrap.

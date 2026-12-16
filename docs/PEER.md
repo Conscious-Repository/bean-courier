@@ -2,7 +2,9 @@
 
 You use a `bean-courier` host to exchange sealed `bean` packages and signed replies with peers you trust. The operator gives you two addresses: a relay (`wss://...`) and a blob host (`https://...`). Both share the same secret path segment.
 
-For installation, step-by-step usage, and assistant safety rules, read [cmd/bean-deliver/README.md](../cmd/bean-deliver/README.md).
+See [client setup and assistant rules](../cmd/bean-deliver/README.md).
+A [separate store](../cmd/bean-deliver/README.md#use-a-separate-store) can serve the sealed file. Both peers still need the private relay.
+Each peer chooses the store for that run. Anyone with the origin and digest may fetch the file.
 
 ## Keep the courier address secret
 
@@ -15,12 +17,12 @@ For installation, step-by-step usage, and assistant safety rules, read [cmd/bean
 
 - Repeated connection failures or `403` errors mean the operator may have rotated the secret address. Ask the operator for the current address, move `~/.bean-deliver/host` aside under another name, and run `bean-deliver host` again.
 - A `take-back` that reports `NOT taken back` leaves the upload key on record. Its words say what to do next.
-- Each new upload is on record with its host. A `take-back` sends a delete only to the host that an upload names, and only while that host is on record.
+- Each upload records its destination. For a public upload, use `take-back -store` with that same origin. Keep your private host file as it is.
 - Read the operator's public statement before sending real health records. It lists who operates the host, what runs on it, and who terminates TLS.
 
 ## What the host keeps, and for how long
 
-- A package expires 7 days after its upload, rounded up to the hour, whether fetched or not. A reader who checks after 7 days gets a `404` and must ask the sender to share again.
+- The private host expires packages after seven days, rounded up to the hour. A separate store has its own policy.
 - A notice expires at its expiration timestamp.
 - The host sees your delivery public key, network address (or TLS proxy), timestamps, hashes, and package sizes.
 - The TLS terminator (for example, a tunnel or reverse proxy operator) sees the same metadata plus the path secret. Neither can open an `age`-sealed package.

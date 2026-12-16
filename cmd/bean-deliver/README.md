@@ -1,6 +1,6 @@
 # bean-deliver
 
-`bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It uploads a sealed package to a `bean-courier` blob store and sends an encrypted notice over the courier relay. It never runs `bean` and never opens a package.
+`bean-deliver` moves sealed files for [bean](https://github.com/Conscious-Repository/bean). It sends encrypted notices through the courier relay. You may [choose a separate store](#use-a-separate-store). The client never runs `bean` or opens a package.
 
 For real health records, both peers should run `bean` 0.8.9 or later with passphrase-protected reader key files, and read the courier operator's public statement. Audited in entries 19, 20 and 24 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
 
@@ -63,6 +63,58 @@ In this refusal, the new address is hybrid and the old way is classical. Check t
 A classical pin allows either kind of package. A header names no reader, so you still need to check the address words by voice.
 See [decision 30](../../docs/DECISIONS.md) for what this check can tell you.
 
+## Use a separate store
+
+Both peers need a build with `-store`. The v0.3.0 tag predates this option.
+Use the [local build instructions](#install) on the same revision at both ends.
+Both peers still need their private relay setup. Only the sealed file moves to the other store.
+
+Choose a store whose operator permits these uploads. Each side chooses the exact origin independently for one run.
+Do not paste your private courier address here. The option appears in shell history and process listings.
+
+```sh
+bean-deliver send -store https://store.example bob share.bean "$share_id"
+bean-deliver receive -out inbox
+bean-deliver receive -store https://store.example -out inbox
+```
+
+The sender runs the first command with the full record ID from bean. The reader creates `inbox` first.
+The middle command shows a pinned key's claim and skips that store. It exits 1 while a notice waits.
+The last command allows that origin for **all pinned contacts** in this run. It saves no choice.
+All three commands keep using the configured relay. Both receive commands still fetch older notices through the private host.
+A missing pin, a different origin or a failed fetch leaves the new notice available for retry until expiry.
+The reader still checks the file offline in bean with the expected signer and the full record ID.
+
+Use `https://` and a lower-case name of up to 253 ASCII characters.
+Each dot-separated label has 1 to 63 letters, digits or hyphens. It starts and ends with a letter or digit.
+A port from 1 to 65535 may follow. Omit port 443 and leading zeros.
+Omit credentials, paths, a final slash, queries and fragments. The client compares the whole origin, including the port.
+
+**Disclosure starts at upload.** Anyone with the origin and hash may fetch the sealed bytes.
+The store can see the hash, size, timing, upload public key and network addresses. It can link the upload and fetch.
+The relay sees the reader's delivery key and timing. The notice keeps the store and digest inside the seal.
+The store sets its own retention. Copies may last after the notice expires or a delete succeeds.
+
+**Recovery.** A public store may delete every copy of a hash. A failed send leaves that decision to the sender.
+If an upload may have reached the store, keep its key and use the printed command to request deletion.
+
+```sh
+bean-deliver take-back -store https://store.example "$file_sha256"
+```
+
+Use the sealed file hash from `send`. This command needs the client's delivery key and upload record. It works without the private host file.
+Only matching public lines get a request. The client drops them after every delete answers 200 and a later fetch answers 404.
+Other answers keep the keys, even when a failed delete precedes a 404. A store can give a stale answer.
+Some stores delete all copies on the first request. Later requests may then answer 404 and leave all keys on record.
+Keep those keys if you may need them again. Only the person can decide to remove such a line permanently.
+These statuses cannot prove erasure. Once the keys are gone you cannot retry with them.
+A partial result leaves the other lines intact and exits 1.
+
+**Switching versions.** A v0.3.0 reader records a new notice as malformed. Upgrading alone may skip that same wrap.
+Ask the sender to send a fresh notice after both peers upgrade. A new send uploads the file again.
+Without `-store`, sends still use the old notice. An older client keeps public upload lines and reports them as unreadable.
+Leave the `store=` prefix intact. Use a compatible client to take back a public upload.
+
 ## Build notes
 
 With `CGO_ENABLED=0 go build -trimpath -buildvcs=false .`, the same commit, Go version, and platform produce identical bytes from any directory. A plain `go build -trimpath .` embeds the git commit so `bean-deliver list` displays it. `cmd/bean-deliver` is a separate Go module so the host's `go.mod` and binary hash stay independent.
@@ -78,13 +130,13 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 | `host` | reads the host's address at a prompt with no echo, and stores it sealed. It writes over no host on record: to replace one, move the file `host` away under another name first | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
-| `send <name> <package> <share or reply id>` | uploads the package, reads it back, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes, but not with a key of `init -plain` |
-| `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first and no `..` part, since the printed command holds it. Or go into the folder, and name it as a dot | as `send` |
-| `take-back <sha256>` | deletes a package of your own from the host on record, with the key of each upload of it that names that host | as `send` |
+| `send [-store <origin>] <name> <package> <share or reply id>` | uploads the file, reads it back, then sends one notice | yes, except with a key of `init -plain` |
+| `receive [-store <origin>] -out <folder>` | fetches new packages from pinned contacts. Use letters, digits and `. _ / + @ -` for the folder. Avoid an initial `-` and any `..` part | as `send` |
+| `take-back [-store <origin>] <sha256>` | requests deletion with the keys recorded for that hash and destination | as `send` |
 | `card publish -address <age1...>` | publishes a card: your delivery key and this address, signed, on each relay of `card-relays`. See [Peer cards](#peer-cards) | yes, with either kind of key |
 | `card publish -empty` | asks each relay to stop giving your card | as above |
 | `card find [-out <file>]` | shows what the cards on your relays state of each contact and of your own key. With `-out`, it writes one card as a contact file | only with `-out` |
-| `list` | shows the kind of key, the host's name, the contacts and the card relays. Then the uploads with their host and time left, the shares seen, and the build's commit. It exits 1 when a thing on record does not read | no |
+| `list` | shows the key type, host, contacts, card relays, uploads, shares seen and build commit. It exits 1 on unreadable records | no |
 | `help` | prints the rules for an assistant | no |
 
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it. After the command it is refused.
@@ -106,32 +158,32 @@ Each refusal before the upload says that nothing was sent. The host and pin chec
 - Before the prompt, `send` shows the file, its size and hash, the share or reply id, the contact and the host.
 - The check against a hybrid pin uses the pin that opens with the delivery key. It comes before any upload record or network request.
 
-- The upload's own key goes into `uploads`, synced, before the upload. Its line names the host that `send` is about to dial.
+- The client syncs the new upload key and exact destination to `uploads` before sending. The full line must fit within 16 MiB.
 - That host says where the send went. It does not say that the upload arrived.
 - `send` reads `uploads` whole before any prompt, and refuses a torn file. A new line would join its last line, and hide a key.
-- An upload that never reached the host takes its line out again. So does one that the host answered, if the host then answers 404 for the hash.
+- If no request went out, the line goes. On a failed upload to the private host, a later 404 also removes its line.
 - With any other answer to that fetch, or none, the line stays: it holds the only key that takes the package back.
-- So a host that answers 404 falsely makes `send` drop that line, as it makes `take-back` drop one.
-- After the upload `send` reads the package back by its hash. Other bytes, or a relay that refuses the notice, make it take that one upload back, with its own key.
+- A false 404 from the private host can cost you that key. A public store has [different recovery rules](#use-a-separate-store).
+- After the upload `send` reads the package back by hash. If the bytes differ or the relay refuses, only the private host gets an automatic delete.
 - If the notice went out and no answer came, the relay may hold it. The line stays, and `send` says that the delivery is not known.
-- Each failure that leaves a line in `uploads` prints `bean-deliver take-back <sha256>`. With a folder named by `-dir`, the line holds it, if its name is safe to copy.
+- A failure that leaves a key prints a `take-back` command for the same target. It includes a named `-dir` when safe to copy.
 - That command takes back each upload of that hash that names this host, an earlier send's too, and the words say so.
-- At its end, `send` prints when the host deletes the package by its stated rule of 7 days, and when the notice expires. The host is not asked. The two lie within an hour of each other, in either order.
+- `send` prints the notice expiry. Only for the private host does it estimate package expiry from the stated seven-day rule.
 
 ### receive
 
-`receive` asks the relay for the notices to your delivery key, after it signs the relay's challenge. It opens each, and fetches the package of each that a pinned contact sent.
+`receive` signs the relay's challenge and asks for notices to your delivery key. It checks the seal and the pin before considering a fetch.
 
-- Before the first fetch it says how many packages wait, and their size in all, as the notices name them. The host may hold less. It asks nothing.
+- Before fetching, it counts waiting files by digest. If two sizes disagree for one digest, it omits the total size.
 - It writes each package as `<sha256>.bean`, over no file. Before the fetch it looks at that name.
 - A file there with the notice's bytes is an end, and nothing is fetched. `receive` prints the check for it, as for a package received.
 - A file there with other bytes is not an end. `receive` names it: move it away, and run `receive` again.
 - In a folder that takes no hard link, such as one on a FAT disk, it writes the file under its name at once. A stop half way can then leave a cut file, which bean refuses, and which the next run names.
-- It prints the count of each class of notice that ended with no package, and nothing of those notices. Then it exits 1.
+- It counts refused or waiting notices and exits 1 if any remain. An unapproved store appears only after the sender passes the pin check.
 - A notice from a key that no contact pins stays off `seen-wraps`, so that a pin put right later finds it.
 - A share that came before from the same contact, with the same hash and its file in the folder, is in the folder already. That is no failure.
 - A repeated record id from that contact with a missing or different file stops the fetch. The words name the line of `seen-shares` to remove to take it again.
-- A 404 says that the host has no blob under that hash. It may have been taken back, or it died after 7 days. Ask the sender to share again.
+- A 404 from the private host can follow a deletion or expiry. A public 404 says nothing about retention.
 - A notice whose package was taken back keeps `receive` at exit 1 until the notice expires, as a stranger's notice does.
 - Anyone who holds the host's address can send notices to your delivery key. A stranger's notice is not recorded, so it cannot be put aside, and it counts at each run.
 - 1000 newer notices hide older ones until those expire.
@@ -151,7 +203,9 @@ The share or reply id comes from the sender by another way than the host. A fetc
 
 ### take-back
 
-Each line of `uploads` names the host that `send` was about to dial. `take-back` sends a delete only for a line of that hash that names the host on record. Each delete is signed with the key of its line. It shows what the host answered to each, then fetches the hash.
+For [a public store](#use-a-separate-store), pass the exact origin again. No change to the private host file is needed.
+
+The following rules cover the private host. Each delete uses its recorded upload key. The client shows each answer and then fetches by hash.
 
 - Only a 404 to that fetch ends it. Then the lines that got a request go from `uploads`, and no other line.
 - It says `taken back: the host answers 404 for <sha256>` only when every line of that hash that reads is gone. The exit is then 0.
@@ -173,7 +227,7 @@ Each line of `uploads` names the host that `send` was about to dial. `take-back`
 - Two lines are at the same host when that text is the same. `https://x` and `https://x:443` are two hosts to the client.
 - A new secret at the same name changes nothing for a line. A server with a new name does: change the end of its lines by hand.
 - When a line does not read, `take-back` says so, since it may hold a key. `list` names each such line.
-- A sixth field that is not `https://`, a name and an optional port does not read. Such a line is kept, and gets no request.
+- A private line ends with an HTTPS origin. A public line adds `store=` before its origin. An unreadable line stays and gets no request.
 - `list` shows an upload past its 7 days as over. A line that names a host stays until a take-back at that host gets a 404, or until you remove it.
 - A line of five fields stays until you add its host to it, or remove it. No 404 clears it.
 - If a host is gone for good, you may remove a line of `uploads` by hand. Its key is then lost, and nothing can take that package back from that host.
@@ -206,7 +260,7 @@ An earlier build does not read a line of six fields.
 - So going back loses no key. But that build cannot take such a package back.
 - For a hash with a line of six fields and a line of five, that build acts on the line of five alone. It can then print `taken back`, with a warning of a line that does not read.
 - To take such a package back, install this build again.
-- Or cut the sixth field of the line by hand, only while the host on record is that line's host. The earlier build asks the host on record, whatever the line said.
+- Only for a private upload, you can remove its sixth field while the correct host is on record. Never do this for a public upload.
 - A line that an earlier build then adds has five fields.
 
 ## A key with no passphrase
@@ -233,6 +287,8 @@ An earlier build does not read a line of six fields.
 - Do not run the printed `bean check-bundle` or `bean accept` line. Never pass `-key` to bean, and never run `bean share` or `bean reply`.
 - Never read the files of the client's folder. `list` shows what you may see.
 - The person makes each folder of the client, and runs `host` in it. Never copy, move, remove or edit a file of a client's folder.
+- Only pass `-store` when the person named that exact origin for this act. Never choose one from a notice, a saved line or history.
+- Tell the person that `receive -store` covers all pinned contacts there and still processes private notices.
 - Never tell the person which host to write on a line of `uploads`. Show the words of `take-back` as printed.
 - Never install or run another build of the client. The build before this one takes a line back at whatever host is on record.
 - Pass `-dir` only for a folder that the person named. The person may keep more than one folder, one for each host. Ask which, and guess none.
@@ -384,7 +440,7 @@ bean-deliver -dir <second folder> host
 - The second line copies the delivery key and its public half. The third copies the pins. With no contact yet, leave the third line out.
 - The fourth line stores the second host's address, at a prompt with no echo.
 - So the second folder holds the key and the pins, and nothing else of the first. It has no `uploads` and no lists of the first.
-- Each line of `uploads` that it writes names its own host. Name the folder with `-dir <second folder>` before each command.
+- The upload record follows the chosen folder, including public uploads. Name the folder with `-dir <second folder>` before each command.
 - A peer pins one delivery key, and one contact file serves both folders.
 - It is a second copy of the delivery key on the same machine. With `init -plain`, it is a second key file in clear.
 - That key opens no package. Whoever reads either folder can send, receive and take back as you.
@@ -445,7 +501,7 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 
 - A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` the second line holds the same text in clear.
 - The sealed line of `host` is `https://<name>[:port]/<secret>`.
-- The host of a line of `uploads` is the clear line of `host` at the time of the send: `https://<name>[:port]`. It holds no secret.
+- A private upload records the clear origin from `host`. A public upload records `store=https://<name>[:port]`. Neither includes a path.
 - The sealed line of a pin is `<name> <delivery key> <address> <time of the pin> <eight words>`.
 - After the passphrase the client reads only the sealed lines. It refuses a file whose clear line says another thing, or a pin under another name.
 - A line of `seen-wraps` goes at its expiration, or 8 days after it was added, whichever is first. `seen-shares` is never pruned.
@@ -506,13 +562,32 @@ A notice is three layers, built on NIP-44 by the client's own code.
 - `send` does no AUTH: the relay learns no key of the sender. Any `OK false` is a failure. An `OK true` that says `duplicate:` is not.
 - `receive` signs the challenge with the delivery key, then asks for kind 1059 by its own `p`, with a limit of 1000.
 
-**The notice** is the rumor's content, at most 512 printable ASCII characters, with exactly four members:
+**The notice** is the rumor's content, at most 512 printable ASCII characters. Version 0 has exactly four members.
 
 ```text
 {"v":0,"sha256":"<64 hex digits>","size":<bytes>,"share":"sha256:<64 hex digits>"}
 ```
 
-**The package** goes to `PUT /<secret>/upload` before the notice. The authorization is kind 24242, signed by a key made for that upload. Its tags are `t` `upload`, `x` the hash, an `expiration` 10 minutes ahead, and `server` the host's name alone. The request states its length. A reader fetches it with `GET /<secret>/<sha256>`, with no authorization. A take-back sends `DELETE /<secret>/<sha256>` with the same authorization, its `t` tag `delete`.
+**Version 1** adds exactly one member to the notice. Here are the writer's exact bytes for made-up identifiers, excluding the final line break.
+
+```json
+{"v":1,"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","size":4000,"share":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","store":"https://store.example"}
+```
+
+Readers allow JSON spaces and other member orders. Both versions require the exact member set and unique names.
+The size is 1 to 67108864 bytes. Digests use lower-case hex. Check the decoded [store origin](#use-a-separate-store) before matching it.
+The sender signs the enclosing seal. A valid seal identifies the delivery key that made the claim.
+The reader checks the downloaded bytes against the stated size and SHA-256. Bean checks the records inside separately.
+
+A named store takes `PUT /upload`, serves an unsigned `GET /<sha256>` and takes `DELETE /<sha256>` at the origin root.
+The upload and delete use the authorization below. The signed `server` tag names only the host, even for a non-default port.
+A successful upload answers 200. The client reads back the file by hash and compares every byte before sending the notice.
+It ignores any location in the upload response and follows no redirects.
+
+**The private host** takes `PUT /<secret>/upload`. A reader fetches `GET /<secret>/<sha256>` without authorization. A delete uses `DELETE /<secret>/<sha256>`.
+
+For both targets, a fresh upload key signs kind 24242 for that upload. Its tags are `t` with `upload`, `x` with the hash, `expiration` ten minutes ahead and `server` with the host name.
+The upload states its length. The same key signs a delete with `t` set to `delete`.
 
 ## Where it is stricter than a NIP
 
@@ -527,7 +602,7 @@ A notice is three layers, built on NIP-44 by the client's own code.
 
 ## The network
 
-- One transport for the relay and the blob store: `https` and `wss` only, TLS 1.2 or later, no proxy, and no redirect.
+- Both the relay and blob stores require TLS 1.2 or later. The client uses HTTPS and WSS with no proxies or redirects.
 - The certificates are the system's. `SSL_CERT_FILE` and `SSL_CERT_DIR` are cleared at the start. If your network needs a certificate of its own, add it to the system's store.
 - No proxy means that the host sees your own network address. To hide it, use a VPN of the whole system.
 - A message on the socket is at most 64 KiB, and an answer at most 1000 wraps. A blob is read to its stated size and one byte. The headers of an answer are at most 16 KiB.

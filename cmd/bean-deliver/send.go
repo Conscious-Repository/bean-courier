@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/nbd-wtf/go-nostr"
@@ -19,8 +20,17 @@ import (
 // before a line in uploads. After that line, every way that a send fails
 // either takes that upload back, or prints the take-back command (S17).
 func cmdSend(e *env, args []string) error {
+	var store address
+	// A contact may already be named "-store".
+	if len(args) != 3 || args[0] == "-store" && strings.Contains(args[1], "://") {
+		var err error
+		store, args, err = storeOption(args)
+		if err != nil {
+			return err
+		}
+	}
 	if len(args) != 3 {
-		return useErr("send <name> <package> <share or reply id>")
+		return useErr("send [-store <origin>] <name> <package> <share or reply id>")
 	}
 	name, file, share := args[0], args[1], args[2]
 	if !nameForm.MatchString(name) {
@@ -53,7 +63,7 @@ func cmdSend(e *env, args []string) error {
 		return err
 	}
 	sum := sha256.Sum256(body)
-	n := notice{sha256: hex.EncodeToString(sum[:]), size: int64(len(body)), share: share}
+	n := notice{sha256: hex.EncodeToString(sum[:]), size: int64(len(body)), share: share, store: store.base}
 	if err := e.needHost("sent"); err != nil {
 		return err
 	}
@@ -68,6 +78,9 @@ func cmdSend(e *env, args []string) error {
 	e.p.line("  %d bytes, SHA-256 %s", n.size, n.sha256)
 	e.p.line("  share or reply id %s", n.share)
 	e.p.line("  to the key pinned as %s, through %s", name, shown)
+	if n.store != "" {
+		e.p.line("  Anyone with the hash may fetch the sealed file from %s. Copies may last. Both peers need a reader that takes -store.", n.store)
+	}
 	sk, pk, err := e.openKey(e.passPrompt(shown))
 	if err != nil {
 		return err
@@ -98,13 +111,16 @@ func cmdSend(e *env, args []string) error {
 	if len(up) != 64 {
 		return errors.New("the random source failed. Nothing was sent")
 	}
-	// The line names the host that is about to be dialed, in clear: a
-	// take-back sends a delete only there (DECISIONS 24).
-	line := fmt.Sprintf("%s %s %s %s %d %s", n.sha256, n.share, name, up, now.Unix(), a.base)
+	relay := e.link(a)
+	l := relay
+	if n.store != "" {
+		l = e.link(store)
+	}
+	// Record the exact upload target, including whether it has a private path.
+	line := fmt.Sprintf("%s %s %s %s %d %s", n.sha256, n.share, name, up, now.Unix(), l.a.target())
 	if err := appendLine(e.path(uploadsFile), line); err != nil {
 		return fmt.Errorf("%s could not be written. Nothing was sent", e.path(uploadsFile))
 	}
-	l := e.link(a)
 	ctx := context.Background()
 	if st, err := l.upload(ctx, body, n.sha256, up, now); err != nil {
 		return e.failedUpload(ctx, l, n, line, st, err)
@@ -114,26 +130,36 @@ func cmdSend(e *env, args []string) error {
 	if err != nil || !bytes.Equal(back, body) {
 		return e.undo(ctx, l, n.sha256, line, "the host does not serve back the bytes that were sent. Nothing was sent to the relay")
 	}
-	if err := l.publish(ctx, w); err != nil {
+	if err := relay.publish(ctx, w); err != nil {
 		var u errUnknown
 		if errors.As(err, &u) {
-			return more{fmt.Errorf("the notice went out, and then: %s. Whether the relay holds it is not known", err), append([]string{
+			unknown := fmt.Errorf("the notice went out, and then: %s. Whether the relay holds it is not known", err)
+			if n.store != "" {
+				return e.keptPublic(l.a, n.sha256, unknown.Error())
+			}
+			return more{unknown, append([]string{
 				"The package is on the host, and the key of its upload stays in " + e.path(uploadsFile) + ".",
 				"If your contact gets nothing, this takes back " + eachUpload,
-			}, e.takeBackLine(n.sha256)...)}
+			}, e.takeBackLine(l.a, n.sha256)...)}
 		}
 		// S13
 		return e.undo(ctx, l, n.sha256, line, err.Error())
 	}
-	e.p.line("sent: %d bytes to %s, SHA-256 %s", n.size, a.shown(), n.sha256)
+	e.p.line("sent: %d bytes to %s, SHA-256 %s", n.size, l.a.shown(), n.sha256)
 	e.p.line("  the relay took a notice for the key pinned as %s", name)
 	// The 7 days are the rule that the host's operator states, and this
 	// client's own count: the host is not asked.
-	e.p.line("  by the host's stated rule of 7 days, it deletes the package about %s. The host was not asked.", stamp(now.Add(keep)))
+	if n.store == "" {
+		e.p.line("  by the host's stated rule of 7 days, it deletes the package about %s. The host was not asked.", stamp(now.Add(keep)))
+	}
 	e.p.line("  the notice expires at %s", stamp(time.Unix(exp, 0)))
-	e.p.line("  The key of this upload is kept in %s. This takes back %s", e.path(uploadsFile), eachUpload)
-	for _, l := range e.takeBackLine(n.sha256) {
-		e.p.line("  %s", l)
+	if n.store != "" {
+		e.p.line("  The key of this upload is kept in %s. To request deletion of all uploads of this hash at this store:", e.path(uploadsFile))
+	} else {
+		e.p.line("  The key of this upload is kept in %s. This takes back %s", e.path(uploadsFile), eachUpload)
+	}
+	for _, cmd := range e.takeBackLine(l.a, n.sha256) {
+		e.p.line("  %s", cmd)
 	}
 	e.p.line("  Tell %s the share or reply id by another way than the host.", name)
 	return nil
@@ -145,15 +171,14 @@ func cmdSend(e *env, args []string) error {
 const eachUpload = "each upload of that hash that names this host, an earlier send's too:"
 
 // failedUpload is S11. A request that never went out leaves nothing on
-// the host, so its line goes. Else the host is asked for the hash. Only a
-// 404 says that it holds nothing, and then the line goes. With any other
-// answer, or none, the line stays: it holds the only key that deletes.
+// the host, so its line goes. Only the private host's 404 can drop the
+// line after an attempt. A public store may still finish the upload.
 func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, st int, err error) error {
 	gone := func(why string) error {
 		if dropLine(e.path(uploadsFile), line) != nil {
 			return more{fmt.Errorf("the host did not take the package: %s. Nothing was sent", why), append([]string{
 				"Its line in " + e.path(uploadsFile) + " could not be removed. This tries to take back " + eachUpload,
-			}, e.takeBackLine(n.sha256)...)}
+			}, e.takeBackLine(l.a, n.sha256)...)}
 		}
 		return fmt.Errorf("the host did not take the package: %s. Nothing was sent", why)
 	}
@@ -163,22 +188,36 @@ func (e *env) failedUpload(ctx context.Context, l *link, n notice, line string, 
 	// Only the status is used: one byte and the one more of the cap are
 	// read, as in undo and take-back.
 	_, got, _ := l.fetch(ctx, n.sha256, 1)
+	if n.store != "" {
+		return e.keptPublic(l.a, n.sha256, fmt.Sprintf("the upload did not end well (%s). A fetch answered %s. Nothing was sent to the relay", err, answered(got)))
+	}
 	switch got {
 	case 404:
 		return gone(err.Error())
 	case 200:
 		return more{fmt.Errorf("the upload did not end well (%s), and the host serves %s, perhaps from an earlier upload. Nothing was sent to the relay", err, n.sha256), append([]string{
 			"The key of the upload stays in " + e.path(uploadsFile) + ". This takes back " + eachUpload,
-		}, e.takeBackLine(n.sha256)...)}
+		}, e.takeBackLine(l.a, n.sha256)...)}
 	}
 	return more{fmt.Errorf("the upload did not end well (%s), and the host answered %s to a fetch, so what it holds is not known. Nothing was sent to the relay", err, answered(got)), append([]string{
 		"The key of the upload stays in " + e.path(uploadsFile) + ". Once the host answers 200 or 404, this takes back " + eachUpload,
-	}, e.takeBackLine(n.sha256)...)}
+	}, e.takeBackLine(l.a, n.sha256)...)}
 }
 
-// undo takes back the one upload that send just made, with its own key
-// only (S12, S13). An earlier upload of the same file stays.
+// A public store may delete by hash across uploads. Keep the key even
+// after a 404 and leave that decision to the sender.
+func (e *env) keptPublic(a address, hash, why string) error {
+	return more{errors.New(why), append([]string{
+		"No delete was sent. The upload key stays in " + e.path(uploadsFile) + ".",
+		"Deleting by hash may affect other uploads at this store. To request deletion:",
+	}, e.takeBackLine(a, hash)...)}
+}
+
+// undo is automatic only for the private host (S12, S13).
 func (e *env) undo(ctx context.Context, l *link, hash, line, why string) error {
+	if l.a.secret == "" {
+		return e.keptPublic(l.a, hash, why)
+	}
 	key := fields(line)[3]
 	l.remove(ctx, hash, key, e.now())
 	// Only the status is used: one byte and the one more of the cap are
@@ -190,7 +229,7 @@ func (e *env) undo(ctx context.Context, l *link, hash, line, why string) error {
 	return more{errors.New(why), append([]string{
 		fmt.Sprintf("This upload was not taken back: the host answers %s for %s. The key of the upload stays in %s.", answered(st), hash, e.path(uploadsFile)),
 		"The host may also serve it for an earlier upload of the same file. This takes back " + eachUpload,
-	}, e.takeBackLine(hash)...)}
+	}, e.takeBackLine(l.a, hash)...)}
 }
 
 // answered names a status for a line.

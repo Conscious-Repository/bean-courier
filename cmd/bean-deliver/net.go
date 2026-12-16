@@ -123,7 +123,7 @@ func said(why string) string {
 	return "it said: " + why
 }
 
-// link is the one host on record (N6), with the one client.
+// link is the host on record or an explicitly chosen store.
 type link struct {
 	c *http.Client
 	a address
