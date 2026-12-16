@@ -368,6 +368,8 @@ GUARDS += [
      [('cmd/bean-deliver/receive.go', '\tcase st == 404:\n\t\tr.count[rGone]++', '\tcase false:\n\t\tr.count[rGone]++')]),
     ('C R27 no answer', 'TestRecordedFetch',
      [('cmd/bean-deliver/receive.go', '\tcase st == noAnswer || st == noRequest:\n', '\tcase false:\n')]),
+    ('C R26 no digest of a partial response', 'TestStoreSizes',
+     [('cmd/bean-deliver/receive.go', 'case int64(len(b)) > o.n.size:', 'case false:')]),
     ('C R26 the size', 'TestTake',
      [('cmd/bean-deliver/receive.go', 'if int64(len(b)) != o.n.size {', 'if false {')]),
     ('C R26 the hash', 'TestTake',

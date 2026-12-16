@@ -85,6 +85,8 @@ func TestTake(t *testing.T) {
 		want := rOtherBytes
 		if name == "fewer bytes than the size" {
 			want = rSize
+		} else if name == "more bytes than the size" {
+			want = rOversize
 		}
 		if r.got != 0 || r.count[want] != 1 {
 			t.Errorf("%s: got %d, counts %v", name, r.got, r.count)

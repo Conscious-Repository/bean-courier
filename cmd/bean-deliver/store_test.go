@@ -283,8 +283,11 @@ func TestStoreSizes(t *testing.T) {
 				ns[1].share = ns[0].share
 			}
 			if flip {
-				// The whole body fits under the cap and matches the digest.
-				ns[1].size = 5001
+				// A long claim lets us verify the full digest. A short one
+				// stops the read after the first excess byte.
+				if !sameID {
+					ns[1].size = 5001
+				}
 				ns[0], ns[1] = ns[1], ns[0]
 			}
 			for _, n := range ns {
@@ -313,8 +316,12 @@ func TestStoreSizes(t *testing.T) {
 					((present || !flip) && !strings.Contains(said, "matches the hash and has 5000 bytes")) {
 					t.Fatalf("wrong advice for inconsistent sizes: %s", said)
 				}
-				if !strings.Contains(said, "Ask for a corrected notice") || strings.Contains(said, "Retry with the same -store choice") {
-					t.Fatal("a size claim contradicted by the digest needs a corrected notice")
+				want := "Ask for a corrected notice"
+				if !present && flip && sameID {
+					want = "exceeded the 4000 bytes"
+				}
+				if !strings.Contains(said, want) || strings.Contains(said, "Retry with the same -store choice") {
+					t.Fatalf("expected size guidance %q", want)
 				}
 				if !present && !strings.Contains(said, "total size is unknown") {
 					t.Fatal("reported one size despite conflicting claims")

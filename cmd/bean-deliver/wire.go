@@ -135,6 +135,7 @@ const (
 	rStore                      // the store was not chosen for this run
 	rStoreFailed                // the chosen store did not serve the stated bytes
 	rSize                       // bytes matching the digest contradict the stated size
+	rOversize                   // only the stated size plus one byte was read
 	rGone                       // 404
 	rNoAnswer                   // no answer to the fetch
 	rHostRefused                // another code

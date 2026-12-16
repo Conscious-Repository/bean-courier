@@ -267,6 +267,11 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 	case err != nil:
 		r.count[rHostRefused]++
 		return
+	case int64(len(b)) > o.n.size:
+		// At the read cap we may have only a prefix, not a full file.
+		r.e.p.line("  The response from %s exceeded the %d bytes named by the key pinned as %s. The read stopped before checking the full digest.", l.a.shown(), o.n.size, p.name)
+		r.count[rOversize]++
+		return
 	}
 	sum := sha256.Sum256(b)
 	if hex.EncodeToString(sum[:]) != o.n.sha256 {
@@ -400,6 +405,7 @@ var classWords = []struct {
 	{rStore, "named a store you did not choose for this run. No fetch was made for those notices"},
 	{rStoreFailed, "the chosen store did not deliver the stated bytes. Retry with the same -store choice"},
 	{rSize, "the stated size disagrees with a file of the stated hash. Ask for a corrected notice"},
+	{rOversize, "the response exceeded the stated size. Check the size with the sender before retrying"},
 	{rGone, "the host has no blob under that hash. It may have been taken back, or its 7 days by the host's stated rule are over. The person asks the sender to share again"},
 	{rNoAnswer, "the host did not answer, and the next run tries again"},
 	{rHostRefused, "the host did not serve the blob, and the next run tries again"},
@@ -422,7 +428,7 @@ func (r *reading) end(total int, full bool) error {
 	if n == 0 {
 		return nil
 	}
-	if r.count[rStore]+r.count[rStoreFailed]+r.count[rSize] > 0 {
+	if r.count[rStore]+r.count[rStoreFailed]+r.count[rSize]+r.count[rOversize] > 0 {
 		e.p.line("  refused or not fetched:")
 	} else {
 		e.p.line("  refused or not fetched, and nothing of them is shown:")
