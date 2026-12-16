@@ -24,8 +24,9 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$(go env GOPATH)/bin/bean-d
 
 ## Quick start (two peers)
 
-**This build can pin both kinds of address.** `send` still takes only classical packages. It does not yet compare the package with the pin.
-Wait for C2 before sending to a hybrid address.
+This build takes classical and hybrid addresses and packages. The tag `cmd/bean-deliver/v0.2.0` takes only classical contacts and sends only classical packages.
+Its `receive` can still fetch a hybrid package if it can read all its pins. It cannot open the package.
+Both peers need the [hybrid build of bean](https://github.com/Conscious-Repository/bean/pull/120) and a delivery client with C2. The host needs no change.
 
 Run every command that asks for a passphrase, courier address, or identity words **yourself** in a terminal that no AI assistant reads.
 
@@ -37,6 +38,9 @@ Run every command that asks for a passphrase, courier address, or identity words
 4. **Export your contact file:** `bean-deliver me -address <your age1 address> -out me.contact`.
 5. **Exchange contact files and verify by voice:** Send `me.contact` to your peer in any message. In a voice call, read each other your eight `bean` identity words (`bean whoami`) and eight address words. Also compare the first 16 digits of your delivery key.
 6. **Pin your peer:** `bean-deliver contact add <name> <peer.contact>`, then type the eight identity words you heard in the call.
+
+Choose a name other than `peer` in any letter case. `bean accept` reserves that label.
+If you already pinned someone as `peer`, change `-label=peer` in the printed command. You can keep the pin.
 
 ### Send and receive a share
 
@@ -53,7 +57,11 @@ The same courier path carries a signed reply back. `bean-deliver` never opens a 
 2. **Recipient sends the reply:** `bean-deliver send <name> reply.bean <reply id>`. Send `<reply id>` to the original sender out of band.
 3. **Original sender fetches and accepts it:** Run `bean-deliver receive -out <folder>`, then run the printed `bean accept -key` command at your own terminal. Confirm the signer's identity words and reply id before typing `y`.
 
-`send` checks only that a file starts with an `age` X25519 header (`age-encryption.org/v1` and `-> X25519 `). The design and audit history are in entries 16 to 20 of [../../docs/DECISIONS.md](../../docs/DECISIONS.md).
+`send` reads up to 4 KiB of the `age` header. It requires one reader stanza, `X25519` for classical or `mlkem768x25519` for hybrid.
+After it opens the pin, `send` stops a classical package for a hybrid pin. Nothing reaches the host.
+In this refusal, the new address is hybrid and the old way is classical. Check the address words before you seal again.
+A classical pin allows either kind of package. A header names no reader, so you still need to check the address words by voice.
+See [decision 30](../../docs/DECISIONS.md) for what this check can tell you.
 
 ## Build notes
 
@@ -70,7 +78,7 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 | `host` | reads the host's address at a prompt with no echo, and stores it sealed. It writes over no host on record: to replace one, move the file `host` away under another name first | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
-| `send <name> <package> <share id>` | uploads the package, reads it back, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes, but not with a key of `init -plain` |
+| `send <name> <package> <share or reply id>` | uploads the package, reads it back, and sends one notice. It refuses a link, and a file that does not start as an age file sealed to an address does | yes, but not with a key of `init -plain` |
 | `receive -out <folder>` | fetches each new package of a pinned contact. The folder's name is letters, digits and `. _ / + @ -`, with no `-` first and no `..` part, since the printed command holds it. Or go into the folder, and name it as a dot | as `send` |
 | `take-back <sha256>` | deletes a package of your own from the host on record, with the key of each upload of it that names that host | as `send` |
 | `card publish -address <age1...>` | publishes a card: your delivery key and this address, signed, on each relay of `card-relays`. See [Peer cards](#peer-cards) | yes, with either kind of key |
@@ -91,11 +99,12 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 
 ### send
 
-Each refusal before the upload says that nothing was sent. Each comes before any prompt, but for the sealed lines of `host` and of the pin, which open only with the key.
+Each refusal before the upload says that nothing was sent. The host and pin checks need the delivery key to open their sealed lines.
 
 - Before the prompt, `send` checks the form of the key, `delivery.pub`, `host`, and the pin that it names. A damaged pin of another contact does not stop it.
 - `receive` and `contact add` check the form of each pin, so one damaged pin stops them until the person puts it right.
-- Before the prompt, `send` shows the file, its size and hash, the share id, the contact and the host.
+- Before the prompt, `send` shows the file, its size and hash, the share or reply id, the contact and the host.
+- The check against a hybrid pin uses the pin that opens with the delivery key. It comes before any upload record or network request.
 
 - The upload's own key goes into `uploads`, synced, before the upload. Its line names the host that `send` is about to dial.
 - That host says where the send went. It does not say that the upload arrived.
@@ -121,7 +130,7 @@ Each refusal before the upload says that nothing was sent. Each comes before any
 - It prints the count of each class of notice that ended with no package, and nothing of those notices. Then it exits 1.
 - A notice from a key that no contact pins stays off `seen-wraps`, so that a pin put right later finds it.
 - A share that came before from the same contact, with the same hash and its file in the folder, is in the folder already. That is no failure.
-- Any other share that came before from that contact is refused. The words name the line of `seen-shares` to remove to take it again.
+- A repeated record id from that contact with a missing or different file stops the fetch. The words name the line of `seen-shares` to remove to take it again.
 - A 404 says that the host has no blob under that hash. It may have been taken back, or it died after 7 days. Ask the sender to share again.
 - A notice whose package was taken back keeps `receive` at exit 1 until the notice expires, as a stranger's notice does.
 - Anyone who holds the host's address can send notices to your delivery key. A stranger's notice is not recorded, so it cannot be put aside, and it counts at each run.
@@ -137,6 +146,7 @@ bean check-bundle -key <your key file> -signer "<the contact's eight words>" -sh
 bean accept -key <your key file> -signer "<eight words>" -reply <the reply id from the sender> -label=<name> "<file>"
 ```
 
+The notice uses the same field for a share and a reply. The courier cannot tell which one the sealed package holds.
 The share or reply id comes from the sender by another way than the host. A fetched file is only bytes until bean checks it.
 
 ### take-back
@@ -244,6 +254,7 @@ A card is a Nostr event, kind 19944, with no tag, signed by the delivery key. An
 
 - Its content is exactly `{"v":0,"address":"age1..."}`, or exactly `{"v":0}` for an empty card. No space, no other member, and no other order.
 - The address uses lower case bech32. A classical address has prefix `age` and 32 bytes. A hybrid address has prefix `age1pq` and 1216 bytes.
+- A hybrid address starts with `age1pq1`. Decode with the bech32 checksum and a limit of 1959 characters in place of 90.
 - An older client treats a hybrid card as a form it cannot read. A card of either kind still has version 0.
 - `created_at` is the time of the signing, in whole seconds, from 1970 to 2106. `card publish` refuses a clock outside that range: its reader takes no other.
 - Kind 19944 is replaceable by NIP-01: a relay keeps the latest event of a key. With one timestamp, the lowest id stays.
@@ -427,9 +438,9 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 | `card-relays` | the relays of `card publish` and `card find`, one on each line. The person writes it, and no command does |
 | `host` | `https://<name>[:port]` in clear, then the whole address sealed |
 | `contacts/<name>` | `<delivery key> <address>` in clear, then the pin sealed |
-| `uploads` | a line for each upload: hash, share id, contact, the upload's key in clear, time, host. A line of a build before v0.1.2 has no host |
+| `uploads` | a line for each upload: hash, share or reply id, contact, the upload's key in clear, time, host. A line of a build before v0.1.2 has no host |
 | `seen-wraps` | a line for each wrap at an end: id, expiration, time added |
-| `seen-shares` | a line for each package written: contact, share id, hash, time |
+| `seen-shares` | a line for each package written: contact, record id from the notice, hash, time |
 | `lock` | held while a mutating command runs, so two runs do not race |
 
 - A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` the second line holds the same text in clear.

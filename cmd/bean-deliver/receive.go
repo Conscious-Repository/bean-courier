@@ -208,11 +208,11 @@ func (r *reading) seenShare(p pin, o opened) bool {
 	if s.hash == o.n.sha256 && r.sameBytes(f, o.n) {
 		r.already++
 		r.end1(o)
-		r.e.p.line("  %s is there already, from a share received at %s. Nothing was written.", f, stamp(time.Unix(s.at, 0)))
+		r.e.p.line("  %s is there already, from a package received at %s. Nothing was written.", f, stamp(time.Unix(s.at, 0)))
 		return true
 	}
 	r.count[rShareSeen]++
-	r.e.p.line("  a share seen before, from the key pinned as %s: it was received at %s as %s.bean.", p.name, stamp(time.Unix(s.at, 0)), s.hash)
+	r.e.p.line("  an id seen before from the key pinned as %s. The earlier package arrived at %s as %s.bean.", p.name, stamp(time.Unix(s.at, 0)), s.hash)
 	r.e.p.line("  To take it again, the person removes line %d of %s, and runs receive again.", s.n, r.e.path(seenShares))
 	return true
 }
@@ -278,7 +278,7 @@ func (r *reading) remember(o opened, p pin) {
 // check prints the check that the person runs.
 func (r *reading) check(f string, o opened, p pin) {
 	e := r.e
-	e.p.line("  The notice names a share whose id starts %s. That shows only what the key pinned as %s named.", o.n.share[7:19], p.name)
+	e.p.line("  The notice names a share or reply whose id starts %s. That shows only what the key pinned as %s named.", o.n.share[7:19], p.name)
 	e.p.line("  Run this at your own terminal. An assistant does not run it for you.")
 	e.p.line(`  bean check-bundle -key <your key file> -signer "%s" -share <the share id from the sender> "%s"`, p.words, f)
 	e.p.line("  If this package is a reply to a share of yours, run instead:")
@@ -351,7 +351,7 @@ var classWords = []struct {
 	{rNoOpen, "do not open with this delivery key"},
 	{rForged, "forged: the seal's signer is not the key that the notice names"},
 	{rStranger, "from a key that is not pinned, and the next run looks again"},
-	{rShareSeen, "a share seen before, as the lines above say"},
+	{rShareSeen, "an id seen before, as the lines above say"},
 	{rGone, "the host has no blob under that hash. It may have been taken back, or its 7 days by the host's stated rule are over. The person asks the sender to share again"},
 	{rNoAnswer, "the host did not answer, and the next run tries again"},
 	{rHostRefused, "the host did not serve the blob, and the next run tries again"},

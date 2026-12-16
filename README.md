@@ -19,6 +19,9 @@ Every other request gets 403. The state is plain files in one folder. The progra
 
 `bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers through any `bean-courier` host.
 
+The client on this branch takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
+The host and the card format stay the same. For hybrid addresses, check the [client version](cmd/bean-deliver/README.md#quick-start-two-peers) before you exchange contacts.
+
 Install `bean-deliver`. It needs Go 1.25 or later. Its tag `v0.1.1` builds with that Go. A later tag asks for Go 1.27.5, which Go downloads:
 
 ```bash
@@ -250,6 +253,8 @@ make nak
 ```
 
 `make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for the client in `cmd/bean-deliver`, a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
+
+Use `make cross` with the same tools and path to test delivery with the first trial. Add `BEAN=/absolute/path/to/bean` for a hybrid share and reply with synthetic records. The second test needs a hybrid build of bean.
 
 ## Not here
 

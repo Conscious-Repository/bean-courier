@@ -10,8 +10,10 @@ The open paths of this repository are in bean's roadmap: `docs/ROADMAP.md` of `C
 
 The loopback trial also used a second signer and a separate Blossom mirror. The public run used one publisher. The private exchange trial remains separate. The reader tag `cmd/bean-packs/v0.2.0` includes both `browse` and `find -keep`. It changes no delivery client or host.
 
-**Changing addresses (decision 34).** A card never moves a pin. Check standing permissions in bean separately. For hybrid sends, wait for C2 on both sides.
+**Changing addresses (decision 34).** A card never moves a pin. Check standing permissions in bean separately. Both peers need C2 to send hybrid packages.
+
+**Test a hybrid exchange (decision 35).** Run `make cross BEAN=/absolute/path/to/bean` with a hybrid build of bean. See the [test requirements](../README.md#check-the-code). Two test peers use a host on loopback. They exchange a sealed share and reply. The first peer checks the reply offline and stops before accepting it.
 
 | # | Bet | Plan | Why now |
 |---|---|---|---|
-| 1 | `bean-deliver` holds a reader address of either kind, and `send` takes a package sealed either way. | [The client takes hybrid addresses](plans/2026-12-14-hybrid-addresses.md) | bean 0.8.13 will make hybrid reader keys. C1 adds the addresses. C2 still needs to read hybrid packages and refuse a classical package for a hybrid pin. |
+| 1 | `bean-deliver` holds a reader address of either kind, and `send` takes a package sealed either way. | [The client takes hybrid addresses](plans/2026-12-14-hybrid-addresses.md) | bean 0.8.13 will make hybrid reader keys. C1 and C2 are in review. The client tag and any trial on a public relay stay with the owner. |

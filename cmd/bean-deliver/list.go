@@ -130,7 +130,7 @@ pub:
 		if last != u.at {
 			from = fmt.Sprintf(", counted from the latest upload of this hash %s, at %s", of, stamp(time.Unix(last, 0)))
 		}
-		e.p.line("  upload %s: share %s, to %s, %s, at %s. %s%s", u.hash, u.share, u.name, through, stamp(time.Unix(u.at, 0)), left(time.Unix(last, 0).Add(keep), now), from)
+		e.p.line("  upload %s: share or reply %s, to %s, %s, at %s. %s%s", u.hash, u.share, u.name, through, stamp(time.Unix(u.at, 0)), left(time.Unix(last, 0).Add(keep), now), from)
 	}
 
 	ls, err := e.readLines(seenShares, "Its lines are not shown")
@@ -146,15 +146,15 @@ pub:
 			at, ok = parseWhole(f[3])
 		}
 		if !ok || !nameForm.MatchString(f[0]) || !shareForm.MatchString(f[1]) || !hex64.MatchString(f[2]) {
-			fault("  share seen, line %d: does not read", i+1)
+			fault("  seen-shares, line %d: does not read", i+1)
 			continue
 		}
 		// The first 12 digits only, as receive shows them: the whole id
 		// for check-bundle comes from the sender, by another way.
-		e.p.line("  share seen, line %d: from %s, as %s.bean, at %s. Its id starts %s", i+1, f[0], f[2], stamp(time.Unix(at, 0)), f[1][7:19])
+		e.p.line("  package received, line %d: from %s, as %s.bean, at %s. The notice named an id starting %s", i+1, f[0], f[2], stamp(time.Unix(at, 0)), f[1][7:19])
 	}
 	if len(ls) > 0 {
-		e.p.line("  A share's id shows here as its first 12 digits. The person takes the whole id from the sender, by another way than the host.")
+		e.p.line("  The notice alone cannot prove what the package holds. The person takes the whole id from the sender, by another way than the host.")
 	}
 	// seen-wraps holds no line to show, but receive refuses it when it
 	// does not read.
@@ -245,8 +245,8 @@ The rules for an assistant:
   Try no folder again by yourself. Say in which folder the act failed, by the folder's name.
   The person can name one folder for one act: which contact goes through which host is their choice.
 
-This build can pin either kind of address. Send only classical packages to classical pins.
-It cannot send a hybrid package or check the package against the pin yet.
+Send takes a package for one classical or hybrid reader. A hybrid pin stops a classical package.
+The header cannot tell you which address the sender used. Check the address words by voice.
 
 The steps for one package:
 - For a share: the sender runs bean share -for <the peer's address> -out <file>.
