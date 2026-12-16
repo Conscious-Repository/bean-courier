@@ -16,7 +16,7 @@ Each peer chooses the store for that run. Anyone with the origin and digest may 
 ## When something fails
 
 - Repeated connection failures or `403` errors mean the operator may have rotated the secret address. Ask the operator for the current address, move `~/.bean-deliver/host` aside under another name, and run `bean-deliver host` again.
-- A `take-back` that reports `NOT taken back` leaves the upload key on record. Its words say what to do next.
+- If `take-back` reports partial success, check which lines remain. It may already have removed the keys for one target. Unresolved lines keep their keys.
 - Each upload records its destination. For a public upload, use `take-back -store` with that same origin. Keep your private host file as it is.
 - Read the operator's public statement before sending real health records. It lists who operates the host, what runs on it, and who terminates TLS.
 

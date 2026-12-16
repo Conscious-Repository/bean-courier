@@ -103,6 +103,17 @@ bean-deliver take-back -store https://store.example "$file_sha256"
 ```
 
 Use the sealed file hash from `send`. This command needs the client's delivery key and upload record. It works without the private host file.
+
+**Recover the location privately.** For public uploads, `list` shows the line number, contact and time. It omits the origin and file hash.
+If you lost your command, read fields 1 and 6 yourself in a private terminal. The file also holds upload keys.
+This example shows the line number, digest and public origin in the default folder. Keep the output private.
+
+```sh
+awk 'NF == 6 && $6 ~ /^store=https:\/\// {print NR, $1, substr($6, 7)}' "$HOME/.bean-deliver/uploads"
+```
+
+Check the destination before you act. Never remove the prefix or turn a public upload into a private line.
+
 Only matching public lines get a request. The client drops them after every delete answers 200 and a later fetch answers 404.
 Other answers keep the keys, even when a failed delete precedes a 404. A store can give a stale answer.
 Some stores delete all copies on the first request. Later requests may then answer 404 and leave all keys on record.
@@ -177,7 +188,8 @@ Each refusal before the upload says that nothing was sent. The host and pin chec
 - Before fetching, it counts waiting files by digest. If two sizes disagree for one digest, it omits the total size.
 - It writes each package as `<sha256>.bean`, over no file. Before the fetch it looks at that name.
 - A file there with the notice's bytes is an end, and nothing is fetched. `receive` prints the check for it, as for a package received.
-- A file there with other bytes is not an end. `receive` names it: move it away, and run `receive` again.
+- If the digest matches but the size differs, keep the file and receipt. Ask the sender for a corrected notice.
+- If the digest differs, preserve the other file elsewhere before retrying.
 - In a folder that takes no hard link, such as one on a FAT disk, it writes the file under its name at once. A stop half way can then leave a cut file, which bean refuses, and which the next run names.
 - It counts refused or waiting notices and exits 1 if any remain. An unapproved store appears only after the sender passes the pin check.
 - A notice from a key that no contact pins stays off `seen-wraps`, so that a pin put right later finds it.
@@ -417,7 +429,9 @@ You write this file in the client's folder with an editor. No relay is built int
 
 ## A second host
 
-A folder is one host, one set of pins, and one record of uploads. To use two hosts, keep two folders. You make the second folder yourself, at your own terminal. For a key with a passphrase:
+This section covers two private hosts and version 0 sends. A folder has one configured private host, one set of pins and one upload record.
+With [a separate store](#use-a-separate-store), the notice also names the store. That choice belongs to one run.
+To use two private hosts, keep two folders. You make the second folder yourself, at your own terminal. For a key with a passphrase:
 
 ```bash
 mkdir -m 700 <second folder>
@@ -446,16 +460,16 @@ bean-deliver -dir <second folder> host
 - That key opens no package. Whoever reads either folder can send, receive and take back as you.
 - A new delivery key, after a theft, means a new pin at each peer, and a new copy in each folder.
 - The other way copies no key: `bean-deliver init` in the second folder. Each peer then pins you twice, with a second contact file and the eight words again.
-- With the copy, both hosts see the same delivery key of a reader, and the same hash. Two operators who compare can tell that they carry one package for one reader.
+- For a private send through each folder with the copied key, both hosts see the same delivery key of a reader, and the same hash. Two operators who compare can tell that they carry one package for one reader.
 
-**Each act runs once in each folder.**
+**Each private act runs once in each folder.**
 
 - The sender runs `send` once in each folder, with the same file, contact and share id. Each host gets an upload with a key of its own, and each relay a notice of its own.
 - The reader runs `receive` once in each folder, into the same out folder. The second run finds the file, and fetches nothing.
 - When the first host is blocked, the run in its folder exits 1. The run in the second folder gets the package.
 - **Take back in each folder.** `taken back` speaks for the host of one folder. A blocked host keeps its line, and its folder says `NOT taken back`.
-- Which contact goes through which host is your choice, by folder. No package goes to a host that its folder does not name.
-- The notice names no host. Two people agree on their hosts as before: each has the address from the operator's own word. One shared host is enough.
+- For version 0, choose which contact goes through which private host by choosing the folder.
+- A version 0 notice names no host. Both people get the address from the operator. One shared host is enough.
 - A pin made later goes into both folders. Run `contact add` in each, and type the words in each. A folder that lacks a pin says so.
 - With a passphrase, you type it for each command in each folder. An assistant runs none of them then.
 
@@ -582,7 +596,7 @@ The reader checks the downloaded bytes against the stated size and SHA-256. Bean
 A named store takes `PUT /upload`, serves an unsigned `GET /<sha256>` and takes `DELETE /<sha256>` at the origin root.
 The upload and delete use the authorization below. The signed `server` tag names only the host, even for a non-default port.
 A successful upload answers 200. The client reads back the file by hash and compares every byte before sending the notice.
-It ignores any location in the upload response and follows no redirects.
+It ignores any location in the upload response and follows no redirects. Read-back shows availability then. It cannot prove a right to delete.
 
 **The private host** takes `PUT /<secret>/upload`. A reader fetches `GET /<secret>/<sha256>` without authorization. A delete uses `DELETE /<secret>/<sha256>`.
 

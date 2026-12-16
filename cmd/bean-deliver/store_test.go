@@ -166,8 +166,14 @@ func TestStoreRoundTrip(t *testing.T) {
 	if !bytes.Equal(sealedFile(t, file), sealedFile(t, filepath.Join(out, hash+".bean"))) || s.logged("GET "+hash) != 2 {
 		t.Fatal("expected one receipt of exactly the sealed file")
 	}
-	alice.refused("public store "+origin, nil, "take-back", hash)
-	alice.refused("public store "+origin, nil, "take-back", "-store", other.s.URL, hash)
+	mark = alice.len()
+	alice.must(nil, "list")
+	alice.refused("public store", nil, "take-back", hash)
+	alice.refused("public store", nil, "take-back", "-store", other.s.URL, hash)
+	if inventory := since(alice, mark); !strings.Contains(inventory, "public upload, line 1") ||
+		strings.Contains(inventory, origin) || strings.Contains(inventory, hash) {
+		t.Fatal("routine inventory or a wrong target disclosed a public upload")
+	}
 	if err := os.Remove(filepath.Join(alice.dir, hostFile)); err != nil {
 		t.Fatal(err)
 	}
@@ -236,57 +242,68 @@ func TestStoreMixed(t *testing.T) {
 }
 
 func TestStoreSizes(t *testing.T) {
-	for _, flip := range []bool{false, true} {
-		relay, s := newStandIn(t), publicStore(t)
-		alice, bob := storePeer(t, relay), storePeer(t, relay, s)
-		storePin(t, bob, alice, "alice")
-		sk, pk := openWith(t, alice)
-		_, to := openWith(t, bob)
-		now := time.Now()
-		body := sealedLike(5000)
-		hash := hashOf(body)
-		relay.blobs[hash], s.blobs[hash] = body, body
-		ns := []notice{
-			{sha256: hash, size: 5000, share: madeUpShare()},
-			{sha256: hash, size: 4000, share: madeUpShare(), store: s.s.URL},
-		}
-		if flip {
-			ns[0], ns[1] = ns[1], ns[0]
-		}
-		for _, n := range ns {
-			w, err := buildWrap(sk, pk, to, n, expiration(now), now)
-			if err != nil {
-				t.Fatal(err)
+	for _, sameID := range []bool{false, true} {
+		for _, flip := range []bool{false, true} {
+			relay, s := newStandIn(t), publicStore(t)
+			alice, bob := storePeer(t, relay), storePeer(t, relay, s)
+			storePin(t, bob, alice, "alice")
+			sk, pk := openWith(t, alice)
+			_, to := openWith(t, bob)
+			now := time.Now()
+			body := sealedLike(5000)
+			hash := hashOf(body)
+			relay.blobs[hash], s.blobs[hash] = body, body
+			ns := []notice{
+				{sha256: hash, size: 5000, share: madeUpShare()},
+				{sha256: hash, size: 4000, share: madeUpShare(), store: s.s.URL},
 			}
-			raw, err := w.MarshalJSON()
-			if err != nil {
-				t.Fatal(err)
+			if sameID {
+				ns[1].share = ns[0].share
 			}
-			relay.wraps = append(relay.wraps, raw)
-		}
-		// Check both orders with the file present, then on a fresh reader state.
-		for _, present := range []bool{true, false} {
-			out := t.TempDir()
-			if present {
-				if err := os.WriteFile(filepath.Join(out, hash+".bean"), body, 0600); err != nil {
+			if flip {
+				ns[0], ns[1] = ns[1], ns[0]
+			}
+			for _, n := range ns {
+				w, err := buildWrap(sk, pk, to, n, expiration(now), now)
+				if err != nil {
+					t.Fatal(err)
+				}
+				raw, err := w.MarshalJSON()
+				if err != nil {
+					t.Fatal(err)
+				}
+				relay.wraps = append(relay.wraps, raw)
+			}
+			// Check both orders with the file present, then on a fresh reader state.
+			for _, present := range []bool{true, false} {
+				out := t.TempDir()
+				if present {
+					if err := os.WriteFile(filepath.Join(out, hash+".bean"), body, 0600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				mark := bob.len()
+				bob.refused("1 of 2 notices", []string{testPass}, "receive", "-store", s.s.URL, "-out", out)
+				said := since(bob, mark)
+				if strings.Contains(said, "moves it away") || strings.Contains(said, "removes line") ||
+					((present || !flip) && !strings.Contains(said, "matches the hash and has 5000 bytes")) {
+					t.Fatalf("wrong advice for inconsistent sizes: %s", said)
+				}
+				if !present && !strings.Contains(said, "total size is unknown") {
+					t.Fatal("reported one size despite conflicting claims")
+				}
+				f := filepath.Join(bob.dir, seenWraps)
+				seen, err := os.ReadFile(f)
+				if err != nil || bytes.Count(seen, []byte("\n")) != 1 {
+					t.Fatal("matching digest must not override a different size")
+				}
+				if err := os.Remove(f); err != nil {
 					t.Fatal(err)
 				}
 			}
-			mark := bob.len()
-			bob.refused("1 of 2 notices", []string{testPass}, "receive", "-store", s.s.URL, "-out", out)
-			if !present && !strings.Contains(since(bob, mark), "total size is unknown") {
-				t.Fatal("reported one size despite conflicting claims")
-			}
-			f := filepath.Join(bob.dir, seenWraps)
-			seen, err := os.ReadFile(f)
-			if err != nil || bytes.Count(seen, []byte("\n")) != 1 {
-				t.Fatal("matching digest must not override a different size")
-			}
-			if err := os.Remove(f); err != nil {
-				t.Fatal(err)
-			}
 		}
 	}
+
 }
 
 // A public DELETE may affect every copy of a hash. A failed second
@@ -418,5 +435,47 @@ func TestStoreLimit(t *testing.T) {
 	}
 	if err := appendLine(path, ""); err != errTooLong {
 		t.Fatal("allowed an unreadable uploads file")
+	}
+	relay := newStandIn(t)
+	p := sender(t, relay)
+	if err := os.Rename(path, filepath.Join(p.dir, uploadsFile)); err != nil {
+		t.Fatal(err)
+	}
+	file, _ := pkgFile(t, 4096)
+	p.refused("would exceed 16 MiB", []string{testPass}, "send", "-store", relay.s.URL, "peer", file, madeUpShare())
+	if relay.logged("") != 0 {
+		t.Fatal("request before upload key could fit")
+	}
+	// The upload cap must never silently suppress a receipt. Existing
+	// receipt logs crossing the limit stop the next run before it dials.
+	seen := filepath.Join(p.dir, seenShares)
+	if err := os.Rename(filepath.Join(p.dir, uploadsFile), seen); err != nil {
+		t.Fatal(err)
+	}
+	if err := appendLine(seen, "peer "+madeUpShare()+" "+goodHash+" 1788000000"); err != nil {
+		t.Fatal("lost receipt at the upload limit")
+	}
+	p.refused("past 16 MiB", nil, "receive", "-out", t.TempDir())
+}
+
+func TestStoreFileLength(t *testing.T) {
+	body := []byte("verified")
+	f := packagePath(t, body)
+	if hashFile(f, int64(len(body)-1)) != "" || hashFile(f, int64(len(body)+1)) != "" {
+		t.Fatal("accepted a changed length")
+	}
+	// A sparse file of maxBlob+1 zero bytes. Even the correct digest
+	// must never make it count as a local package.
+	if err := os.Truncate(f, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(f, maxBlob+1); err != nil {
+		t.Fatal(err)
+	}
+	r := newReading(t, t.TempDir())
+	r.verified = map[string]int64{}
+	n := notice{sha256: "91990977345985aaf03af1358f4f989d7eaf985b58529efb72f613c588f6599a", size: 1}
+	if r.localFile(f, opened{n: n}, pin{}, nil) {
+		t.Fatal("checked an oversized file")
 	}
 }

@@ -163,8 +163,8 @@ func (e *env) stays(there, none []upload, public bool) []string {
 	edit := len(none) > 0
 	for _, u := range there {
 		ref := fmt.Sprintf("line %d", u.n)
-		if origin, ok := strings.CutPrefix(u.host, storePrefix); ok {
-			out = append(out, fmt.Sprintf("%s names the public store %s. No delete was sent for it, and its key stays. Check the store before running take-back with -store.", ref, origin))
+		if strings.HasPrefix(u.host, storePrefix) {
+			out = append(out, fmt.Sprintf("%s names a public store. No delete was sent for it, and its key stays. The person checks field 6 before running take-back with -store.", ref))
 			continue
 		}
 		if public {

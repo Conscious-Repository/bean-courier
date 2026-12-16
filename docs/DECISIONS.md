@@ -665,6 +665,8 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Check approval before recording a duplicate. Compare local files by digest and size. Conflicting sizes leave the total unknown.
    - The public root and private path may share a name. Prefix the public origin in `uploads` with `store=`. Older readers preserve these lines as unreadable.
    - Keep the upload key readable under the list limit. Public deletion works after removal of the relay file.
-   - An automatic public delete could withdraw a prior upload. Keep that decision with the sender. A stale 404 alone must never cost a public key for deletion.
+   - The store and digest together let anyone fetch a public upload. Routine inventory omits both on those lines. The person can still recover them privately.
+   - A contradictory size cannot invalidate a verified file. Keep the matching file and its receipt. Ask the sender to correct the claim.
+   - An automatic public delete could withdraw a prior upload. Keep that decision with the sender. A stale 404 alone must never cost the sender the deletion key.
    - Require a 200 for every public delete and then a 404 for the fetch before removing those lines. This gives no proof of erasure.
    - A v0.3.0 reader remembers a version 1 wrap as malformed. Upgrade both sides first. A missed delivery needs a fresh wrap.

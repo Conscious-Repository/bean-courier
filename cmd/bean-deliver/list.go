@@ -122,8 +122,9 @@ pub:
 		latest[place(u)] = max(latest[place(u)], u.at)
 	}
 	for _, u := range ups {
-		if origin, ok := strings.CutPrefix(u.host, storePrefix); ok {
-			e.p.line("  upload %s: share or reply %s, to %s, at public store %s, at %s. Retention unknown.", u.hash, u.share, u.name, origin, stamp(time.Unix(u.at, 0)))
+		// Routine inventory must not hand out a working download address.
+		if strings.HasPrefix(u.host, storePrefix) {
+			e.p.line("  public upload, line %d: to %s, at %s. Retention unknown. For the hash and store, the person checks fields 1 and 6 of uploads.", u.n, u.name, stamp(time.Unix(u.at, 0)))
 			continue
 		}
 		through, of := "through "+u.host+"/…", "at this host"

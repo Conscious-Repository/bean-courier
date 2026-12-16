@@ -119,6 +119,9 @@ func cmdSend(e *env, args []string) error {
 	// Record the exact upload target, including whether it has a private path.
 	line := fmt.Sprintf("%s %s %s %s %d %s", n.sha256, n.share, name, up, now.Unix(), l.a.target())
 	if err := appendLine(e.path(uploadsFile), line); err != nil {
+		if errors.Is(err, errTooLong) {
+			return fmt.Errorf("%s would exceed 16 MiB. Preserve the upload keys before making room. Nothing was sent", e.path(uploadsFile))
+		}
 		return fmt.Errorf("%s could not be written. Nothing was sent", e.path(uploadsFile))
 	}
 	ctx := context.Background()
