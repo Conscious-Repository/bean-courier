@@ -105,6 +105,8 @@ bean-deliver take-back -store https://store.example "$file_sha256"
 Use the sealed file hash from `send`. This command needs the client's delivery key and upload record. It works without the private host file.
 
 **Recover the location privately.** For public uploads, `list` shows the line number, contact and time. It omits the origin and file hash.
+While the public line remains, this folder's inventory shortens matching digests in other uploads and receipts too.
+Keep the inventory private. Other folders, older versions and records after removal of the public line can still show full hashes.
 If you lost your command, read fields 1 and 6 yourself in a private terminal. The file also holds upload keys.
 This example shows the line number, digest and public origin in the default folder. Keep the output private.
 
@@ -151,9 +153,9 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 | `help` | prints the rules for an assistant | no |
 
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it. After the command it is refused.
-- A passphrase, the address and the words come from the terminal only. No flag, variable or file gives one.
+- Enter passphrases, private host addresses and identity words only at their terminal prompts. The public store origin goes on the command line.
 - Exit 0: done. Exit 1: failed or refused. Exit 2: an error of use.
-- Each line at the left margin starts with a fixed word: `made`, `host`, `wrote`, `contact`, `pinned`, `to send`, `sent`, `receive`, `received`, `taken back` or `list`.
+- Each line at the left margin starts with a fixed word: `made`, `host`, `wrote`, `contact`, `pinned`, `to send`, `sent`, `receive`, `received`, `take-back`, `taken back` or `list`.
 - A card command adds `card publish`, `card find`, `signed`, `asking`, `OK`, `NOT published`, `not known`, `failed`, `not checked` and `left out`.
 - A refusal starts with the name of the command, as some other lines do. The exit code tells a refusal apart: 1 or 2.
 - A line that starts with two spaces belongs to the line above it. `help` and the usage words are plain text.
@@ -302,7 +304,7 @@ An earlier build does not read a line of six fields.
 - Only pass `-store` when the person named that exact origin for this act. Never choose one from a notice, a saved line or history.
 - Tell the person that `receive -store` covers all pinned contacts there and still processes private notices.
 - Never tell the person which host to write on a line of `uploads`. Show the words of `take-back` as printed.
-- Never install or run another build of the client. The build before this one takes a line back at whatever host is on record.
+- Never install or run another build of the client. Releases before v0.1.2 use the current host even for uploads sent elsewhere.
 - Pass `-dir` only for a folder that the person named. The person may keep more than one folder, one for each host. Ask which, and guess none.
 - When the person named two folders, run the act once in each, and show each outcome as printed.
 - Try no folder again by yourself. Say in which folder the act failed, by the folder's name.
@@ -601,7 +603,9 @@ It ignores any location in the upload response and follows no redirects. Read-ba
 **The private host** takes `PUT /<secret>/upload`. A reader fetches `GET /<secret>/<sha256>` without authorization. A delete uses `DELETE /<secret>/<sha256>`.
 
 For both targets, a fresh upload key signs kind 24242 for that upload. Its tags are `t` with `upload`, `x` with the hash, `expiration` ten minutes ahead and `server` with the host name.
-The upload states its length. The same key signs a delete with `t` set to `delete`.
+The upload states its length and uses `Content-Type: application/octet-stream`. The same key signs a delete with `t` set to `delete`.
+Set the event's `content` to the verb, either `upload` or `delete`.
+Send `Authorization: Nostr <base64>`, where the value uses standard padded base64 of the signed event JSON.
 
 ## Where it is stricter than a NIP
 

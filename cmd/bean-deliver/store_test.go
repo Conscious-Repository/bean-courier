@@ -400,10 +400,16 @@ func TestStoreSameOrigin(t *testing.T) {
 		p := sender(t, s)
 		privateKey := onRecord(t, p, goodHash, s.s.URL, time.Now())
 		publicKey := onRecord(t, p, goodHash, "store="+s.s.URL, time.Now())
+		if err := appendLine(filepath.Join(p.dir, seenShares), "peer "+madeUpShare()+" "+goodHash+" 1788000000"); err != nil {
+			t.Fatal(err)
+		}
 		mark := p.len()
 		p.must(nil, "list")
 		if said := since(p, mark); !strings.Contains(said, "Retention unknown") || strings.Count(said, "7 days") != 1 {
 			t.Fatal("mixed up retention at two targets")
+		}
+		if strings.Contains(since(p, mark), goodHash) {
+			t.Fatal("another upload or receipt disclosed the public digest")
 		}
 		key, want, args := privateKey, "public store", []string{"take-back", goodHash}
 		if public {

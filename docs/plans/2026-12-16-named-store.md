@@ -1,5 +1,12 @@
 # Name a store inside a delivery notice
 
+- **Date:** 2026-12-16
+- **Project:** bean-courier
+- **Agent:** codex
+- **Model:** gpt-6.3-astra
+- **Effort:** high
+- **Owns:** S1: cmd/bean-deliver/, tools/guards.py, docs/, README.md
+
 Build 2 of [bean decision 376](https://github.com/Conscious-Repository/bean/blob/f46eaaba8b882439479bba0097db529243482fb5/docs/DECISIONS.md).
 Base commit `d9371ba9` uses one private host for both the encrypted notice and the sealed file.
 A peer who can read the notice still needs the right store to get the file.
@@ -28,6 +35,12 @@ Leave older lines alone. See [recovery and version changes](../../cmd/bean-deliv
 
 A failed public send must never withdraw an earlier copy by itself. A public delete needs the sender's explicit command.
 Retain upload keys after an uncertain result. Even a store that reports success may retain the bytes.
+
+## Phases
+
+| Phase | What | Automated checks | Manual checks | Status |
+| --- | --- | --- | --- | --- |
+| S1 | Both ends of version 1 and the upload record in one branch | `make check`, `make guards`, `make cross` and CI | Check older-reader recovery and the public wire example | In review |
 
 ## Evidence
 

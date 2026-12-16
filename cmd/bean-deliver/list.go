@@ -118,8 +118,21 @@ pub:
 	// host that it names. The lines of a hash that name no host count
 	// together, and apart from each line that names one (DECISIONS 24).
 	latest := map[string]int64{}
+	public := map[string]bool{}
 	for _, u := range ups {
+		if _, named := strings.CutPrefix(u.host, storePrefix); named {
+			public[u.hash] = true
+			continue
+		}
 		latest[place(u)] = max(latest[place(u)], u.at)
+	}
+	// A private upload or receipt can name the very same bytes. Never
+	// reassemble a public download address across lines of this list.
+	display := func(id string) string {
+		if public[strings.TrimPrefix(id, "sha256:")] {
+			return id[:12] + "…"
+		}
+		return id
 	}
 	for _, u := range ups {
 		// Routine inventory must not hand out a working download address.
@@ -135,7 +148,7 @@ pub:
 		if last != u.at {
 			from = fmt.Sprintf(", counted from the latest upload of this hash %s, at %s", of, stamp(time.Unix(last, 0)))
 		}
-		e.p.line("  upload %s: share or reply %s, to %s, %s, at %s. %s%s", u.hash, u.share, u.name, through, stamp(time.Unix(u.at, 0)), left(time.Unix(last, 0).Add(keep), now), from)
+		e.p.line("  upload %s: share or reply %s, to %s, %s, at %s. %s%s", display(u.hash), display(u.share), u.name, through, stamp(time.Unix(u.at, 0)), left(time.Unix(last, 0).Add(keep), now), from)
 	}
 
 	ls, err := e.readLines(seenShares, "Its lines are not shown")
@@ -156,7 +169,7 @@ pub:
 		}
 		// The first 12 digits only, as receive shows them: the whole id
 		// for check-bundle comes from the sender, by another way.
-		e.p.line("  package received, line %d: from %s, as %s.bean, at %s. The notice named an id starting %s", i+1, f[0], f[2], stamp(time.Unix(at, 0)), f[1][7:19])
+		e.p.line("  package received, line %d: from %s, as %s.bean, at %s. The notice named an id starting %s", i+1, f[0], display(f[2]), stamp(time.Unix(at, 0)), f[1][7:19])
 	}
 	if len(ls) > 0 {
 		e.p.line("  The notice alone cannot prove what the package holds. The person takes the whole id from the sender, by another way than the host.")
