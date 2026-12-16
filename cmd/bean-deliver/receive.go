@@ -254,9 +254,9 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 	}
 	b, st, err := l.fetch(ctx, o.n.sha256, o.n.size)
 	switch {
-	case st == 404 && o.n.store != "":
-		r.e.p.line("  %s answered 404 for the file named by the key pinned as %s.", l.a.base, p.name)
-		r.count[rStore404]++
+	case err != nil && o.n.store != "":
+		r.e.p.line("  %s answered %s for the file named by the key pinned as %s.", l.a.base, answered(st), p.name)
+		r.count[rStoreFailed]++
 		return
 	case st == 404:
 		r.count[rGone]++
@@ -270,6 +270,11 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 	}
 	sum := sha256.Sum256(b)
 	if int64(len(b)) != o.n.size || hex.EncodeToString(sum[:]) != o.n.sha256 {
+		if l.a.secret == "" {
+			r.e.p.line("  %s served other bytes than the key pinned as %s named.", l.a.base, p.name)
+			r.count[rStoreFailed]++
+			return
+		}
 		r.count[rOtherBytes]++
 		return
 	}
@@ -388,7 +393,7 @@ var classWords = []struct {
 	{rStranger, "from a key that is not pinned, and the next run looks again"},
 	{rShareSeen, "an id seen before, as the lines above say"},
 	{rStore, "named a store you did not choose for this run. No fetch was made for those notices"},
-	{rStore404, "the chosen store answered 404. You can try again with the same store"},
+	{rStoreFailed, "the chosen store did not deliver the stated bytes. Retry with the same -store choice"},
 	{rSize, "the stated size disagrees with a file of the stated hash. Ask for a corrected notice"},
 	{rGone, "the host has no blob under that hash. It may have been taken back, or its 7 days by the host's stated rule are over. The person asks the sender to share again"},
 	{rNoAnswer, "the host did not answer, and the next run tries again"},
@@ -412,7 +417,7 @@ func (r *reading) end(total int, full bool) error {
 	if n == 0 {
 		return nil
 	}
-	if r.count[rStore]+r.count[rStore404]+r.count[rSize] > 0 {
+	if r.count[rStore]+r.count[rStoreFailed]+r.count[rSize] > 0 {
 		e.p.line("  refused or not fetched:")
 	} else {
 		e.p.line("  refused or not fetched, and nothing of them is shown:")

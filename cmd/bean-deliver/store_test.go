@@ -187,6 +187,14 @@ func TestStoreRoundTrip(t *testing.T) {
 // matching notices, and never substitutes for the private path.
 func TestStoreMixed(t *testing.T) {
 	relay, a, b := newStandIn(t), publicStore(t), publicStore(t)
+	var unavailable atomic.Bool
+	b.hook["GET"] = func(w http.ResponseWriter, r *http.Request) bool {
+		if unavailable.Load() {
+			w.WriteHeader(503)
+			return true
+		}
+		return false
+	}
 	alice, bob, carol := storePeer(t, relay, a), storePeer(t, relay, a, b), storePeer(t, relay, b)
 	storePin(t, alice, bob, "bob")
 	storePin(t, carol, bob, "bob")
@@ -228,15 +236,22 @@ func TestStoreMixed(t *testing.T) {
 		b.blobs[second] = body
 		b.mu.Unlock()
 	}
+	unavailable.Store(true)
+	mark = bob.len()
+	bob.refused(b.s.URL+" answered 503", pass, "receive", "-store", b.s.URL, "-out", out)
+	if !strings.Contains(since(bob, mark), "Retry with the same -store choice") {
+		t.Fatal("a plain receive cannot retry a named store")
+	}
+	unavailable.Store(false)
 	set(sealedLike(5001))
-	bob.refused("other bytes", pass, "receive", "-store", b.s.URL, "-out", out)
+	bob.refused(b.s.URL+" served other bytes", pass, "receive", "-store", b.s.URL, "-out", out)
 	if _, err := os.Stat(filepath.Join(out, second+".bean")); !os.IsNotExist(err) {
 		t.Fatal("kept the wrong bytes")
 	}
 	set(sealedFile(t, g))
 	bob.refused("pinned as alice names", pass, "receive", "-store", b.s.URL, "-out", out)
 	bob.must(pass, "receive", "-store", a.s.URL, "-out", out)
-	if b.logged("GET "+second) != 4 || a.logged("GET "+hash) != 1 || !bytes.Equal(sealedFile(t, filepath.Join(out, second+".bean")), sealedFile(t, g)) {
+	if b.logged("GET "+second) != 5 || a.logged("GET "+hash) != 1 || !bytes.Equal(sealedFile(t, filepath.Join(out, second+".bean")), sealedFile(t, g)) {
 		t.Fatal("retry or deduplication failed")
 	}
 }
@@ -379,7 +394,7 @@ func TestStoreDelete(t *testing.T) {
 	for i, st := range []string{"404", "200", "403"} {
 		step.Store(int32(i))
 		mark := p.len()
-		p.refused("a fetch from "+s.s.URL+" answered "+st, []string{testPass}, args...)
+		p.refused("Deletion unconfirmed: a fetch from "+s.s.URL+" answered "+st, []string{testPass}, args...)
 		if !strings.Contains(since(p, mark), "take-back -store "+s.s.URL+" "+goodHash) {
 			t.Fatal("missing public retry command")
 		}

@@ -322,7 +322,7 @@ func cmdTakeBack(e *env, args []string) error {
 	_, st, ferr := l.fetch(ctx, hash, 1)
 	switch {
 	case public && (!deleted || st != 404):
-		head := fmt.Errorf("NOT taken back: a fetch from %s answered %s for %s", a.base, answered(st), hash)
+		head := fmt.Errorf("Deletion unconfirmed: a fetch from %s answered %s for %s", a.base, answered(st), hash)
 		return more{head, concat(answers, []string{
 			"The upload keys stay in " + e.path(uploadsFile) + ". To try again:",
 		}, e.takeBackLine(a, hash), e.stays(there, none, public), e.badLines(bad))}

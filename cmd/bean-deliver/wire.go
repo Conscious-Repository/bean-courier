@@ -133,7 +133,7 @@ const (
 	rStranger                   // the seal's key is pinned by no contact
 	rShareSeen                  // the contact and the share id are on seen-shares
 	rStore                      // the store was not chosen for this run
-	rStore404                   // a public store answered 404
+	rStoreFailed                // the chosen store did not serve the stated bytes
 	rSize                       // verified local bytes contradict the stated size
 	rGone                       // 404
 	rNoAnswer                   // no answer to the fetch

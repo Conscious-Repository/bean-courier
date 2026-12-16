@@ -117,7 +117,7 @@ awk 'NF == 6 && $6 ~ /^store=https:\/\// {print NR, $1, substr($6, 7)}' "$HOME/.
 Check the destination before you act. Never remove the prefix or turn a public upload into a private line.
 
 Only matching public lines get a request. The client drops them after every delete answers 200 and a later fetch answers 404.
-Other answers keep the keys, even when a failed delete precedes a 404. A store can give a stale answer.
+Other answers keep the keys and report `Deletion unconfirmed`. Even a 404 after a failed delete can be stale.
 Some stores delete all copies on the first request. Later requests may then answer 404 and leave all keys on record.
 Keep those keys if you may need them again. Only the person can decide to remove such a line permanently.
 These statuses cannot prove erasure. Once the keys are gone you cannot retry with them.
