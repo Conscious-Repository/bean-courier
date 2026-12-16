@@ -26,7 +26,7 @@ import (
 func sealedLike(n int) []byte {
 	share := make([]byte, 32)
 	rand.Read(share)
-	head := []byte(ageHeader + x25519 + base64.RawStdEncoding.EncodeToString(share) + "\n")
+	head := []byte(ageHeader + x25519 + base64.RawStdEncoding.EncodeToString(share) + "\nYQ\n--- bWFj\n")
 	b := make([]byte, n)
 	copy(b, head)
 	rand.Read(b[len(head):])
@@ -39,7 +39,7 @@ func TestSendRefusesWhatIsNotSealed(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
@@ -61,7 +61,7 @@ func TestSendRefusesWhatIsNotSealed(t *testing.T) {
 		{link, link + " is not a file: a folder, a link or a device is refused. Name the file itself. Nothing was sent"},
 		{dir, dir + " is not a file: a folder, a link or a device is refused. Name the file itself. Nothing was sent"},
 		{text, text + " is not a sealed package: it does not start as an age file does. Nothing was sent"},
-		{scrypt, scrypt + " is not sealed to an address: it may be a key file with a passphrase, or a package sealed with words. Nothing was sent"},
+		{scrypt, scrypt + " needs an age header with one classical or hybrid reader. Check for a key file, a package sealed with words or several readers. Nothing was sent"},
 	} {
 		asked := len(p.asked)
 		p.ends(2, c.want, nil, "send", "peer", c.file, share)
@@ -86,7 +86,7 @@ func TestNameEscape(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"https://delivery.example.org/" + madeUpSecret, testPass}, "host")
@@ -154,7 +154,7 @@ func TestReadBack(t *testing.T) {
 	p.must([]string{testPass, testPass}, "init")
 	p.must([]string{s.URL + "/" + madeUpSecret, testPass}, "host")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
@@ -219,7 +219,7 @@ func TestRelayRefuses(t *testing.T) {
 	p.must([]string{testPass, testPass}, "init")
 	p.must([]string{s.URL + "/" + madeUpSecret, testPass}, "host")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
@@ -234,12 +234,16 @@ func TestRelayRefuses(t *testing.T) {
 // sender is a made-up person with a key, the stand-in as host, and one
 // peer pinned as "peer".
 func sender(t *testing.T, si *standIn) *person {
+	return senderTo(t, si, vectorAddr)
+}
+
+func senderTo(t *testing.T, si *standIn, addr string) *person {
 	p := newPerson(t)
 	p.roots = si.roots()
 	p.must([]string{testPass, testPass}, "init")
 	p.must([]string{si.address(), testPass}, "host")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: addr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
@@ -280,9 +284,9 @@ func TestSendBeforeThePrompt(t *testing.T) {
 	}{
 		{1, "send: no contact is pinned as nobody, written so. bean-deliver list shows the names that are. Nothing was sent", []string{"nobody", f, share}},
 		{1, "send: no contact is pinned as Peer, written so.", []string{"Peer", f, share}},
-		{2, "send: a share id is sha256: and 64 hex digits in lower case, as bean prints it after share record. Nothing was sent", []string{"peer", f, "sha256:" + strings.ToUpper(goodHash)}},
-		{2, "send: a share id is sha256:", []string{"peer", f, "sha256:" + goodHash[:63]}},
-		{2, "send: a share id is sha256:", []string{"peer", f, goodHash}},
+		{2, "send: a share or reply id is sha256: and 64 hex digits in lower case, as bean prints it after share record or reply record. Nothing was sent", []string{"peer", f, "sha256:" + strings.ToUpper(goodHash)}},
+		{2, "send: a share or reply id is sha256:", []string{"peer", f, "sha256:" + goodHash[:63]}},
+		{2, "send: a share or reply id is sha256:", []string{"peer", f, goodHash}},
 		{2, "send: " + empty + " is empty, or larger than 64 MiB, the most that the host takes. Nothing was sent", []string{"peer", empty, share}},
 		{2, "send: " + big + " is empty, or larger than 64 MiB", []string{"peer", big, share}},
 	} {
@@ -302,7 +306,7 @@ func TestSendBeforeThePrompt(t *testing.T) {
 	// sends nothing.
 	asked := len(p.asked)
 	p.refused("send: the passphrase does not open the delivery key. Nothing was sent", []string{"a wrong passphrase"}, "send", "peer", f, share)
-	if said := p.out.String()[:p.atAsk[asked]]; !strings.Contains(said, "to send: "+f+"\n") || !strings.Contains(said, "  share id "+share+"\n") || !strings.Contains(said, "  to the key pinned as peer, through "+si.s.URL+"/…\n") {
+	if said := p.out.String()[:p.atAsk[asked]]; !strings.Contains(said, "to send: "+f+"\n") || !strings.Contains(said, "  share or reply id "+share+"\n") || !strings.Contains(said, "  to the key pinned as peer, through "+si.s.URL+"/…\n") {
 		t.Fatalf("the lines before the prompt:\n%s", said)
 	}
 	if uploadsOf(p) != "" || len(si.log) != 0 {
@@ -316,12 +320,12 @@ func TestPinCase(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	contact := filepath.Join(p.dir, "peer.contact")
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "bob", contact)
 	_, other := testKey()
-	c = contactFile{delivery: other, address: "age1madeup"}
+	c = contactFile{delivery: other, address: vectorAddr}
 	os.WriteFile(contact, append(c.bytes(), '\n'), 0o600)
 	p.refused("the name Bob is taken: "+filepath.Join(p.dir, contactsDir, "bob")+" is there. To unpin, the person removes that file", nil, "contact", "add", "Bob", contact)
 	p.refused("the name bob is taken: "+filepath.Join(p.dir, contactsDir, "bob")+" is there. To unpin, the person removes that file", nil, "contact", "add", "bob", contact)

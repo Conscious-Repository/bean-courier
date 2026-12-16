@@ -60,7 +60,7 @@ func cardPublish(e *env, args []string) error {
 		return err
 	}
 	if withAddr && !recipient(*addr) {
-		return useErr("the address is not a real age recipient: age1 and 58 letters and digits in lower case, whose checksum holds. bean address prints yours. Nothing was signed")
+		return useErr("the address is not a real age recipient. Use the lower case address from bean address, 62 characters for classical or 1959 for hybrid. Nothing was signed")
 	}
 	relays, err := e.readRelays()
 	if err != nil {

@@ -299,6 +299,8 @@ func TestCardPublishRefusals(t *testing.T) {
 	p.ends(2, "card publish -address", nil, "card", "publish")
 	p.ends(2, "card publish -address", nil, "card", "publish", "-address", "")
 	p.ends(2, "the address is not a real age recipient", nil, "card", "publish", "-address", "age1madeup")
+	a := hybridAddress(t)
+	p.ends(2, "62 characters for classical or 1959 for hybrid", nil, "card", "publish", "-address", a[:len(a)-1]+flipLast(a))
 	_, other := testKey()
 	os.WriteFile(filepath.Join(p.dir, pubFile), []byte(other+"\n"), 0o600)
 	p.refused("the delivery key does not match delivery.pub", []string{"publish", testPass}, "card", "publish", "-empty")

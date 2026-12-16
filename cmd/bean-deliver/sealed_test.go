@@ -55,7 +55,7 @@ func TestSealedPin(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
 	words := "one two three four five six seven eight"
 	p.must([]string{words, testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
@@ -102,7 +102,7 @@ func TestHostNameEscape(t *testing.T) {
 	p.refused("the host file "+p.dir+"/"+hostFile+" does not read as two lines, the first the host's name.", nil, "receive", "-out", t.TempDir())
 	// contact add asks with it there: the prompt says it does not read.
 	_, peer := testKey()
-	os.WriteFile(p.dir+"/peer.contact", append(contactFile{delivery: peer, address: "age1madeup"}.bytes(), '\n'), 0o600)
+	os.WriteFile(p.dir+"/peer.contact", append(contactFile{delivery: peer, address: vectorAddr}.bytes(), '\n'), 0o600)
 	p.refused("the passphrase does not open", []string{"one two three four five six seven eight", "wrong"}, "contact", "add", "peer", p.dir+"/peer.contact")
 	for _, s := range append(p.asked, p.out.String()) {
 		for _, c := range []byte(s) {
@@ -127,13 +127,13 @@ func TestPinTwice(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
 	words := "one two three four five six seven eight"
 	p.must([]string{words, testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
 	p.refused("nothing was pinned: that delivery key is pinned already, as peer. To pin it under a new name, the person removes "+p.dir+"/"+contactsDir+"/peer first",
 		[]string{words, testPass}, "contact", "add", "friend", p.dir+"/peer.contact")
-	p.must(nil, "me", "-address", "age1madeupown", "-out", p.dir+"/own.contact")
+	p.must(nil, "me", "-address", madeAddr(t), "-out", p.dir+"/own.contact")
 	// The person's own key is refused before any prompt.
 	asked := len(p.asked)
 	p.refused("nothing was pinned: that is your own delivery key", nil, "contact", "add", "self", p.dir+"/own.contact")
@@ -171,7 +171,7 @@ func TestContactWords(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
 	for _, w := range []string{"one two three four five six seven", "one two three Four five six seven eight"} {
 		p.refused("nothing was pinned: the identity words are eight words in lower case", []string{w}, "contact", "add", "peer", p.dir+"/peer.contact")
@@ -190,7 +190,7 @@ func TestContactLineEnds(t *testing.T) {
 		p := newPerson(t)
 		p.must([]string{testPass, testPass}, "init")
 		_, peer := testKey()
-		c := contactFile{delivery: peer, address: "age1madeup"}
+		c := contactFile{delivery: peer, address: vectorAddr}
 		os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), end...), 0o600)
 		if code := p.run([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact"); code != 0 {
 			t.Fatalf("%s: exit %d\n%s", name, code, p.out.String())
@@ -204,7 +204,7 @@ func TestPinsSkipOtherNames(t *testing.T) {
 	p := newPerson(t)
 	p.must([]string{testPass, testPass}, "init")
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", p.dir+"/peer.contact")
 	os.WriteFile(p.dir+"/"+contactsDir+"/.DS_Store", []byte("made-up\n"), 0o600)

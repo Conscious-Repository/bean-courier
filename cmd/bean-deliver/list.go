@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"runtime/debug"
-	"sort"
 	"strings"
 	"time"
 
@@ -69,26 +68,22 @@ pub:
 		e.p.line("  host: none on record. The person runs bean-deliver host.")
 	}
 
-	names, err := e.pinNames()
+	pins, err := e.clearPins()
 	if err != nil {
 		fault("  contacts: %s", err)
-	}
-	var sorted []string
-	for n := range names {
-		sorted = append(sorted, n)
-	}
-	sort.Strings(sorted)
-	if err == nil && len(sorted) == 0 {
+	} else if len(pins) == 0 {
 		e.p.line("  contacts: none pinned")
 	}
-	for _, n := range sorted {
-		clear, _, err := twoLines(e.path(contactsDir, n))
-		f := fields(clear)
-		if err != nil || len(f) != 2 || !hex64.MatchString(f[0]) || !ageForm.MatchString(f[1]) {
-			fault("  contact %s: the file does not read", n)
+	for _, p := range pins {
+		if p.bad {
+			fault("  contact %s: the file does not read", p.name)
 			continue
 		}
-		e.p.line("  contact %s: delivery key %s, address %s", n, f[0], f[1])
+		kind := addressKind(p.address)
+		if kind == "" {
+			kind = "unrecognized"
+		}
+		e.p.line("  contact %s: delivery key %s, %s address %s", p.name, p.delivery, kind, p.address)
 	}
 	// The card relays, as each card command shows them. list dials none.
 	switch rs, bad, err := e.relayFile(); {
@@ -135,7 +130,7 @@ pub:
 		if last != u.at {
 			from = fmt.Sprintf(", counted from the latest upload of this hash %s, at %s", of, stamp(time.Unix(last, 0)))
 		}
-		e.p.line("  upload %s: share %s, to %s, %s, at %s. %s%s", u.hash, u.share, u.name, through, stamp(time.Unix(u.at, 0)), left(time.Unix(last, 0).Add(keep), now), from)
+		e.p.line("  upload %s: share or reply %s, to %s, %s, at %s. %s%s", u.hash, u.share, u.name, through, stamp(time.Unix(u.at, 0)), left(time.Unix(last, 0).Add(keep), now), from)
 	}
 
 	ls, err := e.readLines(seenShares, "Its lines are not shown")
@@ -151,15 +146,15 @@ pub:
 			at, ok = parseWhole(f[3])
 		}
 		if !ok || !nameForm.MatchString(f[0]) || !shareForm.MatchString(f[1]) || !hex64.MatchString(f[2]) {
-			fault("  share seen, line %d: does not read", i+1)
+			fault("  seen-shares, line %d: does not read", i+1)
 			continue
 		}
 		// The first 12 digits only, as receive shows them: the whole id
 		// for check-bundle comes from the sender, by another way.
-		e.p.line("  share seen, line %d: from %s, as %s.bean, at %s. Its id starts %s", i+1, f[0], f[2], stamp(time.Unix(at, 0)), f[1][7:19])
+		e.p.line("  package received, line %d: from %s, as %s.bean, at %s. The notice named an id starting %s", i+1, f[0], f[2], stamp(time.Unix(at, 0)), f[1][7:19])
 	}
 	if len(ls) > 0 {
-		e.p.line("  A share's id shows here as its first 12 digits. The person takes the whole id from the sender, by another way than the host.")
+		e.p.line("  The notice alone cannot prove what the package holds. The person takes the whole id from the sender, by another way than the host.")
 	}
 	// seen-wraps holds no line to show, but receive refuses it when it
 	// does not read.
@@ -249,6 +244,9 @@ The rules for an assistant:
 - When the person named two folders, run the act once in each, and show each outcome as printed.
   Try no folder again by yourself. Say in which folder the act failed, by the folder's name.
   The person can name one folder for one act: which contact goes through which host is their choice.
+
+Send takes a package for one classical or hybrid reader. A hybrid pin stops a classical package.
+The header cannot tell you which address the sender used. Check the address words by voice.
 
 The steps for one package:
 - For a share: the sender runs bean share -for <the peer's address> -out <file>.

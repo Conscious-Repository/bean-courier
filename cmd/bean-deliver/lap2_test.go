@@ -261,7 +261,7 @@ func TestPlain(t *testing.T) {
 		t.Fatalf("the plain host file: %q", h)
 	}
 	_, peer := testKey()
-	c := contactFile{delivery: peer, address: "age1madeup"}
+	c := contactFile{delivery: peer, address: vectorAddr}
 	os.WriteFile(p.dir+"/peer.contact", append(c.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight"}, "contact", "add", "peer", p.dir+"/peer.contact")
 	f, hash := pkgFile(t, 5000)
@@ -293,7 +293,7 @@ func TestList(t *testing.T) {
 		"  key: with a passphrase, in delivery.ncryptsec.",
 		"  host: " + si.s.URL + "/…\n",
 		"  contact peer: delivery key ",
-		"  upload " + hash + ": share sha256:" + goodHash + ", to peer, through " + si.s.URL + "/…, at ",
+		"  upload " + hash + ": share or reply sha256:" + goodHash + ", to peer, through " + si.s.URL + "/…, at ",
 		"If the host holds it, by its stated rule of 7 days it deletes it in about 168 hours. The host was not asked\n",
 		"  build: ",
 	} {

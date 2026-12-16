@@ -17,7 +17,7 @@ func TestPinWordsForm(t *testing.T) {
 	p.must([]string{"plain"}, "init", "-plain")
 	p.must([]string{si.address()}, "host")
 	_, peer := testKey()
-	os.WriteFile(p.dir+"/peer.contact", append(contactFile{delivery: peer, address: "age1madeup"}.bytes(), '\n'), 0o600)
+	os.WriteFile(p.dir+"/peer.contact", append(contactFile{delivery: peer, address: vectorAddr}.bytes(), '\n'), 0o600)
 	p.must([]string{"one two three four five six seven eight"}, "contact", "add", "peer", p.dir+"/peer.contact")
 	p.edit(contactsDir+"/peer", func(s string) string {
 		return strings.Replace(s, "seven eight", `seven eight" -key x "`, 1)
@@ -76,7 +76,7 @@ func TestBeforeThePrompt(t *testing.T) {
 			p.edit(contactsDir+"/peer", func(s string) string { _, rest, _ := strings.Cut(s, " "); return "nothex " + rest })
 		}, map[string]string{"send": "send: the pin %s/contacts/peer does not read as two lines"}},
 		{"a pin whose first line holds no address", func(p *person) {
-			p.edit(contactsDir+"/peer", func(s string) string { return strings.Replace(s, " age1madeup\n", " npub1madeup\n", 1) })
+			p.edit(contactsDir+"/peer", func(s string) string { return strings.Replace(s, " "+vectorAddr+"\n", " npub1madeup\n", 1) })
 		}, map[string]string{"send": "send: the pin %s/contacts/peer does not read as two lines"}},
 		{"no host", func(p *person) { os.Remove(p.dir + "/" + hostFile) }, map[string]string{
 			"take-back": "take-back: there is no host on record in %s. The person runs bean-deliver host at their own terminal. Nothing was taken back\n",
@@ -90,7 +90,7 @@ func TestBeforeThePrompt(t *testing.T) {
 				want = strings.ReplaceAll(want, "%s", p.dir)
 			}
 			_, other := testKey()
-			os.WriteFile(p.dir+"/other.contact", append(contactFile{delivery: other, address: "age1madeup"}.bytes(), '\n'), 0o600)
+			os.WriteFile(p.dir+"/other.contact", append(contactFile{delivery: other, address: vectorAddr}.bytes(), '\n'), 0o600)
 			args := map[string][]string{
 				"send":      {"send", "peer", f, "sha256:" + goodHash},
 				"receive":   {"receive", "-out", t.TempDir()},

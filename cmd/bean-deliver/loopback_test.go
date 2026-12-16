@@ -82,8 +82,8 @@ func TestLoopback(t *testing.T) {
 	alice.must([]string{"wss://" + tlsAddr + "/" + secret, testPass}, "host")
 	bob.must([]string{"https://" + tlsAddr + "/" + secret, testPass}, "host")
 	aliceFile, bobFile := filepath.Join(tmp, "alice.contact"), filepath.Join(tmp, "bob.contact")
-	alice.must(nil, "me", "-address", "age1madeupaliceqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", "-out", aliceFile)
-	bob.must(nil, "me", "-address", "age1madeupbobqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", "-out", bobFile)
+	alice.must(nil, "me", "-address", madeAddr(t), "-out", aliceFile)
+	bob.must(nil, "me", "-address", madeAddr(t), "-out", bobFile)
 	alice.must([]string{bobWords, testPass}, "contact", "add", "bob", bobFile)
 	bob.must([]string{aliceWords, testPass}, "contact", "add", "alice", aliceFile)
 

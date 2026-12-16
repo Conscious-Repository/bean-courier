@@ -142,8 +142,8 @@ func TestTwoHosts(t *testing.T) {
 			with := func(s ...string) []string { return append(s, pass...) }
 			tmp := t.TempDir()
 			af, bf := filepath.Join(tmp, "alice.contact"), filepath.Join(tmp, "bob.contact")
-			alice.must(nil, "me", "-address", "age1madeupaliceqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", "-out", af)
-			bob.must(nil, "me", "-address", "age1madeupbobqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", "-out", bf)
+			alice.must(nil, "me", "-address", madeAddr(t), "-out", af)
+			bob.must(nil, "me", "-address", madeAddr(t), "-out", bf)
 			alice.must(with("india juliet kilo lima mike november oscar papa"), "contact", "add", "bob", bf)
 			bob.must(with("able baker charlie delta echo foxtrot golf hotel"), "contact", "add", "alice", af)
 			alice.must(with(a.base+"/"+a.secret), "host")
@@ -311,7 +311,7 @@ func TestUploadsHost(t *testing.T) {
 		mark := p.out.Len()
 		p.refused("take-back: NOT taken back: 1 of 2 uploads of "+hash+" names another host\n"+
 			"  "+si.s.URL+"/… answers 404 for "+hash+". Line 2 of "+path+", as it was, got its request, and is gone.\n"+
-			"  the delete with the key of line 2 of uploads, at "+stamp(t0)+", to peer, a share whose id starts "+goodHash[:12]+": the host answered 200\n"+
+			"  the delete with the key of line 2 of uploads, at "+stamp(t0)+", to peer, a share or reply whose id starts "+goodHash[:12]+": the host answered 200\n"+
 			"  Each number of a line below is of "+path+" as it is now.\n"+
 			"  line 1 of "+path+" names "+otherHost+". No delete was sent for it, and its key stays.\n", []string{testPass}, "take-back", hash)
 		noHint(t, after(p, mark), hash)
@@ -401,7 +401,7 @@ func TestUploadsHost(t *testing.T) {
 		si, p, path, five, six := both(t)
 		was, mark := uploadsOf(p), p.out.Len()
 		p.refused("take-back: NOT taken back: the host answers 200 for "+hash+"\n"+
-			"  the delete with the key of line 2 of uploads, at "+stamp(t0)+", to peer, a share whose id starts "+goodHash[:12]+": the host answered 200\n"+
+			"  the delete with the key of line 2 of uploads, at "+stamp(t0)+", to peer, a share or reply whose id starts "+goodHash[:12]+": the host answered 200\n"+
 			"  The keys of its uploads stay in "+path+".\n"+
 			"  This build sends a delete only to the host that a line names, and it guesses none. No delete was sent for line 1, which names no host, and its key stays.\n", []string{testPass}, "take-back", hash)
 		noHint(t, after(p, mark), hash)
@@ -595,7 +595,7 @@ func TestUploadsHost(t *testing.T) {
 		mark := p.out.Len()
 		p.must(nil, "list")
 		said := after(p, mark)
-		upload := "  upload " + hash + ": share sha256:" + goodHash + ", to peer, "
+		upload := "  upload " + hash + ": share or reply sha256:" + goodHash + ", to peer, "
 		for _, want := range []string{
 			// Two hosts of one hash are counted apart, and the lines with
 			// no host together.
@@ -666,7 +666,7 @@ func TestHostChanged(t *testing.T) {
 			p.must([]string{testPass, testPass}, "init")
 			_, peer := testKey()
 			contact := filepath.Join(t.TempDir(), "peer.contact")
-			os.WriteFile(contact, append(contactFile{delivery: peer, address: "age1madeup"}.bytes(), '\n'), 0o600)
+			os.WriteFile(contact, append(contactFile{delivery: peer, address: vectorAddr}.bytes(), '\n'), 0o600)
 			p.must([]string{"one two three four five six seven eight", testPass}, "contact", "add", "peer", contact)
 			host, away, path := filepath.Join(p.dir, hostFile), filepath.Join(p.dir, "host-first"), filepath.Join(p.dir, uploadsFile)
 			f, hash := pkgFile(t, 4000)

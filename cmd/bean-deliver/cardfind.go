@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -138,36 +137,6 @@ func cardFind(e *env, args []string) error {
 	return fail
 }
 
-// clearPin is the clear line of one pin, as list reads it.
-type clearPin struct {
-	name, delivery, address string
-	bad                     bool
-}
-
-// clearPins reads the clear line of each pin, in the order of the names.
-func (e *env) clearPins() ([]clearPin, error) {
-	names, err := e.pinNames()
-	if err != nil {
-		return nil, err
-	}
-	var sorted []string
-	for n := range names {
-		sorted = append(sorted, n)
-	}
-	sort.Strings(sorted)
-	var ps []clearPin
-	for _, n := range sorted {
-		clear, _, err := twoLines(e.path(contactsDir, n))
-		f := fields(clear)
-		if err != nil || len(f) != 2 || !hex64.MatchString(f[0]) || !ageForm.MatchString(f[1]) {
-			ps = append(ps, clearPin{name: n, bad: true})
-			continue
-		}
-		ps = append(ps, clearPin{name: n, delivery: f[0], address: f[1]})
-	}
-	return ps, nil
-}
-
 // pinUnchanged ends the line of a pin with no card that decides.
 const pinUnchanged = "Your pin is unchanged, and your peer can tell you more."
 
@@ -220,12 +189,16 @@ var changedPoints = []string{
 	"The card may be the peer's own, later than your pin or older. It may also be a thief's, with a stolen delivery key.",
 	"Call the peer first. Until then you do not know which of the two addresses your peer reads.",
 	"Hear the eight words of the address that your peer reads, and type them into bean yourself. bean refuses an address with other words.",
-	"A standing permission of bean keeps its own address. It still seals to the old one, whatever a card or a pin says.",
+	"A standing permission keeps its own address. Changing a pin leaves that permission unchanged.",
+	"Hybrid bean refuses to seal under a classical permission.",
+	"It stays in force until you stop it. Older builds can still seal to the old address.",
+	"A hybrid permission can still seal to its own address. Check bean permit show before sending again.",
 	"bean permit show has your permissions. bean refuses a label that is there with another address.",
 	"To move one, bean wants another label. bean's documents have permit stop and permit make.",
 	"A new permission can send each covered record again. bean permit make shows the count.",
 	"This line may stay. No package is sealed to a pin's address.",
-	"To make it go, after the call: hear the identity words again, then card find -out, then remove the pin's file, then contact add.",
+	"Check the delivery key digits and identity words on the call too. Run card find -out.",
+	"Move the old pin to a private folder outside contacts/. Run contact add. If it fails, you can put the old pin back.",
 }
 
 // pinLast follows the path of the pin's file.
@@ -309,7 +282,7 @@ func (e *env) writeOut(out, digits, own string, pins []clearPin, h heard, unsure
 	e.p.line("  A relay that gives fewer events than it has cannot be told, so another key may have those digits.")
 	for _, p := range pins {
 		if p.delivery == k {
-			e.p.line("  That key is pinned as %s. contact add refuses it until %s is removed.", p.name, e.path(contactsDir, p.name))
+			e.p.line("  That key is pinned as %s. contact add refuses it until you move %s outside contacts/.", p.name, e.path(contactsDir, p.name))
 		}
 	}
 	e.p.line("  The next step: bean-deliver contact add <name> %s, with the identity words heard in the call.", out)

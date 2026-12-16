@@ -585,6 +585,32 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - bean's DECISIONS 378 records the same rule for bean, whose `main` already refuses a commit with no `check`.
    - **Left.** The runner's change, in its own repository. Then a protection for `main` here, with `check` required: that is the owner's word.
 
+29. **The client holds classical and hybrid reader addresses (2026-12-15).** This is C1 of the [plan for hybrid addresses](plans/2026-12-14-hybrid-addresses.md).
+   - The old limit of 90 characters in the decoder would stop a hybrid address. The client checks the length before it decodes.
+   - The address must encode back to the same lower case bech32 text. The prefix and byte count must agree.
+   - A classical address has prefix `age` and 32 bytes. A hybrid address has prefix `age1pq` and 1216 bytes.
+   - The client checks the form and checksum. The tool that seals the package checks the key inside. The client still imports no `age`.
+   - A contact file grows from 512 to 2300 printable characters. A notice stays at 512. A pin grows from 4 to 8 KiB.
+   - The host file keeps its own 4 KiB limit. The guard tests now exercise both limits and the new address reader.
+   - `contact add` and `list` show the kind. An old pin that passed only the loose check still reads. `list` calls its address `unrecognized`.
+   - Review found that a damaged long address could pass as an old pin. Only the old limit of 204 characters gets that allowance.
+   - A card stays at version 0. An older client skips a hybrid address. On loopback, a card with another address leaves the pin unchanged.
+   - `send` still takes only a classical package. C2 must read both headers and stop a classical package for a hybrid pin before any upload.
+   - The merge, the tag and a trial on a public relay each stay with the owner.
+
+30. **Send a package for one reader and check the kind against the pin (2026-12-15).** This is C2 of the [plan for hybrid addresses](plans/2026-12-14-hybrid-addresses.md).
+   - The old check stopped at the start of the first stanza. It missed a second reader and refused every hybrid package.
+   - The client looks for a single `X25519` or `mlkem768x25519` stanza and the end of the header within 4 KiB.
+   - It reads the header of the bytes it sends. No field of a card, a notice or a signed record decides the kind.
+   - A classical package stops at a hybrid pin. This check follows the opening of the pin and comes before the upload record or any network request.
+   - A classical pin still takes a classical package. It also takes a hybrid package, so a peer can change reader keys before the pin moves.
+   - This catches a slip. A header cannot prove who can read the package. The sender still checks the address words by voice.
+   - A test uses a header from `age` v1.3.2 over made-up text. The client imports no `age`. The host, notices and cards stay as they were.
+   - The person changes a pin by removing its file and pinning again with the words by voice. A relay cannot move it.
+   - On loopback, a signed hybrid share and reply arrived unchanged. The last client could still fetch a hybrid package with classical pins.
+   - The test also found that bean reserves the label `peer`. The guide explains how to use another label without changing the pin.
+   - The merges, tag and any trial on a public relay stay with the owner.
+
 31. **Browse signed pack announcements before choosing a publisher (2026-12-15).** This extends 22. Decisions 29 and 30 belong to the two changes for hybrid addresses in review.
    - **Need.** A person who knows one relay can discover candidate publishers and packs. They decide which key to follow after checking it independently.
    - **Scope.** This changes choices four and nine of bean's decision 371 (c) for `browse` alone. The formats of an event and a pack stay the same.
@@ -617,3 +643,17 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A reader selected the publisher, event and host separately. A separate verifier reproduced the synthetic comparison offline. The signed link survived removal of the reader's copy.
    - **Repeat.** Pass this checkout's reader binary to Bean's `tools/compare/test_announcement.py` after the Bean binary. The test uses only synthetic files and no live service.
    - **Limit.** Neither a publisher nor a host becomes a default. A reader tag remains a separate decision.
+
+34. **A changed card must distinguish a pin from a permission (2026-12-15).** This corrects the warning in 26 for the hybrid build of bean.
+   - A card and a pin leave the address of a standing permission unchanged. A hybrid permission can keep using its address.
+   - Hybrid bean refuses to seal under a classical permission. It stays in force until the person stops it. Earlier builds can still use it. The client cannot see which permissions a person holds.
+   - The loopback test checks the warning and compares the whole pin before and after discovery.
+   - Move a pin outside the folder before replacing it, so a failed change can be undone. Keep the old pin private.
+   - The local public key needs exactly 64 hex digits too. One extra digit could produce a contact that the peer could never pin.
+
+35. **Check real hybrid files in both directions (2026-12-15).** This extends the loopback trial in 18.
+   - A header alone cannot show that bean can open what the client delivers. The new test uses a hybrid build of bean and two temporary logs.
+   - The same notice field carries either record ID. The client names both possibilities and shows only the first 12 digits on receipt.
+   - Each peer checks the other's file against the sender's identity words and record ID. The test checks the sealed bytes after each trip.
+   - After the host stops, the first peer checks the signed reply. Without a terminal, bean must leave the log alone.
+   - Set `BEAN` to the absolute path of that build for `make cross`. Without it, the original trial still runs on its own.

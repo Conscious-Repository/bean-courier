@@ -170,7 +170,7 @@ func cmdMe(e *env, args []string) error {
 		return fmt.Errorf("%s. Nothing was written", err)
 	}
 	c := contactFile{delivery: pk, address: *addr}
-	if _, err := readContact(c.bytes()); err != nil {
+	if !recipient(*addr) {
 		return useErr("the address is not an age1 address of bean")
 	}
 	if err := writeNew(*out, append(c.bytes(), '\n')); err != nil {
@@ -214,14 +214,14 @@ func cmdContact(e *env, args []string) error {
 	if err := e.needPins(); err != nil {
 		return err
 	}
-	b, err := readSmall(file, maxNotice+1)
+	b, err := readSmall(file, maxContact+2) // room for CRLF
 	if err != nil {
 		return fmt.Errorf("%s could not be read as a contact file", file)
 	}
 	b = bytes.TrimRight(b, "\r\n") // a file saved with CRLF, or with blank lines after it
 	c, err := readContact(b)
 	if err != nil {
-		return fmt.Errorf("%s is not a contact file: three members, v, delivery and address, and a delivery key that is a point of the curve", file)
+		return fmt.Errorf("%s is not a contact file: expected v, delivery and address. Check the delivery key and the classical or hybrid age address", file)
 	}
 	// The person's own key is refused before any prompt, by delivery.pub,
 	// which openKey holds to the key itself.
@@ -231,7 +231,7 @@ func cmdContact(e *env, args []string) error {
 		return errors.New("nothing was pinned: that is your own delivery key")
 	}
 	e.p.line("contact: %s has the delivery key %s", name, c.delivery)
-	e.p.line("  and the address %s", c.address)
+	e.p.line("  and the %s address %s", addressKind(c.address), c.address)
 	e.p.line("  The first 16 digits of the delivery key: %s", c.delivery[:16])
 	w, err := e.askFor(fmt.Sprintf("Type the eight identity words of %s that you heard in the call, in lower case with one space between them, then Enter:", name), false)
 	if err != nil {
