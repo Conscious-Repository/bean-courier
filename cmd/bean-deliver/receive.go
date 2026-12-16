@@ -269,13 +269,18 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 		return
 	}
 	sum := sha256.Sum256(b)
-	if int64(len(b)) != o.n.size || hex.EncodeToString(sum[:]) != o.n.sha256 {
+	if hex.EncodeToString(sum[:]) != o.n.sha256 {
 		if l.a.secret == "" {
 			r.e.p.line("  %s served other bytes than the key pinned as %s named.", l.a.base, p.name)
 			r.count[rStoreFailed]++
 			return
 		}
 		r.count[rOtherBytes]++
+		return
+	}
+	if int64(len(b)) != o.n.size {
+		r.count[rSize]++
+		r.e.p.line("  The bytes from %s match the hash and have length %d. The key pinned as %s named %d. Nothing was written.", l.a.shown(), len(b), p.name, o.n.size)
 		return
 	}
 	if err := writeLinked(f, b); err != nil {

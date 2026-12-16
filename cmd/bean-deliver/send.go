@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/nbd-wtf/go-nostr"
@@ -21,8 +20,9 @@ import (
 // either takes that upload back, or prints the take-back command (S17).
 func cmdSend(e *env, args []string) error {
 	var store address
-	// A contact may already be named "-store".
-	if len(args) != 3 || args[0] == "-store" && strings.Contains(args[1], "://") {
+	// Three arguments always name a contact, a file and an ID. A
+	// contact may already be named "-store".
+	if len(args) == 5 {
 		var err error
 		store, args, err = storeOption(args)
 		if err != nil {

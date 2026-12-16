@@ -52,7 +52,7 @@ func linkTo(s *httptest.Server, roots *x509.CertPool) *link {
 
 // newReading is one run of receive with no relay, for take alone.
 func newReading(t *testing.T, out string) *reading {
-	return &reading{e: &env{dir: t.TempDir(), now: time.Now, p: &printer{w: io.Discard}}, out: out, shares: map[string]shareLine{}, count: map[refusal]int{}}
+	return &reading{e: &env{dir: t.TempDir(), now: time.Now, p: &printer{w: io.Discard}}, out: out, shares: map[string]shareLine{}, count: map[refusal]int{}, verified: map[string]int64{}}
 }
 
 // TestTake holds the checks of a fetched package (R26): bytes of
@@ -82,7 +82,11 @@ func TestTake(t *testing.T) {
 		}
 		o := opened{id: goodHash, exp: 1, n: notice{sha256: hash, size: c.size, share: "sha256:" + goodHash}}
 		r.take(context.Background(), linkTo(s, roots), o, pin{name: "peer"})
-		if r.got != 0 || r.count[rOtherBytes] != 1 {
+		want := rOtherBytes
+		if name == "fewer bytes than the size" {
+			want = rSize
+		}
+		if r.got != 0 || r.count[want] != 1 {
 			t.Errorf("%s: got %d, counts %v", name, r.got, r.count)
 		}
 		if ls, _ := os.ReadDir(out); len(ls) != 0 {

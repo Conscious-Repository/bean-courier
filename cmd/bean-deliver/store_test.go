@@ -72,6 +72,13 @@ func TestStoreOptions(t *testing.T) {
 	}
 	// The old three-argument form still accepts this contact name.
 	storePin(t, p, storePeer(t, si), "-store")
+	// Where a colon is allowed, a local path can itself contain ://.
+	if dir := filepath.Join(t.TempDir(), "batch:"); os.Mkdir(dir, 0700) == nil {
+		if err := os.Rename(file, filepath.Join(dir, "file")); err != nil {
+			t.Fatal(err)
+		}
+		file = dir + "//file"
+	}
 	p.must([]string{testPass}, "send", "-store", file, madeUpShare())
 	if si.logged("PUT") != 1 || strings.Contains(uploadsOf(p), "store=") {
 		t.Fatal("lost the legacy contact named -store")
@@ -276,6 +283,8 @@ func TestStoreSizes(t *testing.T) {
 				ns[1].share = ns[0].share
 			}
 			if flip {
+				// The whole body fits under the cap and matches the digest.
+				ns[1].size = 5001
 				ns[0], ns[1] = ns[1], ns[0]
 			}
 			for _, n := range ns {
@@ -303,6 +312,9 @@ func TestStoreSizes(t *testing.T) {
 				if strings.Contains(said, "moves it away") || strings.Contains(said, "removes line") ||
 					((present || !flip) && !strings.Contains(said, "matches the hash and has 5000 bytes")) {
 					t.Fatalf("wrong advice for inconsistent sizes: %s", said)
+				}
+				if !strings.Contains(said, "Ask for a corrected notice") || strings.Contains(said, "Retry with the same -store choice") {
+					t.Fatal("a size claim contradicted by the digest needs a corrected notice")
 				}
 				if !present && !strings.Contains(said, "total size is unknown") {
 					t.Fatal("reported one size despite conflicting claims")
@@ -494,7 +506,6 @@ func TestStoreFileLength(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := newReading(t, t.TempDir())
-	r.verified = map[string]int64{}
 	n := notice{sha256: "91990977345985aaf03af1358f4f989d7eaf985b58529efb72f613c588f6599a", size: 1}
 	if r.localFile(f, opened{n: n}, pin{}, nil) {
 		t.Fatal("checked an oversized file")

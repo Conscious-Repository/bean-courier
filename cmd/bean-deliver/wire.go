@@ -134,7 +134,7 @@ const (
 	rShareSeen                  // the contact and the share id are on seen-shares
 	rStore                      // the store was not chosen for this run
 	rStoreFailed                // the chosen store did not serve the stated bytes
-	rSize                       // verified local bytes contradict the stated size
+	rSize                       // bytes matching the digest contradict the stated size
 	rGone                       // 404
 	rNoAnswer                   // no answer to the fetch
 	rHostRefused                // another code
