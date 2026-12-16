@@ -19,7 +19,7 @@ Every other request gets 403. The state is plain files in one folder. The progra
 
 `bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers through any `bean-courier` host.
 
-The client on this branch takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
+The client `bean-deliver` v0.3.0 takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
 The host and the card format stay the same. For hybrid addresses, check the [client version](cmd/bean-deliver/README.md#quick-start-two-peers) before you exchange contacts.
 
 Install `bean-deliver`. It needs Go 1.25 or later. Its tag `v0.1.1` builds with that Go. A later tag asks for Go 1.27.5, which Go downloads:
