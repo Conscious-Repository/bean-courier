@@ -141,7 +141,9 @@ bean-deliver block list     # one key per line, in ascending order
 bean-deliver block remove   # enter the full key again
 ```
 
-Only you enter a key, even after `init -plain`. Use 64 lower-case hex digits. A name, prefix, address or wrap key will not do.
+Only you enter a key, even after `init -plain`. Use 64 lower-case hex digits. The command refuses names, prefixes and addresses.
+Use the **seal signer** shown by `requests` or the delivery key of your contact.
+Courier can check the key's form only. It will accept a valid outer wrap key, but blocking that temporary key leaves the sender unblocked.
 Keep this list private. The ordinary `list` command neither shows nor checks it.
 
 - A block follows the seal signer across contact names and inboxes in **this folder only**. It wins even if you later pin that key.

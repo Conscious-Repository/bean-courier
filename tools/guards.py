@@ -228,6 +228,8 @@ GUARDS = [
 # client fail no test alone, and are not here: os.SameFile in send, and
 # the one p tag of a wrap, which the count of its tags holds too.
 GUARDS += [
+    ('C requests expiry at reply', 'TestRequestsExpiry',
+     [('cmd/bean-deliver/receive.go', 'now = e.now() // A notice may have expired', '// A notice may have expired')]),
     ('C requests only local inbox', 'TestRequests',
      [('cmd/bean-deliver/receive.go', "args[0] != \"-inbox\"", "args[0] == \"-store\"")]),
     ('C requests avoid share receipts', 'TestRequestsRejectsBadWraps',
@@ -280,6 +282,8 @@ GUARDS += [
      [('cmd/bean-deliver/blocks.go', " && nostr.IsValidPublicKey(s)", " || false && nostr.IsValidPublicKey(s)")]),
     ('C block no arguments', 'TestBlockCommands',
      [('cmd/bean-deliver/blocks.go', "if len(args) != 1", "if len(args) < 1")]),
+    ('C block only the signer', 'TestRequests',
+     [('cmd/bean-deliver/receive.go', 'slices.BinarySearch(blocks, o.sender)', 'slices.BinarySearch(blocks, w.PubKey)')]),
     ('C block remove warning', 'TestBlockCommands',
      [('cmd/bean-deliver/blocks.go', "may fetch pending packages", "may fetch")]),
     ('C block lock folder', 'TestFolderLock',

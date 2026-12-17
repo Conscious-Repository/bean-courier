@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nbd-wtf/go-nostr"
 )
@@ -97,6 +98,13 @@ func TestRequests(t *testing.T) {
 	}
 	if s.logged("") != 0 {
 		t.Fatal("fetched from an unknown key")
+	}
+	// A valid outer key has the same form. It cannot stand for the signer.
+	p.must([]string{testPass, outer.PubKey}, "block", "add")
+	mark = p.len()
+	p.must(pass, args...)
+	if !strings.Contains(since(p, mark), a+"  2 distinct wraps") {
+		t.Fatal("blocked by the outer key")
 	}
 }
 
@@ -248,6 +256,35 @@ func TestRequestsRejectsBadWraps(t *testing.T) {
 	}
 	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, old) {
 		t.Fatal("requests changed seen-wraps")
+	}
+}
+
+// The inbox authenticates just before expiry. Its answer arrives at expiry.
+func TestRequestsExpiry(t *testing.T) {
+	p := newPerson(t)
+	p.must([]string{testPass, testPass}, "init")
+	sk, key := testKey()
+	end := time.Unix(expiration(today), 0)
+	for _, cmd := range []string{"requests", "receive"} {
+		box := publicInbox(t)
+		p.roots = box.roots()
+		holdNotice(t, box, sk, p.pub(), notice{sha256: goodHash, size: 5000, share: madeUpShare()})
+		p.clock = func() time.Time {
+			if box.logged("AUTH ") == 0 {
+				return end.Add(-time.Second)
+			}
+			return end
+		}
+		args := []string{cmd, "-inbox", inboxURL(box)}
+		if cmd == "receive" {
+			p.refused("expired, by this machine's clock", []string{testPass}, append(args, "-out", t.TempDir())...)
+		} else {
+			mark := p.len()
+			p.must([]string{testPass}, args...)
+			if said := since(p, mark); strings.Contains(said, key) || !strings.Contains(said, "0 unpinned keys") {
+				t.Fatal("listed a notice that expired during the query")
+			}
+		}
 	}
 }
 

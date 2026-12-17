@@ -696,7 +696,8 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Show sorted delivery public keys and counts of distinct unseen wraps. A count measures neither people nor packages. Hide claims and relay refusal text.
    - The relay still sees AUTH. A full answer can hide older notices. Listing requests keeps receipts unchanged, including old and unreadable entries.
    - A block applies to a verified seal signer in one folder. Apply it before consulting a pin, considering a store or checking a local file.
-   - Never use the outer key or a contact name. Never write a receipt for a blocked delivery. A block alone causes no failure.
+   - Match the signer only. A valid outer key looks the same at entry. Warn the person that blocking it leaves the sender unblocked.
+   - Never write a receipt for a blocked delivery. A block alone causes no failure. Check expiry again when the relay answers.
    - Only the person adds or removes a full key at the terminal. Warn that unblocking can allow a later fetch. Keep pins unchanged.
    - Keep one sorted set sealed to the existing delivery key. A thousand keys fit one NIP-44 message. Check the same seal in plain mode.
    - Use the folder lock. Sync, rename and sync the folder. Report an uncertain save. Refuse unreadable lists before querying or pruning.

@@ -101,7 +101,7 @@ func cmdBlock(e *env, args []string) error {
 		}
 		return nil
 	}
-	action := "Block incoming notices from this key, even if pinned."
+	action := "Block incoming notices from this key, even if pinned. Use the seal signer. A wrap key will not stop the sender."
 	if args[0] == "remove" {
 		action = "Remove this block. A later receive may fetch pending packages if the key is pinned."
 	}
