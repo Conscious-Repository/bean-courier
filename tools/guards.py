@@ -284,6 +284,8 @@ GUARDS += [
      [('cmd/bean-deliver/card.go', "h.from[ev.PubKey] = from", "if _,ok:=h.from[ev.PubKey];!ok { h.from[ev.PubKey] = from }")]),
     ('C route private host advice', 'TestRouteRefusal',
      [('cmd/bean-deliver/net.go', "if l.a.secret == \"\" {\n\t\t// A public", "if false {\n\t\t// A public")]),
+    ('C route public CLOSED', 'TestRouteRefusal',
+     [('cmd/bean-deliver/net.go', 'if l.a.secret == "" {\n\t\t\t\treturn nil, false, errors.New("the public inbox refused the request")', 'if false {\n\t\t\t\treturn nil, false, errors.New("the public inbox refused the request")')]),
     ('C route AUTH refusal', 'TestRouteRefusal',
      [('cmd/bean-deliver/net.go', "if l.a.secret == \"\" {\n\t\t\treturn nil, false", "if false {\n\t\t\treturn nil, false")]),
     ('C route AUTH origin', 'TestRouteReceive',

@@ -332,6 +332,9 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		case "EOSE":
 			return out, len(out) == maxWraps, nil
 		case "CLOSED":
+			if l.a.secret == "" {
+				return nil, false, errors.New("the public inbox refused the request")
+			}
 			why := ""
 			if len(m) == 2 {
 				json.Unmarshal(m[1], &why)

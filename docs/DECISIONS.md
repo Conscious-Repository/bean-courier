@@ -684,6 +684,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Keep the store choice independent. A public inbox never supplies a missing store. A private run still handles old notices.
    - A relay may omit a later event. Receipt of an OK proves no delivery. The inbox sees network addresses, timing and the recipient key.
    - In a test the inbox kept a wrap and answered false. Report its answer. It may still deliver the notice.
+   - Keep public inbox refusal text out of assistant output, including a CLOSED after AUTH. A public refusal never calls for changing a private host.
    - An OK needs a boolean and a string. A null for either leaves delivery unknown. Keep the public upload key in both cases.
    - The existing pin stores entered identity words. It cannot attest to a call, the holder of a key or who can read a package.
    - A separate first-contact design must cover a key entered alone, the basis for each pin and the address words required by bean.

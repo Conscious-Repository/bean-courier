@@ -346,12 +346,14 @@ func TestRouteRefusal(t *testing.T) {
 	p := sender(t, private)
 	host := filepath.Join(p.dir, hostFile)
 	before, _ := os.ReadFile(host)
-	for _, why := range []string{"403", "refused AUTH"} {
+	for _, why := range []string{"403", "refused AUTH", "refused the request"} {
 		box := publicInbox(t)
 		if why == "403" {
 			box.answer["UPGRADE"] = "gate-403"
-		} else {
+		} else if why == "refused AUTH" {
 			box.frames = "auth-refused.frames"
+		} else {
+			box.frames = "closed.frames"
 		}
 		mark := p.len()
 		p.refused(why, []string{testPass}, "receive", "-inbox", inboxURL(box), "-store", s.s.URL, "-out", t.TempDir())
