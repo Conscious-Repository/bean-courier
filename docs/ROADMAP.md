@@ -23,5 +23,10 @@ The reader must choose that origin independently. The hybrid loopback test now a
 Each reader can name one public relay. Senders check the latest returned claim against the opened pin and their own relay choice.
 A reader can see store claims before choosing where to fetch. The loopback test uses two inboxes, two stores and a separate card relay.
 
-**Next for 0.9.** Design the request and block lists. Keep the check by voice until a separate design covers pins by key alone.
-An open host and the two-person trial remain open. One trial path needs a third-party relay and Blossom store without this project's server.
+**Requests and local blocks (decision 38, source build).** [Review requests and block a delivery key locally](plans/2026-12-17-requests-and-blocks.md).
+The reader can list unpinned senders without fetching packages. A local block wins over a pin.
+Upgrade each reader and set blocks in each folder. The hybrid test now checks the block before allowing a pending share through.
+
+**Next for 0.9.** Design an open mode for the reference host and its public statement. Keep the existing private mode.
+Keep the check by voice until a separate design covers pins by key alone.
+The two-person trial still needs a third-party relay and Blossom store without this project's server.

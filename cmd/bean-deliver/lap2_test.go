@@ -110,7 +110,7 @@ func TestSeenWrapsEnd(t *testing.T) {
 	}
 	os.WriteFile(filepath.Join(p.dir, seenWraps), []byte(strings.Join(lines, "\n")+"\n"), 0o600)
 	e := &env{dir: p.dir}
-	m, err := e.seenWraps(time.Unix(now, 0))
+	m, err := e.seenWraps(lines, time.Unix(now, 0), true)
 	if err != nil || len(m) != 1 || !m[id('a')] {
 		t.Fatalf("seen-wraps: %v %v", m, err)
 	}

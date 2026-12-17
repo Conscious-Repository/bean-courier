@@ -98,7 +98,7 @@ A relay can hide a newer event. The card cannot prove who holds the key or which
 
 **The reader fetches selectively.** Both commands authenticate to the inbox, linking your key, network address and timing.
 The first shows store claims from pinned senders. It downloads no packages and exits 1 for pending claims.
-After choosing the store independently, allow that exact origin for every pinned sender in this run.
+After choosing the store independently, allow that exact origin for every unblocked pinned sender in this run.
 
 ```sh
 bean-deliver receive -inbox wss://bob.example -out inbox
@@ -112,6 +112,49 @@ For a reply, switch roles and use the original sender's inbox. Each peer can upl
 The inbox sees the sender's network address, the reader's delivery key and the timing. The sender signs no AUTH.
 A relay can accept and drop a notice. It can refuse and still deliver it. A malformed reply leaves delivery unknown.
 Keep the upload key. No acknowledgment proves receipt, access controls or deletion. See [store disclosure and recovery](#use-a-separate-store).
+
+## Review requests and block a sender
+
+This needs a source build with [build 4](../../docs/plans/2026-12-17-requests-and-blocks.md).
+Upgrade **every reader** first. Older clients ignore blocks. Use a private terminal. Choose one inbox for each query.
+
+```sh
+bean-deliver requests                          # your configured private host
+bean-deliver requests -inbox wss://inbox.example  # your chosen public relay
+```
+
+Both commands sign AUTH. The relay learns your delivery key, network address and timing.
+Each asks for the same notices as `receive`. Neither looks up cards, contacts a store, fetches packages, changes pins or records receipts.
+The client can create its usual lock file.
+
+- It checks the wrap, recipient, expiry, signed seal, matching author and notice. It skips seen wraps, pins and blocks.
+- Each row gives the sender's full delivery public key and a count of distinct wraps in that answer. Rows sort by key.
+- A sender can wrap one notice many times. A relay can omit or replay notices. At 1000 notices, more can wait.
+- A key proves no person's identity. For a contact, check the full key, identity words and address words independently with the person.
+- A request gives no permission to pin, fetch or reply. Follow the [contact steps](#one-time-setup-both-peers) separately.
+
+Manage blocks offline in the same client folder. Use `-dir <folder>` before each command if needed.
+
+```sh
+bean-deliver block add      # enter the full delivery public key at the prompt
+bean-deliver block list     # one key per line, in ascending order
+bean-deliver block remove   # enter the full key again
+```
+
+Only you enter a key, even after `init -plain`. Use 64 lower-case hex digits. The command refuses names, prefixes and addresses.
+Use the **seal signer** shown by `requests` or the delivery key of your contact.
+Courier can check the key's form only. It will accept a valid outer wrap key, but blocking that temporary key leaves the sender unblocked.
+Keep this list private. The ordinary `list` command neither shows nor checks it.
+Check the exit status of `block list` and `requests` before using any output. Discard a partial list on failure.
+If the AUTH warning cannot be printed, `requests` stops before contacting the relay.
+
+- A block follows the seal signer across contact names and inboxes in **this folder only**. It wins even if you later pin that key.
+- For a valid blocked notice, `receive` counts a skip. It shows no store, checks no local package and records no receipt.
+- A block alone causes no failure. Removing one can let a later `receive` fetch pending packages under the usual pin and store checks.
+- A different key starts as a stranger. An unblocked contact can send the same bytes. Sending, saved files and remote copies stay unchanged.
+- A relay can still send blocked notices. They still count toward its answer limit.
+- Keep the latest `blocks` file with your backup. Restoring an older copy or losing the file can undo a block.
+- A damaged list stops both inbox commands. Keep the file in place. Restore the current copy for this delivery key before reading notices again.
 
 ## Use a separate store
 
@@ -130,7 +173,7 @@ bean-deliver receive -store https://store.example -out inbox
 
 The sender runs the first command with the full record ID from bean. The reader creates `inbox` first.
 The middle command shows a pinned key's claim and skips that store. It exits 1 while a notice waits.
-The last command allows that origin for **all pinned contacts** in this run. It saves no choice.
+The last command allows that origin for **all unblocked pinned contacts** in this run. It saves no choice.
 All three commands keep using the configured relay. Both receive commands still fetch older notices through the private host.
 A missing pin, a different origin or a failed fetch leaves the new notice available for retry until expiry.
 The reader still checks the file offline in bean with the expected signer and the full record ID.
@@ -195,6 +238,9 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
 | `send [[-inbox <origin>] -store <origin>] <name> <package> <share or reply id>` | uploads the file, reads it back, then sends one notice | yes, except with a key of `init -plain` |
 | `receive [-inbox <origin>] [-store <origin>] -out <folder>` | fetches new packages from pinned contacts. Use letters, digits and `. _ / + @ -` for the folder. Avoid an initial `-` and any `..` part | as `send` |
+| `requests [-inbox <origin>]` | lists unpinned senders without fetching packages | as `send` |
+| `block add`, `block remove` | changes the local block list by full delivery public key | yes, with either kind of key |
+| `block list` | prints the local block list | as `send` |
 | `take-back [-store <origin>] <sha256>` | requests deletion with the keys recorded for that hash and destination | as `send` |
 | `card publish -address <age1...> [-inbox <origin>]` | signs an address and optional inbox for each relay of `card-relays`. See [Peer cards](#peer-cards) | yes, with either kind of key |
 | `card publish -empty` | asks each relay to stop giving your card | as above |
@@ -205,11 +251,12 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it. After the command it is refused.
 - Enter passphrases, private host addresses and identity words only at their terminal prompts. Public inbox and store origins go on the command line.
 - Exit 0: done. Exit 1: failed or refused. Exit 2: an error of use.
-- Each line at the left margin starts with a fixed word: `made`, `host`, `wrote`, `contact`, `pinned`, `to send`, `sent`, `receive`, `received`, `take-back`, `taken back` or `list`.
+- `block list` prints one public key per line. Other lines at the left margin start with a fixed word.
+- These include `requests`, `block`, `made`, `host`, `wrote`, `contact`, `pinned`, `to send`, `sent`, `receive`, `received`, `take-back`, `taken back` or `list`.
 - A routed send also prints `asking` and `failed` for card queries. A card command adds `card publish`, `card find`, `signed`, `asking`, `OK`, `NOT published`, `not known`, `failed`, `not checked` and `left out`.
 - A refusal starts with the name of the command, as some other lines do. The exit code tells a refusal apart: 1 or 2.
 - A line that starts with two spaces belongs to the line above it. `help` and the usage words are plain text.
-- Each prompt for the passphrase names the host first, but that of `card publish`, which names the card. No card command reads the host file.
+- The passphrase prompt names the host for an inbox query, the card for publication and the folder for local blocks.
 - No line of output holds a character of the address's path, nor of the path of a card relay.
 
 ### send
@@ -236,7 +283,7 @@ The delivery key opens the sealed pin. With private delivery, it also opens the 
 
 ### receive
 
-`receive` signs the relay's challenge and asks for notices to your delivery key. It checks the seal and the pin before considering a fetch.
+`receive` signs the relay's challenge and asks for notices to your delivery key. It checks the seal, the local block list and the pin before considering a fetch.
 
 - Before fetching, it counts waiting files by digest. If two sizes disagree for one digest, it omits the total size.
 - It writes each package as `<sha256>.bean`, over no file. Before the fetch it looks at that name.
@@ -249,8 +296,8 @@ The delivery key opens the sealed pin. With private delivery, it also opens the 
 - A share that came before from the same contact, with the same hash and its file in the folder, is in the folder already. That is no failure.
 - A repeated record id from that contact with a missing or different file stops the fetch. The words name the line of `seen-shares` to remove to take it again.
 - A 404 from the private host can follow a deletion or expiry. A public 404 says nothing about retention.
-- A notice whose package was taken back keeps `receive` at exit 1 until the notice expires, as a stranger's notice does.
-- Anyone who holds the host's address can send notices to your delivery key. A stranger's notice is not recorded, so it cannot be put aside, and it counts at each run.
+- A failed fetch for a package taken back by an unblocked sender leaves the notice pending. Then `receive` exits 1.
+- Anyone who holds the host's address can send notices to your delivery key. An unblocked stranger's notice counts at each run. See [requests and blocks](#review-requests-and-block-a-sender).
 - 1000 newer notices hide older ones until those expire.
 - A package that was received is not fetched again. That holds also when its file is gone, or `-out` names another folder: `receive` counts its notice as seen before, and exits 0.
 - To get it again, ask the sender to send again. The new notice meets `seen-shares`, and the words name the line to remove. Remove it, and run `receive` again.
@@ -348,13 +395,17 @@ An earlier build does not read a line of six fields.
 - With a key that has a passphrase, run `list` and `me`, and `card find` when the person asks. The person runs the rest, each at a terminal. An address for `me` comes from the person.
 - With a key with no passphrase, you may also run `send`, `receive` and `take-back`. Run one only when the person asked for that act, and named the file and the contact.
 - `list` says which kind of key the folder holds.
+- Only with a key with no passphrase, run `requests` or `block list` when the person explicitly asks for that command.
+- Explain that `requests` links the delivery key to the reader's network address and timing at the relay. Show results only to the person.
+- Never choose a pin, store or block from a request. Never run `block add` or `block remove`. The person enters the key themselves.
+- Blocks apply in one folder only. Older builds ignore them. Removing a block can allow pending packages from a pinned sender.
 - Never choose a key with no passphrase for the person.
 - Do not run the printed `bean check-bundle` or `bean accept` line. Never pass `-key` to bean, and never run `bean share` or `bean reply`.
-- Never read the files of the client's folder. `list` shows what you may see.
+- Never read the files of the client's folder. Use the allowed commands only.
 - The person makes each folder of the client, and runs `host` for private delivery. Never copy, move, remove or edit a file of a client's folder.
 - Only pass `-store` when the person named that exact origin for this act. Never choose one from a notice, a saved line or history.
 - Pass `-inbox` only for the exact public origin the person named for this act. A card gives no such permission.
-- Explain that `-store` covers all pinned contacts this run. Only a private relay run processes storeless notices.
+- Explain that `-store` covers all unblocked pinned contacts this run. Only a private relay run processes storeless notices.
 - Never tell the person which host to write on a line of `uploads`. Show the words of `take-back` as printed.
 - Never install or run another build of the client. Releases before v0.1.2 use the current host even for uploads sent elsewhere.
 - Pass `-dir` only for a folder that the person named. The person may keep more than one folder, one for each host. Ask which, and guess none.
@@ -517,6 +568,7 @@ bean-deliver -dir <second folder> host
 - The second line copies the delivery key and its public half. The third copies the pins. With no contact yet, leave the third line out.
 - The fourth line stores the second host's address, at a prompt with no echo.
 - So the second folder holds the key and the pins, and nothing else of the first. It has no `uploads` and no lists of the first.
+- Before reading any notices there, set your blocks separately. Check `block list` in each folder.
 - The upload record follows the chosen folder, including public uploads. Name the folder with `-dir <second folder>` before each command.
 - A peer pins one delivery key, and one contact file serves both folders.
 - It is a second copy of the delivery key on the same machine. With `init -plain`, it is a second key file in clear.
@@ -574,20 +626,27 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 | `uploads` | a line for each upload: hash, share or reply id, contact, the upload's key in clear, time, host. A line of a build before v0.1.2 has no host |
 | `seen-wraps` | a line for each wrap at an end: id, expiration, time added |
 | `seen-shares` | a line for each package written: contact, record id from the notice, hash, time |
-| `lock` | held while a mutating command runs, so two runs do not race |
+| `blocks` | one sealed line for the local set of blocked delivery keys, even after `init -plain` |
+| `lock` | held by mutating commands, `requests` and `block list` |
 
-- A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` the second line holds the same text in clear.
+- A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` only the host and pins use clear second lines. The single `blocks` line stays sealed.
+- The `blocks` file holds one NIP-44 line with a final LF, at most 128 KiB. Its absence means no blocks.
+- Its plaintext is `blocks-v1`, followed by one space before each key. No other spaces occur.
+- Use up to 1000 distinct valid public keys in increasing order, each in 64 lower-case hex digits. The empty set is `blocks-v1`.
+- Updates sync the new file, rename it, then sync the folder. A folder sync failure can leave the new file in place.
+- The seal checks the contents. It cannot detect removal or rollback. In plain mode anyone with the folder can open and replace the list.
 - The sealed line of `host` is `https://<name>[:port]/<secret>`.
 - A private upload records the clear origin from `host`. A public upload records `store=https://<name>[:port]`. Neither includes a path.
 - The sealed line of a pin is `<name> <delivery key> <address> <time of the pin> <eight words>`.
 - After the passphrase the client reads only the sealed lines. It refuses a file whose clear line says another thing, or a pin under another name.
 - A line of `seen-wraps` goes at its expiration, or 8 days after it was added, whichever is first. `seen-shares` is never pruned.
-- A list past 16 MiB stops the command, and its words say to move the file away. No run of the client writes so much.
+- An upload or receipt list past 16 MiB stops the command, and its words say to move the file away. No run of the client writes so much.
 - `init` writes `delivery.pub` first, and the key last. A stop between the two leaves a public half that the next `init` names.
 - To leave is to copy the folder. `nak` reads it, as below. Each line was run with nak 0.22.3 on a made-up key.
 - Run them only to leave, at your own terminal, in the folder. Never run them through an assistant: what they print is secret.
 - `nak decrypt --sec "$(cat delivery.ncryptsec)" -p "$(cat delivery.pub)" '<sealed line>'` asks for the passphrase at the terminal. nak 0.22.3 shows a `*` for each character typed.
-- It prints the sealed line in clear: the host's secret address, or a pin with the contact's words. The list of processes shows only the sealed key and the sealed line.
+- It prints the host's secret address, a pin with the contact's words, or the block list. Keep that output private.
+- The list of processes shows the sealed key and the sealed line. To read blocks with either key type, use `bean-deliver block list`.
 - `nak key decrypt "$(cat delivery.ncryptsec)"` asks for the passphrase the same way, and prints the delivery key itself in hex.
 - Do not give the passphrase as a second argument, or the key in hex to `--sec`. Each then shows in the list of processes and in the shell's history.
 - A lost passphrase means a new delivery key, and a new contact file to each peer.

@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -23,7 +25,7 @@ import (
 // those bytes that is there, and a package written.
 //
 // It exits 0 when each notice ended as a package written, one seen
-// before, or one in the folder already. Any other end exits 1, after
+// before, locally blocked, or already on disk. Other ends exit 1, after
 // the count of each class.
 func cmdReceive(e *env, args []string) error {
 	inbox, store, args, err := deliveryOptions(args)
@@ -53,6 +55,28 @@ func cmdReceive(e *env, args []string) error {
 	if fi, err := os.Stat(out); err != nil || !fi.IsDir() {
 		return useErr("%s is not a folder. Nothing was fetched", out)
 	}
+	return e.readInbox(inbox, store, out)
+}
+
+// requests never takes a store or output folder. Only receive has a
+// nonempty output folder, checked before opening the delivery key.
+func cmdRequests(e *env, args []string) error {
+	var inbox address
+	if len(args) != 0 {
+		if len(args) != 2 || args[0] != "-inbox" {
+			return useErr("requests [-inbox <wss origin>]")
+		}
+		var ok bool
+		inbox, ok = parseInbox(args[1])
+		if !ok {
+			return useErr(inboxUse)
+		}
+	}
+	return e.readInbox(inbox, address{}, "")
+}
+
+func (e *env) readInbox(inbox, store address, out string) error {
+	preview := out == ""
 	if err := e.needKey(); err != nil {
 		return err
 	}
@@ -62,38 +86,51 @@ func cmdReceive(e *env, args []string) error {
 	}
 	defer unlock()
 	// Before the prompt, and before the relay is dialed.
-	now := e.now()
-	seen, err := e.seenWraps(now)
+	wrapLines, err := e.readLines(seenWraps, "Nothing was fetched")
 	if err != nil {
 		return err
 	}
-	shares, nShares, err := e.seenShares()
-	if err != nil {
-		return err
+	var shares map[string]shareLine
+	var nShares int
+	if !preview {
+		shares, nShares, err = e.seenShares()
+		if err != nil {
+			return err
+		}
 	}
-	shown, err := e.relayName(inbox, "fetched")
+	shown, err := e.relayName(inbox, e.verb)
 	if err != nil {
 		return err
 	}
 	if err := e.needPins(); err != nil {
 		return err
 	}
-	if inbox.base != "" {
+	if preview {
+		e.p.line("requests: AUTH links your delivery key, network address and timing at %s.", shown)
+		e.p.line("  This lists unpinned sender keys from one answer. No files will be fetched. Never pin a key from a notice.")
+		if e.p.err != nil {
+			return e.p.err
+		}
+	} else if inbox.base != "" {
 		e.p.line("receive: AUTH links your delivery key, network address and timing at %s.", shown)
 		e.p.line("  Pins record entered identity words. They cannot prove who holds a key.")
 		if store.base == "" {
 			e.p.line("  Show store claims only. No file will be fetched.")
 		} else {
-			e.p.line("  Allow %s for all pinned contacts this run. Skip notices without a store.", store.base)
+			e.p.line("  Allow %s for all unblocked pinned contacts this run. Skip notices without a store.", store.base)
 		}
 	} else if store.base != "" {
-		e.p.line("receive: for this run, allow %s for all pinned contacts. Older notices still use the private host.", store.base)
+		e.p.line("receive: for this run, allow %s for all unblocked pinned contacts. Older notices still use the private host.", store.base)
 	}
 	var approved *link
 	if store.base != "" {
 		approved = e.link(store)
 	}
 	sk, pk, err := e.openKey(e.passPrompt(shown))
+	if err != nil {
+		return err
+	}
+	blocks, err := e.openBlocks(sk, pk)
 	if err != nil {
 		return err
 	}
@@ -110,14 +147,26 @@ func cmdReceive(e *env, args []string) error {
 	for _, p := range pins {
 		byKey[p.delivery] = p
 	}
+	now := e.now()
+	seen, err := e.seenWraps(wrapLines, now, !preview)
+	if err != nil {
+		return err
+	}
 	l := e.link(a)
 	ctx := context.Background()
 	raws, full, err := l.fetchWraps(ctx, sk, pk, now)
 	if err != nil {
+		if preview {
+			return errors.New("the relay did not give a complete authenticated answer. No requests were listed")
+		}
 		return fmt.Errorf("%s. Nothing was fetched", err)
 	}
-	// The first line at the margin: what follows belongs to it.
-	e.p.line("receive: the relay gave %s", count(len(raws), "notice", "notices"))
+	now = e.now() // A notice may have expired while waiting for the relay.
+	if !preview {
+		e.p.line("receive: the relay gave %s", count(len(raws), "notice", "notices"))
+	}
+	requests := map[string]int{}
+	blocked := 0
 
 	r := &reading{e: e, out: out, shares: shares, nShares: nShares, count: map[refusal]int{}, verified: map[string]int64{}}
 	type todo struct {
@@ -143,12 +192,26 @@ func cmdReceive(e *env, args []string) error {
 		met[w.ID] = true
 		o, err := openLayers(w, exp, sk)
 		if err != nil {
-			r.refuse(err, o)
+			if !preview {
+				r.refuse(err, o) // can record an unreadable wrap
+			}
+			continue
+		}
+		// Only the verified seal identifies the sender. Stop before
+		// revealing a store or accepting even a matching local file.
+		if _, stop := slices.BinarySearch(blocks, o.sender); stop {
+			blocked++
 			continue
 		}
 		// R19: only a pinned key causes a fetch. The wrap stays off the
 		// list, so that a pin put right later finds it.
 		p, ok := byKey[o.sender]
+		if preview {
+			if !ok {
+				requests[o.sender]++
+			}
+			continue
+		}
 		if !ok {
 			r.refuse(rStranger, opened{})
 			continue
@@ -181,6 +244,20 @@ func cmdReceive(e *env, args []string) error {
 		} else if prior := waits[o.n.sha256]; prior != 0 && prior != o.n.size {
 			conflict = true
 		}
+	}
+	if preview {
+		e.p.line("requests: %s. A key does not identify a person. Different wraps can carry the same notice.", count(len(requests), "unpinned key", "unpinned keys"))
+		for _, key := range slices.Sorted(maps.Keys(requests)) {
+			e.p.line("  %s  %s", key, count(requests[key], "distinct wrap", "distinct wraps"))
+		}
+		e.p.line("  A relay can hide notices. Blocks apply only to the chosen keys in this client folder.")
+		if full {
+			e.p.line("  The answer reached 1000 notices. More may wait.")
+		}
+		return e.p.err
+	}
+	if blocked > 0 {
+		e.p.line("  Skipped by local block: %s.", count(blocked, "notice", "notices"))
 	}
 	// R23: what waits, before the first fetch. It asks nothing.
 	if conflict {
@@ -498,11 +575,7 @@ var hardLink = os.Link
 // seenWraps reads the ids of seen-wraps. A line goes at its expiration,
 // or 8 days after it was added, whichever is first (3.2). The file is
 // written again only when a line goes.
-func (e *env) seenWraps(now time.Time) (map[string]bool, error) {
-	ls, err := e.readLines(seenWraps, "Nothing was fetched")
-	if err != nil {
-		return nil, err
-	}
+func (e *env) seenWraps(ls []string, now time.Time, prune bool) (map[string]bool, error) {
 	m := map[string]bool{}
 	var keep []string
 	for _, l := range ls {
@@ -519,7 +592,7 @@ func (e *env) seenWraps(now time.Time) (map[string]bool, error) {
 		m[f[0]] = true
 		keep = append(keep, l)
 	}
-	if len(keep) != len(ls) {
+	if prune && len(keep) != len(ls) {
 		if err := writeLines(e.path(seenWraps), keep); err != nil {
 			return nil, fmt.Errorf("%s could not be written. Nothing was fetched", e.path(seenWraps))
 		}

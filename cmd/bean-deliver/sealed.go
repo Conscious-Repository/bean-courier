@@ -15,7 +15,7 @@ import (
 // (3.2). After the passphrase the client reads only the sealed lines, and
 // refuses a file whose clear line says another thing.
 
-// After init -plain no line is sealed (3.8): the second line holds the
+// After init -plain the host and pins use clear text (3.8). The second line holds the
 // same text in clear.
 func (e *env) seal(sk, pk, text string) (string, error) {
 	if e.plain {
