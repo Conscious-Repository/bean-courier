@@ -228,6 +228,14 @@ GUARDS = [
 # client fail no test alone, and are not here: os.SameFile in send, and
 # the one p tag of a wrap, which the count of its tags holds too.
 GUARDS += [
+    ('C route OK needs a boolean', 'TestRouteDenied',
+     [('cmd/bean-deliver/net.go', ' || ok == nil || json.Unmarshal(m[2], &why)', ' || json.Unmarshal(m[2], &why)')]),
+    ('C route OK needs a reason string', 'TestRouteDenied',
+     [('cmd/bean-deliver/net.go', ' || why == nil {', ' {')]),
+    ('C route refusal can still deliver', 'TestRouteDenied',
+     [('cmd/bean-deliver/net.go', 'if !ok && l.a.secret == "" {', 'if false {')]),
+    ('C route malformed acknowledgment', 'TestRouteDenied',
+     [('cmd/bean-deliver/send.go', 'if inbox.base != "" {\n\t\t\t\treturn e.keptPublic', 'if false {\n\t\t\t\treturn e.keptPublic')]),
     ('C route scheme', 'TestRouteForm',
      [('cmd/bean-deliver/address.go', "!ok || strings.Contains(host, \"nsec1\")", "!ok && false || strings.Contains(host, \"nsec1\")")]),
     ('C route secret key', 'TestRouteForm',
@@ -908,7 +916,7 @@ GUARDS += [
     ('C K net: no body of a refusal', 'TestCardNoRelayText',
      [('cmd/bean-deliver/cardnet.go', 'resp.Body.Close()\n\t\treturn nil, fmt.Errorf("the relay refused the connection with the code %d", resp.StatusCode)', 'defer resp.Body.Close()\n\t\treturn nil, fmt.Errorf("the relay refused the connection with the code %d %s", resp.StatusCode, words(resp))')]),
     ("C K net: a relay's words cut", 'TestCardPublishAnswers',
-     [('cmd/bean-deliver/net.go', '\t\treturn ok, asciiCut(why, 120), nil', '\t\treturn ok, why, nil')]),
+     [('cmd/bean-deliver/net.go', '\t\treturn *ok, asciiCut(*why, 120), nil', '\t\treturn *ok, *why, nil')]),
     ('C K net: no OK is not known', 'TestCardPublishAnswers',
      [('cmd/bean-deliver/cardnet.go', '\tcase err != nil:\n\t\treturn putUnknown, err.Error()', '\tcase err != nil:\n\t\treturn putRefused, err.Error()')]),
     ("C K net: no host's words for a card relay", 'TestCardRelayFails',

@@ -365,3 +365,37 @@ func TestRouteRefusal(t *testing.T) {
 		t.Fatal("public refusal touched another service")
 	}
 }
+
+func TestRouteDenied(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		reply []any
+		want  string
+	}{
+		{"refused", []any{false, "blocked"}, "inbox answered OK false. It may still deliver the notice"},
+		{"null flag", []any{nil, "blocked"}, "not of its form"},
+		{"null reason", []any{true, nil}, "not of its form"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sc, box, s := newStandCards(t), publicInbox(t), publicStore(t)
+			box.ok = tc.reply
+			p, reader := carder(t, sc), carder(t, sc)
+			reader.must([]string{"publish", testPass}, "card", "publish", "-address", vectorAddr, "-inbox", inboxURL(box))
+			storePin(t, p, reader, "reader")
+			file, hash := pkgFile(t, 5000)
+			mark := p.len()
+			code := p.run([]string{testPass}, "send", "-inbox", inboxURL(box), "-store", s.s.URL, "reader", file, madeUpShare())
+			box.mu.Lock()
+			n := len(box.wraps)
+			box.mu.Unlock()
+			said := since(p, mark)
+			if n != 1 || s.logged("PUT") != 1 || s.logged("DELETE") != 0 || uploadsOf(p) == "" || !strings.Contains(said, "take-back -store "+s.s.URL+" "+hash) {
+				t.Errorf("retained %d notices, missing recovery or unexpected delete", n)
+			}
+			if code != 1 || !strings.Contains(said, tc.want) || strings.Contains(said, "did not take the notice") ||
+				(tc.name != "refused" && !strings.Contains(said, "Delivery remains unknown")) {
+				t.Errorf("exit %d, retained %d, got %s", code, n, lineOf(said, "send: "))
+			}
+		})
+	}
+}

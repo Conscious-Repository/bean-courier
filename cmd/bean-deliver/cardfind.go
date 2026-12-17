@@ -16,10 +16,12 @@ import (
 	"github.com/nbd-wtf/go-nostr"
 )
 
+const cardUsage = "card publish -address <age1...> [-inbox <wss origin>], card publish -empty, or card find [-out <file>]"
+
 // cmdCard runs card publish or card find (the scope of peer cards).
 func cmdCard(e *env, args []string) error {
 	if len(args) == 0 {
-		return useErr("card publish -address <age1...>, card publish -empty, or card find [-out <file>]")
+		return useErr(cardUsage)
 	}
 	switch args[0] {
 	case "publish":
@@ -27,7 +29,7 @@ func cmdCard(e *env, args []string) error {
 	case "find":
 		return cardFind(e, args[1:])
 	}
-	return useErr("card publish -address <age1...>, card publish -empty, or card find [-out <file>]")
+	return useErr(cardUsage)
 }
 
 var digitsForm = regexp.MustCompile(`^[0-9a-f]{16,64}$`)

@@ -110,7 +110,8 @@ The sender gives the full record ID separately. Check the received file offline 
 For a reply, switch roles and use the original sender's inbox. Each peer can upload to a different store.
 
 The inbox sees the sender's network address, the reader's delivery key and the timing. The sender signs no AUTH.
-An OK is the relay's claim. It cannot prove receipt, access controls or deletion. See [store disclosure and recovery](#use-a-separate-store).
+A relay can accept and drop a notice. It can refuse and still deliver it. A malformed reply leaves delivery unknown.
+Keep the upload key. No acknowledgment proves receipt, access controls or deletion. See [store disclosure and recovery](#use-a-separate-store).
 
 ## Use a separate store
 

@@ -218,15 +218,17 @@ func (r *relay) waitOK(id string) (bool, string, error) {
 		if err != nil {
 			return false, "", err
 		}
-		var got, why string
-		var ok bool
+		var got string
+		var why *string
+		var ok *bool
 		if label != "OK" || len(m) != 3 || json.Unmarshal(m[0], &got) != nil || got != id {
 			continue
 		}
-		if json.Unmarshal(m[1], &ok) != nil || json.Unmarshal(m[2], &why) != nil {
+		// JSON null must not count as a refusal or an empty reason.
+		if json.Unmarshal(m[1], &ok) != nil || ok == nil || json.Unmarshal(m[2], &why) != nil || why == nil {
 			return false, "", errNotOfForm
 		}
-		return ok, asciiCut(why, 120), nil
+		return *ok, asciiCut(*why, 120), nil
 	}
 }
 
@@ -253,6 +255,9 @@ func (l *link) publish(ctx context.Context, w nostr.Event) error {
 	ok, why, err := r.waitOK(w.ID)
 	if err != nil {
 		return errUnknown{err.Error()}
+	}
+	if !ok && l.a.secret == "" {
+		return errors.New("the inbox answered OK false. It may still deliver the notice")
 	}
 	if !ok {
 		return fmt.Errorf("the relay did not take the notice (%s)", said(why))

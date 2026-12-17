@@ -145,6 +145,9 @@ func cmdSend(e *env, args []string) error {
 	if err := relay.publish(ctx, w); err != nil {
 		var u errUnknown
 		if errors.As(err, &u) {
+			if inbox.base != "" {
+				return e.keptPublic(l.a, n.sha256, fmt.Sprintf("the inbox did not confirm the notice (%s). Delivery remains unknown", err))
+			}
 			unknown := fmt.Errorf("the notice went out, and then: %s. Whether the relay holds it is not known", err)
 			if n.store != "" {
 				return e.keptPublic(l.a, n.sha256, unknown.Error())

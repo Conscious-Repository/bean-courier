@@ -229,11 +229,14 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 		case "EVENT":
 			json.Unmarshal(m[1], &ev)
 			ok := si.ok
-			if ok == nil {
-				ok = []any{true, ""}
+			// A public inbox may retain a wrap despite refusing it.
+			if ok == nil || si.secret == "" {
 				si.mu.Lock()
 				si.wraps = append(si.wraps, m[1])
 				si.mu.Unlock()
+			}
+			if ok == nil {
+				ok = []any{true, ""}
 			}
 			put(append([]any{"OK", ev.ID}, ok...)...)
 		case "REQ":
