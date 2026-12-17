@@ -147,6 +147,11 @@ type relay struct {
 }
 
 func (l *link) dialRelay(ctx context.Context) (*relay, error) {
+	if l.a.secret == "" {
+		// A public dial never gives instructions to replace a private
+		// host or prints a response body from the server.
+		return (cardLink{l: l}).dial(ctx, l.a.relay())
+	}
 	ws, resp, err := websocket.Dial(ctx, l.a.relay(), &websocket.DialOptions{HTTPClient: l.c, CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
 		if resp == nil {
@@ -291,7 +296,10 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		return nil, false, err
 	}
 	if !ok {
-		// R5: the two causes.
+		// R5: distinguish a public refusal from a stale private path.
+		if l.a.secret == "" {
+			return nil, false, errors.New("the public inbox refused AUTH. Check the chosen relay and this machine's clock")
+		}
 		return nil, false, fmt.Errorf("the relay refused the AUTH (%s). The address on record may not be current, or this machine's clock may be more than 10 minutes off. The person checks the clock first, then asks the operator for the current address", said(why))
 	}
 	const sub = "inbox"

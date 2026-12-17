@@ -626,7 +626,7 @@ func TestHelpFolders(t *testing.T) {
 	p := newPerson(t)
 	p.must(nil, "help")
 	for _, want := range []string{
-		"- The person makes each folder of the client, and runs host in it.\n  Never copy, move, remove or edit a file of a client's folder.\n",
+		"- The person makes each folder of the client, and runs host for private delivery.\n  Never copy, move, remove or edit a file of a client's folder.\n",
 		"  Never tell the person which host to write on a line of uploads: show the words of take-back as printed.\n",
 		"  Never install or run another build of the client.\n",
 		"- Pass -dir only for a folder that the person named.",

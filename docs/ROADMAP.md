@@ -19,5 +19,9 @@ The loopback trial also used a second signer and a separate Blossom mirror. The 
 **Separate stores (decision 36, source build).** [Name a store in the notice](plans/2026-12-16-named-store.md) adds an optional origin inside the seal.
 The reader must choose that origin independently. The hybrid loopback test now also uses a different store in each direction.
 
-**Next for 0.9.** Design a route on a card. Both peers still use the configured private relay.
-Requests, blocks, an open host and the two-person trial remain open. One trial path needs a third-party relay and Blossom store without this project's server.
+**Separate inboxes (decision 37, source build).** [Put a route on the signed card](plans/2026-12-17-signed-route.md).
+Each reader can name one public relay. Senders check the latest returned claim against the opened pin and their own relay choice.
+A reader can see store claims before choosing where to fetch. The loopback test uses two inboxes, two stores and a separate card relay.
+
+**Next for 0.9.** Design the request and block lists. Keep the check by voice until a separate design covers pins by key alone.
+An open host and the two-person trial remain open. One trial path needs a third-party relay and Blossom store without this project's server.

@@ -92,6 +92,24 @@ func hostName(e *env) string {
 	return ""
 }
 
+// A public inbox never needs the private host file, even for a prompt.
+func (e *env) relayName(inbox address, verb string) (string, error) {
+	if inbox.base != "" {
+		return inbox.relay(), nil
+	}
+	if err := e.needHost(verb); err != nil {
+		return "", err
+	}
+	return hostName(e), nil
+}
+
+func (e *env) openRelay(inbox address, sk, pk string) (address, error) {
+	if inbox.base != "" {
+		return inbox, nil
+	}
+	return openHost(e, sk, pk)
+}
+
 func openHost(e *env, sk, pk string) (address, error) {
 	clear, sealed, err := twoLines(e.path(hostFile), maxHostFile)
 	if err != nil {

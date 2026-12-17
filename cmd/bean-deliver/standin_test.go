@@ -201,6 +201,7 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 		ws.Write(ctx, websocket.MessageText, b)
 	}
 	put("AUTH", "a made-up challenge")
+	authed := false
 	for {
 		_, b, err := ws.Read(ctx)
 		if err != nil {
@@ -208,15 +209,22 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 		}
 		var m []json.RawMessage
 		var label, sub string
-		var ev struct {
-			ID string `json:"id"`
-		}
+		var ev nostr.Event
 		if json.Unmarshal(b, &m) != nil || len(m) < 2 || json.Unmarshal(m[0], &label) != nil {
 			continue
 		}
 		switch label {
 		case "AUTH":
 			json.Unmarshal(m[1], &ev)
+			if si.secret == "" {
+				ok, err := ev.CheckSignature()
+				if err != nil || !ok || !ev.CheckID() || ev.Kind != nostr.KindClientAuthentication ||
+					!ev.Tags.ContainsAny("relay", []string{inboxURL(si)}) || !ev.Tags.ContainsAny("challenge", []string{"a made-up challenge"}) {
+					si.t.Error("invalid public inbox AUTH")
+				}
+				authed = true
+				si.note("AUTH " + ev.PubKey)
+			}
 			put("OK", ev.ID, true, "")
 		case "EVENT":
 			json.Unmarshal(m[1], &ev)
@@ -229,6 +237,9 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 			}
 			put(append([]any{"OK", ev.ID}, ok...)...)
 		case "REQ":
+			if si.secret == "" && !authed {
+				si.t.Error("read without AUTH")
+			}
 			json.Unmarshal(m[1], &sub)
 			si.mu.Lock()
 			si.req = b

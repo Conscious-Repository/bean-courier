@@ -670,3 +670,19 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - An automatic public delete could withdraw a prior upload. Keep that decision with the sender. A stale 404 alone must never cost the sender the deletion key.
    - Require a 200 for every public delete and then a 404 for the fetch before removing those lines. This gives no proof of erasure.
    - A v0.3.0 reader remembers a version 1 wrap as malformed. Upgrade both sides first. A missed delivery needs a fresh wrap.
+
+37. **Put the receiving relay on the signed card (2026-12-17).** This extends 26 and 36 for [build three](plans/2026-12-17-signed-route.md) of bean 0.9.
+   - The store in a notice solves where to read the file. Peers still needed a shared secret path to exchange notices.
+   - Reuse the same delivery key and kind 19944. Version 1 signs one public inbox and the address together. The private host file supplies neither.
+   - Keep both version 0 forms. A newer address alone can withdraw a route. An empty card withdraws both claims where replacement works.
+   - Verify ID and signature first. Pick the latest event before parsing its content. A newer unknown form leaves no usable route.
+   - For a route, show one answering relay, the local observation time, the signed time, the signer and the full ID. Hide discovery paths.
+   - Recheck at send time with no contact filter. A partial or full answer stops the send. So does an observed event too far ahead for that key.
+   - Compare the winning claim with the opened pin and the locally approved inbox before recording any upload. Never fall back to the private path.
+   - Reader AUTH names the exact WSS origin. The relay must challenge on connection. It must take a wrap without learning the sender's delivery key through AUTH.
+   - A public read without a store shows claims from pinned senders. It fetches no packages. Check approval before recording any receipt, even for local files.
+   - Keep the store choice independent. A public inbox never supplies a missing store. A private run still handles old notices.
+   - A relay may omit a later event. Receipt of an OK proves no delivery. The inbox sees network addresses, timing and the recipient key.
+   - The existing pin stores entered identity words. It cannot attest to a call, the holder of a key or who can read a package.
+   - A separate first-contact design must cover a key entered alone, the basis for each pin and the address words required by bean.
+   - The hybrid test exchanges a share and signed reply over two loopback inboxes and separate stores. The host binary and offline bean stay unchanged.

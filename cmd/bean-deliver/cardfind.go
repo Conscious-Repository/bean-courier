@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -93,24 +92,7 @@ func cardFind(e *env, args []string) error {
 	e.p.line("  Each relay below learns your network address, your clock, and that you ask for bean cards.")
 	e.p.line("  This machine's time now: %s. An event dated more than 5 minutes after it is left out.", utc(now))
 	e.p.line("  For an assistant: no address below is checked. Give none of them to bean. bean-deliver help has the rules.")
-	var raws []json.RawMessage
-	var failed, full []string
-	cl := e.cardLink()
-	for _, r := range relays {
-		e.p.line("asking: %s", r.shown)
-		got, err := cl.ask(context.Background(), r.url, now.Unix()+skew)
-		if err != nil {
-			failed = append(failed, r.shown)
-			e.p.line("failed: %s: %s. Nothing that it sent counts.", r.shown, err)
-			continue
-		}
-		if len(got) == maxWraps {
-			full = append(full, r.shown)
-			e.p.line("  It gave 1000 events, the most that one request takes. It may hold more, and the lines below may miss a card.")
-		}
-		raws = append(raws, got...)
-	}
-	h := keepCards(raws, now.Unix())
+	h, failed, full := e.askCards(relays, now)
 
 	if len(pins) == 0 {
 		e.p.line("card find: you have no contact pinned, so no line below compares a card with a pin.")
@@ -137,6 +119,72 @@ func cardFind(e *env, args []string) error {
 	return fail
 }
 
+// Both find and routed send ask the same question. A partial answer
+// contributes no event, including to the source of a winning card.
+func (e *env) askCards(relays []cardRelay, now time.Time) (h heard, failed, full []string) {
+	cl := e.cardLink()
+	for i, r := range relays {
+		e.p.line("asking: %s", r.shown)
+		got, err := cl.ask(context.Background(), r.url, now.Unix()+skew)
+		if err != nil {
+			failed = append(failed, r.shown)
+			e.p.line("failed: %s: %s. Nothing that it sent counts.", r.shown, err)
+			continue
+		}
+		if len(got) == maxWraps {
+			full = append(full, r.shown)
+			e.p.line("  It gave 1000 events, the most that one request takes. It may hold more, and the lines below may miss a card.")
+		}
+		h.keepCards(got, now.Unix(), source{i + 1, r.shown, e.now()})
+	}
+	return
+}
+
+func (e *env) routeLine(ev nostr.Event, inbox string, from source) {
+	if inbox == "" {
+		return
+	}
+	e.p.line("  Claimed inbox: %s. A relay can show an old card. Choose the inbox independently.", inbox)
+	e.p.line("  Delivery key %s signed event %s.", ev.PubKey, ev.ID)
+	e.p.line("  Signed time %s. Seen from relay %d (%s) at %s by this clock.", utc(time.Unix(int64(ev.CreatedAt), 0)), from.number, from.relay, utc(from.at))
+}
+
+// Check the local choice against a fresh query. Neither a missing route
+// nor a different address authorizes a retry through the private host.
+func (e *env) checkRoute(p pin, inbox address) error {
+	relays, err := e.readRelays()
+	if err != nil {
+		return err
+	}
+	now := e.now()
+	if !signable(now) {
+		return errors.New("this clock cannot date a card. Nothing was sent")
+	}
+	h, failed, full := e.askCards(relays, now)
+	if len(failed) != 0 || len(full) != 0 {
+		return errors.New("a card relay failed or reached its limit. Nothing was sent")
+	}
+	if h.ahead[p.delivery] {
+		return errors.New("a card of the pinned key was dated too far ahead. Check the clock. Nothing was sent")
+	}
+	ev, ok := h.latest[p.delivery]
+	if !ok {
+		return errors.New("no card was returned with a valid signature of the pinned key. Nothing was sent")
+	}
+	_, a, claimed := readCard(ev)
+	if claimed == "" {
+		return errors.New("the latest event returned for the pinned key gives no usable inbox. Nothing was sent")
+	}
+	e.routeLine(ev, claimed, h.from[p.delivery])
+	if a != p.address {
+		return errors.New("the card and the pin give different addresses. Call your peer before making any change. Nothing was sent")
+	}
+	if claimed != inbox.relay() {
+		return errors.New("the card and your choice give different inboxes. Check with your peer. Nothing was sent")
+	}
+	return nil
+}
+
 // pinUnchanged ends the line of a pin with no card that decides.
 const pinUnchanged = "Your pin is unchanged, and your peer can tell you more."
 
@@ -158,7 +206,7 @@ func (e *env) pinLine(p clearPin, h heard) {
 		e.p.line("not checked: contact %s: this tool kept no card of this key. %s", p.name, pinUnchanged)
 		return
 	}
-	w, a := readCard(ev)
+	w, a, inbox := readCard(ev)
 	switch {
 	case w == isEmpty:
 		e.p.line("not checked: contact %s: the latest event that this tool kept is an empty card. It does not retire the key, and it may be an old one. %s", p.name, pinUnchanged)
@@ -170,6 +218,7 @@ func (e *env) pinLine(p clearPin, h heard) {
 		e.p.line("not checked: contact %s: a card of this key states ANOTHER address than your pin. It may be older than your pin. Your pin may stay.", p.name)
 	}
 	e.p.line("%s", eventLine(ev))
+	e.routeLine(ev, inbox, h.from[p.delivery])
 	switch {
 	case w == isEmpty:
 		e.p.line("  A thief with the key can sign one. Anyone can pass an old one on to a relay that lacks a later card.")
@@ -217,7 +266,8 @@ func (e *env) ownLine(own string, h heard) {
 		e.p.line("not checked: your own key: this tool kept no card of this key.")
 		return
 	}
-	switch w, a := readCard(ev); w {
+	w, a, inbox := readCard(ev)
+	switch w {
 	case isCard:
 		e.p.line("not checked: your own key: a card of this key states the address %s. A relay can show an old card.", a)
 	case isEmpty:
@@ -226,6 +276,7 @@ func (e *env) ownLine(own string, h heard) {
 		e.p.line("not checked: your own key: the latest event that this tool kept is of a form that it does not read.")
 	}
 	e.p.line("%s", eventLine(ev))
+	e.routeLine(ev, inbox, h.from[own])
 	e.p.line("  If you did not publish it, another holds the key of %s, or a program that ran as you signed with it.", pubFile)
 	if !e.plain {
 		e.p.line("  With a passphrase, this tool cannot hold %s to the key. A wrong file gives this line for a key of another.", pubFile)
@@ -271,13 +322,14 @@ func (e *env) writeOut(out, digits, own string, pins []clearPin, h heard, unsure
 		return more{errors.New("nothing was written: the one card with those digits is of your own delivery key"), []string{other}}
 	}
 	k := match[0]
-	_, a := readCard(h.latest[k])
+	_, a, inbox := readCard(h.latest[k])
 	c := contactFile{delivery: k, address: a}
 	if err := writeNew(out, append(c.bytes(), '\n')); err != nil {
 		return fmt.Errorf("nothing was written: %s could not be written. It must be a new file, in a folder that you can write", out)
 	}
 	e.p.line("wrote: %s, a contact file from one card. Its delivery key is %s.", out, k)
 	e.p.line("%s A relay can show an old card.", eventLine(h.latest[k]))
+	e.routeLine(h.latest[k], inbox, h.from[k])
 	e.p.line("  One card matched. That does not show that the key is your peer's. Compare more digits with your peer if you can.")
 	e.p.line("  A relay that gives fewer events than it has cannot be told, so another key may have those digits.")
 	for _, p := range pins {

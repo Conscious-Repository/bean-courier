@@ -19,18 +19,18 @@ import (
 // before a line in uploads. After that line, every way that a send fails
 // either takes that upload back, or prints the take-back command (S17).
 func cmdSend(e *env, args []string) error {
-	var store address
+	var inbox, store address
 	// Three arguments always name a contact, a file and an ID. A
-	// contact may already be named "-store".
-	if len(args) == 5 {
+	// contact may already be named "-store" or "-inbox".
+	if len(args) == 5 || len(args) == 7 {
 		var err error
-		store, args, err = storeOption(args)
+		inbox, store, args, err = deliveryOptions(args)
 		if err != nil {
 			return err
 		}
 	}
-	if len(args) != 3 {
-		return useErr("send [-store <origin>] <name> <package> <share or reply id>")
+	if len(args) != 3 || (inbox.base != "" && store.base == "") {
+		return useErr("send [[-inbox <wss origin>] -store <https origin>] <name> <package> <share or reply id>")
 	}
 	name, file, share := args[0], args[1], args[2]
 	if !nameForm.MatchString(name) {
@@ -64,7 +64,8 @@ func cmdSend(e *env, args []string) error {
 	}
 	sum := sha256.Sum256(body)
 	n := notice{sha256: hex.EncodeToString(sum[:]), size: int64(len(body)), share: share, store: store.base}
-	if err := e.needHost("sent"); err != nil {
+	shown, err := e.relayName(inbox, "sent")
+	if err != nil {
 		return err
 	}
 	// uploads is read whole before any prompt: a line added to a torn
@@ -73,11 +74,14 @@ func cmdSend(e *env, args []string) error {
 		return err
 	}
 	// S7: what goes where, before the prompt.
-	shown := hostName(e)
 	e.p.line("to send: %s", file)
 	e.p.line("  %d bytes, SHA-256 %s", n.size, n.sha256)
 	e.p.line("  share or reply id %s", n.share)
 	e.p.line("  to the key pinned as %s, through %s", name, shown)
+	if inbox.base != "" {
+		e.p.line("  Card relays see your network address, clock and timing. The inbox sees your network address and the recipient key.")
+		e.p.line("  The pin records entered identity words. It cannot prove who holds the key or who can open this package.")
+	}
 	if n.store != "" {
 		e.p.line("  Anyone with the hash may fetch the sealed file from %s. Copies may last. Both peers need a reader that takes -store.", n.store)
 	}
@@ -85,7 +89,7 @@ func cmdSend(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	a, err := openHost(e, sk, pk)
+	a, err := e.openRelay(inbox, sk, pk)
 	if err != nil {
 		return err
 	}
@@ -98,6 +102,11 @@ func cmdSend(e *env, args []string) error {
 	// sealed, never which address it was sealed to.
 	if addressKind(p.address) == "hybrid" && kind == "classical" {
 		return fmt.Errorf("nothing was sent: your pin for %s holds a new address, and this package is sealed the old way. Seal it again to the new address. If %s truly went back to an old address, confirm the change by voice before replacing the pin.", name, name)
+	}
+	if inbox.base != "" {
+		if err := e.checkRoute(p, inbox); err != nil {
+			return err
+		}
 	}
 	now := e.now()
 	exp := expiration(now)
@@ -149,13 +158,21 @@ func cmdSend(e *env, args []string) error {
 		return e.undo(ctx, l, n.sha256, line, err.Error())
 	}
 	e.p.line("sent: %d bytes to %s, SHA-256 %s", n.size, l.a.shown(), n.sha256)
-	e.p.line("  the relay took a notice for the key pinned as %s", name)
+	if inbox.base != "" {
+		e.p.line("  The inbox answered OK for the notice to the key pinned as %s. Receipt remains unknown.", name)
+	} else {
+		e.p.line("  the relay took a notice for the key pinned as %s", name)
+	}
 	// The 7 days are the rule that the host's operator states, and this
 	// client's own count: the host is not asked.
 	if n.store == "" {
 		e.p.line("  by the host's stated rule of 7 days, it deletes the package about %s. The host was not asked.", stamp(now.Add(keep)))
 	}
-	e.p.line("  the notice expires at %s", stamp(time.Unix(exp, 0)))
+	if inbox.base != "" {
+		e.p.line("  The notice asks for expiration at %s. Copies may last.", stamp(time.Unix(exp, 0)))
+	} else {
+		e.p.line("  the notice expires at %s", stamp(time.Unix(exp, 0)))
+	}
 	if n.store != "" {
 		e.p.line("  The key of this upload is kept in %s. To request deletion of all uploads of this hash at this store:", e.path(uploadsFile))
 	} else {
