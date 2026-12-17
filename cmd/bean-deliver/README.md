@@ -145,6 +145,8 @@ Only you enter a key, even after `init -plain`. Use 64 lower-case hex digits. Th
 Use the **seal signer** shown by `requests` or the delivery key of your contact.
 Courier can check the key's form only. It will accept a valid outer wrap key, but blocking that temporary key leaves the sender unblocked.
 Keep this list private. The ordinary `list` command neither shows nor checks it.
+Check the exit status of `block list` and `requests` before using any output. Discard a partial list on failure.
+If the AUTH warning cannot be printed, `requests` stops before contacting the relay.
 
 - A block follows the seal signer across contact names and inboxes in **this folder only**. It wins even if you later pin that key.
 - For a valid blocked notice, `receive` counts a skip. It shows no store, checks no local package and records no receipt.
@@ -294,7 +296,7 @@ The delivery key opens the sealed pin. With private delivery, it also opens the 
 - A share that came before from the same contact, with the same hash and its file in the folder, is in the folder already. That is no failure.
 - A repeated record id from that contact with a missing or different file stops the fetch. The words name the line of `seen-shares` to remove to take it again.
 - A 404 from the private host can follow a deletion or expiry. A public 404 says nothing about retention.
-- A notice whose package was taken back keeps `receive` at exit 1 until the notice expires, as an unblocked stranger's notice does.
+- A failed fetch for a package taken back by an unblocked sender leaves the notice pending. Then `receive` exits 1.
 - Anyone who holds the host's address can send notices to your delivery key. An unblocked stranger's notice counts at each run. See [requests and blocks](#review-requests-and-block-a-sender).
 - 1000 newer notices hide older ones until those expire.
 - A package that was received is not fetched again. That holds also when its file is gone, or `-out` names another folder: `receive` counts its notice as seen before, and exits 0.
@@ -627,7 +629,7 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 | `blocks` | one sealed line for the local set of blocked delivery keys, even after `init -plain` |
 | `lock` | held by mutating commands, `requests` and `block list` |
 
-- A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` the second line holds the same text in clear.
+- A sealed line is NIP-44 from the delivery key to its own public half. After `init -plain` only the host and pins use clear second lines. The single `blocks` line stays sealed.
 - The `blocks` file holds one NIP-44 line with a final LF, at most 128 KiB. Its absence means no blocks.
 - Its plaintext is `blocks-v1`, followed by one space before each key. No other spaces occur.
 - Use up to 1000 distinct valid public keys in increasing order, each in 64 lower-case hex digits. The empty set is `blocks-v1`.
@@ -643,7 +645,8 @@ One folder. `init` makes it with mode 0700, but it does not change the mode of a
 - To leave is to copy the folder. `nak` reads it, as below. Each line was run with nak 0.22.3 on a made-up key.
 - Run them only to leave, at your own terminal, in the folder. Never run them through an assistant: what they print is secret.
 - `nak decrypt --sec "$(cat delivery.ncryptsec)" -p "$(cat delivery.pub)" '<sealed line>'` asks for the passphrase at the terminal. nak 0.22.3 shows a `*` for each character typed.
-- It prints the sealed line in clear: the host's secret address, or a pin with the contact's words. The list of processes shows only the sealed key and the sealed line.
+- It prints the host's secret address, a pin with the contact's words, or the block list. Keep that output private.
+- The list of processes shows the sealed key and the sealed line. To read blocks with either key type, use `bean-deliver block list`.
 - `nak key decrypt "$(cat delivery.ncryptsec)"` asks for the passphrase the same way, and prints the delivery key itself in hex.
 - Do not give the passphrase as a second argument, or the key in hex to `--sec`. Each then shows in the list of processes and in the shell's history.
 - A lost passphrase means a new delivery key, and a new contact file to each peer.

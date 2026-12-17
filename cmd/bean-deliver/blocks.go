@@ -99,7 +99,7 @@ func cmdBlock(e *env, args []string) error {
 		for _, key := range keys {
 			e.p.line("%s", key)
 		}
-		return nil
+		return e.p.err
 	}
 	action := "Block incoming notices from this key, even if pinned. Use the seal signer. A wrap key will not stop the sender."
 	if args[0] == "remove" {

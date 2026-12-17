@@ -228,6 +228,14 @@ GUARDS = [
 # client fail no test alone, and are not here: os.SameFile in send, and
 # the one p tag of a wrap, which the count of its tags holds too.
 GUARDS += [
+    ('C requests keep write error', 'TestRequestsOutput',
+     [('cmd/bean-deliver/main.go', "if _, err := fmt.Fprintln(p.w, p.clean(fmt.Sprintf(format, a...))); err != nil {", "if _, err := fmt.Fprintln(p.w, p.clean(fmt.Sprintf(format, a...))); false && err != nil {")]),
+    ('C requests show AUTH before dialing', 'TestRequestsOutput',
+     [('cmd/bean-deliver/receive.go', "if e.p.err != nil {", "if false {")]),
+    ('C requests report partial answer', 'TestRequestsOutput',
+     [('cmd/bean-deliver/receive.go', "return e.p.err\n\t}\n\tif blocked > 0", "return nil\n\t}\n\tif blocked > 0")]),
+    ('C block report incomplete export', 'TestRequestsOutput',
+     [('cmd/bean-deliver/blocks.go', "return e.p.err", "return nil")]),
     ('C requests expiry at reply', 'TestRequestsExpiry',
      [('cmd/bean-deliver/receive.go', 'now = e.now() // A notice may have expired', '// A notice may have expired')]),
     ('C requests only local inbox', 'TestRequests',

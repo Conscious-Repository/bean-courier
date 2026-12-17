@@ -108,6 +108,9 @@ func (e *env) readInbox(inbox, store address, out string) error {
 	if preview {
 		e.p.line("requests: AUTH links your delivery key, network address and timing at %s.", shown)
 		e.p.line("  This lists unpinned sender keys from one answer. No files will be fetched. Never pin a key from a notice.")
+		if e.p.err != nil {
+			return e.p.err
+		}
 	} else if inbox.base != "" {
 		e.p.line("receive: AUTH links your delivery key, network address and timing at %s.", shown)
 		e.p.line("  Pins record entered identity words. They cannot prove who holds a key.")
@@ -251,7 +254,7 @@ func (e *env) readInbox(inbox, store address, out string) error {
 		if full {
 			e.p.line("  The answer reached 1000 notices. More may wait.")
 		}
-		return nil
+		return e.p.err
 	}
 	if blocked > 0 {
 		e.p.line("  Skipped by local block: %s.", count(blocked, "notice", "notices"))

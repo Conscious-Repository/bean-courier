@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -355,4 +356,44 @@ func TestBlockMixed(t *testing.T) {
 			t.Fatalf("expected only one receipt in %s", file)
 		}
 	}
+}
+
+// Reject one line, then accept later output. A later success cannot
+// make a partial list complete.
+type failLine struct {
+	match  string
+	failed bool
+}
+
+func (w *failLine) Write(b []byte) (int, error) {
+	if !w.failed && bytes.Contains(b, []byte(w.match)) {
+		w.failed = true
+		return 0, io.ErrShortWrite
+	}
+	return len(b), nil
+}
+
+func TestRequestsOutput(t *testing.T) {
+	box := publicInbox(t)
+	p := newPerson(t)
+	p.at(today)
+	p.must([]string{"plain"}, "init", "-plain")
+	_, block := testKey()
+	p.must([]string{block}, "block", "add")
+	sk, key := testKey()
+	holdNotice(t, box, sk, p.pub(), notice{sha256: goodHash, size: 5000, share: madeUpShare()})
+	check := func(match string, args ...string) {
+		t.Helper()
+		w := &failLine{match: match}
+		e := &env{out: w, now: p.clock, roots: box.roots()}
+		if code := run(e, append([]string{"-dir", p.dir}, args...)); code != 1 || !w.failed {
+			t.Errorf("lost output for %s: exit %d, failed write %t", args[0], code, w.failed)
+		}
+	}
+	check(block, "block", "list")
+	check("AUTH links", "requests", "-inbox", inboxURL(box))
+	if box.logged("") != 0 {
+		t.Error("dialed before printing the AUTH warning")
+	}
+	check(key, "requests", "-inbox", inboxURL(box))
 }

@@ -695,6 +695,7 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Reuse the inbox query and signed seal. A new command makes viewing unknown senders a separate choice. It accepts no store or output folder.
    - Show sorted delivery public keys and counts of distinct unseen wraps. A count measures neither people nor packages. Hide claims and relay refusal text.
    - The relay still sees AUTH. A full answer can hide older notices. Listing requests keeps receipts unchanged, including old and unreadable entries.
+   - A failed export could look like an empty set. Fail both listing commands on output errors. Stop before dialing if the AUTH warning fails.
    - A block applies to a verified seal signer in one folder. Apply it before consulting a pin, considering a store or checking a local file.
    - Match the signer only. A valid outer key looks the same at entry. Warn the person that blocking it leaves the sender unblocked.
    - Never write a receipt for a blocked delivery. A block alone causes no failure. Check expiry again when the relay answers.

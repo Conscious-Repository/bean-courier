@@ -175,6 +175,7 @@ func run(e *env, args []string) int {
 type printer struct {
 	w      io.Writer
 	secret string
+	err    error // requests and block list must report incomplete output
 }
 
 func (p *printer) clean(s string) string {
@@ -196,7 +197,9 @@ func (p *printer) line(format string, a ...any) {
 			a[i] = safe(v.Error())
 		}
 	}
-	fmt.Fprintln(p.w, p.clean(fmt.Sprintf(format, a...)))
+	if _, err := fmt.Fprintln(p.w, p.clean(fmt.Sprintf(format, a...))); err != nil {
+		p.err = errors.New("output failed. Discard the incomplete list")
+	}
 }
 
 // safe replaces each rune that is not printable with ?: a control byte, a
