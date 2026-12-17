@@ -203,7 +203,7 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 | `help` | prints the rules for an assistant | no |
 
 - `-dir <folder>` before the command names the client's folder. It is `~/.bean-deliver` without it. After the command it is refused.
-- Enter passphrases, private host addresses and identity words only at their terminal prompts. The public store origin goes on the command line.
+- Enter passphrases, private host addresses and identity words only at their terminal prompts. Public inbox and store origins go on the command line.
 - Exit 0: done. Exit 1: failed or refused. Exit 2: an error of use.
 - Each line at the left margin starts with a fixed word: `made`, `host`, `wrote`, `contact`, `pinned`, `to send`, `sent`, `receive`, `received`, `take-back`, `taken back` or `list`.
 - A routed send also prints `asking` and `failed` for card queries. A card command adds `card publish`, `card find`, `signed`, `asking`, `OK`, `NOT published`, `not known`, `failed`, `not checked` and `left out`.
@@ -214,11 +214,12 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 
 ### send
 
-Each refusal before the upload says that nothing was sent. The host and pin checks need the delivery key to open their sealed lines.
+The delivery key opens the sealed pin. With private delivery, it also opens the sealed host address.
 
-- Before the prompt, `send` checks the form of the key, `delivery.pub`, `host`, and the pin that it names. A damaged pin of another contact does not stop it.
+- Before the prompt, `send` checks the form of the key, `delivery.pub` and the named pin. A damaged pin of another contact does not stop it.
+- Private delivery also checks `host`. With `-inbox`, both `send` and `receive` skip the host file.
 - `receive` and `contact add` check the form of each pin, so one damaged pin stops them until the person puts it right.
-- Before the prompt, `send` shows the file, its size and hash, the share or reply id, the contact and the host.
+- Before the prompt, `send` shows the file, its size and hash, the share or reply id, the contact and the relay.
 - The check against a hybrid pin uses the pin that opens with the delivery key. It comes before any upload record or network request.
 
 - The client syncs the new upload key and exact destination to `uploads` before sending. The full line must fit within 16 MiB.
@@ -635,7 +636,8 @@ A notice is three layers, built on NIP-44 by the client's own code.
 
 - The expiration is 7 days ahead, rounded up to a whole hour.
 - The seal's time and the wrap's time are each up to two days in the past, from `crypto/rand`.
-- `send` does no AUTH: the relay learns no key of the sender. Any `OK false` is a failure. An `OK true` that says `duplicate:` is not.
+- `send` does no AUTH. The wrap uses a fresh key. Count `OK false` as a failure, even though the relay may keep the wrap.
+- A matching `OK` needs a boolean and a string. Count `OK true` with a duplicate message as success.
 - `receive` signs the challenge with the delivery key, then asks for kind 1059 by its own `p`, with a limit of 1000.
 
 **The notice** is the rumor's content, at most 512 printable ASCII characters. Version 0 has exactly four members.
