@@ -132,6 +132,10 @@ const (
 	rForged                     // the seal's key is not the rumor's
 	rStranger                   // the seal's key is pinned by no contact
 	rShareSeen                  // the contact and the share id are on seen-shares
+	rStore                      // the store was not chosen for this run
+	rStoreFailed                // the chosen store did not serve the stated bytes
+	rSize                       // bytes matching the digest contradict the stated size
+	rOversize                   // only the stated size plus one byte was read
 	rGone                       // 404
 	rNoAnswer                   // no answer to the fetch
 	rHostRefused                // another code

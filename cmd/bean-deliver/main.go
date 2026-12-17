@@ -26,9 +26,9 @@ const usage = `usage: bean-deliver [-dir <folder>] <command>
   host                                stores the host's address, sealed
   me -address <age1...> -out <file>   writes your own contact file
   contact add <name> <file>           pins a peer
-  send <name> <package> <id>          uploads a share or reply and sends one notice
-  receive -out <folder>               fetches each new package of a pinned contact
-  take-back <sha256>                  deletes a package of your own from the host
+  send [-store <origin>] <name> <package> <id>   uploads a package and sends a notice
+  receive [-store <origin>] -out <folder>        fetches packages from pinned contacts
+  take-back [-store <origin>] <sha256>           requests deletion of your uploads
   card publish -address <age1...>     publishes a card: your delivery key and this address
   card publish -empty                 asks each relay to stop giving your card
   card find [-out <file>]             shows what cards state of your contacts

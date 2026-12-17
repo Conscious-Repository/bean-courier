@@ -26,11 +26,15 @@ import (
 // before, or one in the folder already. Any other end exits 1, after
 // the count of each class.
 func cmdReceive(e *env, args []string) error {
+	store, args, err := storeOption(args)
+	if err != nil {
+		return err
+	}
 	fs := flag.NewFlagSet("receive", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	flagOut := fs.String("out", "", "")
 	if fs.Parse(args) != nil || fs.NArg() != 0 || *flagOut == "" {
-		return useErr("receive -out <folder>")
+		return useErr("receive [-store <origin>] -out <folder>")
 	}
 	// R1: the name goes into the command that the person pastes. The
 	// name as given and the name cleaned both hold to the rule, and the
@@ -73,6 +77,11 @@ func cmdReceive(e *env, args []string) error {
 	if err := e.needPins(); err != nil {
 		return err
 	}
+	var approved *link
+	if store.base != "" {
+		e.p.line("receive: for this run, allow %s for all pinned contacts. Older notices still use the private host.", store.base)
+		approved = e.link(store)
+	}
 	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
 	if err != nil {
 		return err
@@ -99,15 +108,17 @@ func cmdReceive(e *env, args []string) error {
 	// The first line at the margin: what follows belongs to it.
 	e.p.line("receive: the relay gave %s", count(len(raws), "notice", "notices"))
 
-	r := &reading{e: e, out: out, shares: shares, nShares: nShares, count: map[refusal]int{}, same: map[string]bool{}}
+	r := &reading{e: e, out: out, shares: shares, nShares: nShares, count: map[refusal]int{}, verified: map[string]int64{}}
 	type todo struct {
-		o opened
-		p pin
+		o    opened
+		p    pin
+		from *link
 	}
 	var todos []todo
 	var size int64
-	waits := map[string]bool{} // R23 counts a package once, by its hash
-	met := map[string]bool{}   // R14 within one answer too
+	conflict := false
+	waits := map[string]int64{} // R23 counts a package once, by its hash
+	met := map[string]bool{}    // R14 within one answer too
 	for _, raw := range raws {
 		w, exp, err := checkWrap(raw, pk, now.Unix())
 		if err != nil {
@@ -131,19 +142,34 @@ func cmdReceive(e *env, args []string) error {
 			r.refuse(rStranger, opened{})
 			continue
 		}
+		// A pin authenticates the claim. Only the local option supplies a
+		// public destination. Leave an unapproved wrap available for retry.
+		from := l
+		if o.n.store != "" {
+			if o.n.store != store.base {
+				e.p.line("  The key pinned as %s names %s. Skipped. Choose a store independently before using -store.", p.name, o.n.store)
+				r.count[rStore]++
+				continue
+			}
+			from = approved
+		}
 		if r.seenShare(p, o) {
 			continue
 		}
-		todos = append(todos, todo{o, p})
+		todos = append(todos, todo{o, p, from})
 		// By its hash, once, and only what will be fetched: a file of
 		// that name is there already, whatever its bytes.
-		if _, err := os.Lstat(filepath.Join(out, o.n.sha256+".bean")); !waits[o.n.sha256] && os.IsNotExist(err) {
-			waits[o.n.sha256] = true
+		if _, err := os.Lstat(filepath.Join(out, o.n.sha256+".bean")); waits[o.n.sha256] == 0 && os.IsNotExist(err) {
+			waits[o.n.sha256] = o.n.size
 			size += o.n.size
+		} else if prior := waits[o.n.sha256]; prior != 0 && prior != o.n.size {
+			conflict = true
 		}
 	}
 	// R23: what waits, before the first fetch. It asks nothing.
-	if len(waits) > 0 {
+	if conflict {
+		e.p.line("receive: the notices give different sizes for one hash. The total size is unknown.")
+	} else if len(waits) > 0 {
 		verb := "wait"
 		if len(waits) == 1 {
 			verb = "waits"
@@ -152,7 +178,7 @@ func cmdReceive(e *env, args []string) error {
 		e.p.line("receive: %s %s, %d bytes in all, as the notices name them", count(len(waits), "package", "packages"), verb, size)
 	}
 	for _, t := range todos {
-		r.take(ctx, l, t.o, t.p)
+		r.take(ctx, t.from, t.o, t.p)
 	}
 	return r.end(len(raws), full)
 }
@@ -162,15 +188,15 @@ var outForm = regexp.MustCompile(`^[A-Za-z0-9._/+@][A-Za-z0-9._/+@-]*$`)
 
 // reading is one run of receive: its counts, and the shares written.
 type reading struct {
-	e       *env
-	out     string
-	shares  map[string]shareLine
-	nShares int             // the lines of seen-shares
-	same    map[string]bool // a file in the folder of a hash's bytes: one look in each run
-	count   map[refusal]int
-	got     int
-	skipped int
-	already int
+	e        *env
+	out      string
+	shares   map[string]shareLine
+	nShares  int              // the lines of seen-shares
+	verified map[string]int64 // length for each verified digest, zero for a mismatch
+	count    map[refusal]int
+	got      int
+	skipped  int
+	already  int
 }
 
 // refuse counts a refusal. A wrap whose id holds goes on seen-wraps when
@@ -205,10 +231,7 @@ func (r *reading) seenShare(p pin, o opened) bool {
 		return false
 	}
 	f := filepath.Join(r.out, o.n.sha256+".bean")
-	if s.hash == o.n.sha256 && r.sameBytes(f, o.n) {
-		r.already++
-		r.end1(o)
-		r.e.p.line("  %s is there already, from a package received at %s. Nothing was written.", f, stamp(time.Unix(s.at, 0)))
+	if s.hash == o.n.sha256 && r.localFile(f, o, p, &s) {
 		return true
 	}
 	r.count[rShareSeen]++
@@ -231,6 +254,10 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 	}
 	b, st, err := l.fetch(ctx, o.n.sha256, o.n.size)
 	switch {
+	case err != nil && o.n.store != "":
+		r.e.p.line("  %s answered %s for the file named by the key pinned as %s.", l.a.base, answered(st), p.name)
+		r.count[rStoreFailed]++
+		return
 	case st == 404:
 		r.count[rGone]++
 		return
@@ -240,21 +267,36 @@ func (r *reading) take(ctx context.Context, l *link, o opened, p pin) {
 	case err != nil:
 		r.count[rHostRefused]++
 		return
+	case int64(len(b)) > o.n.size:
+		// At the read cap we may have only a prefix, not a full file.
+		r.e.p.line("  The response from %s exceeded the %d bytes named by the key pinned as %s. The read stopped before checking the full digest.", l.a.shown(), o.n.size, p.name)
+		r.count[rOversize]++
+		return
 	}
 	sum := sha256.Sum256(b)
-	if int64(len(b)) != o.n.size || hex.EncodeToString(sum[:]) != o.n.sha256 {
+	if hex.EncodeToString(sum[:]) != o.n.sha256 {
+		if l.a.secret == "" {
+			r.e.p.line("  %s served other bytes than the key pinned as %s named.", l.a.base, p.name)
+			r.count[rStoreFailed]++
+			return
+		}
 		r.count[rOtherBytes]++
 		return
 	}
+	if int64(len(b)) != o.n.size {
+		r.count[rSize]++
+		r.e.p.line("  The bytes from %s match the hash and have length %d. The key pinned as %s named %d. Nothing was written.", l.a.shown(), len(b), p.name, o.n.size)
+		return
+	}
 	if err := writeLinked(f, b); err != nil {
-		delete(r.same, o.n.sha256) // a file came since the look: look again
+		clear(r.verified) // a file came since the look: look again
 		if errors.Is(err, fs.ErrExist) && r.there(f, o, p) {
 			return
 		}
 		r.count[rUnwritten]++
 		return
 	}
-	r.same[o.n.sha256] = true
+	r.verified[o.n.sha256] = o.n.size
 	r.end1(o)
 	r.got++
 	r.e.p.line("received: %s", f)
@@ -294,11 +336,7 @@ func (r *reading) there(f string, o opened, p pin) bool {
 	if _, err := os.Lstat(f); os.IsNotExist(err) {
 		return false
 	}
-	if r.sameBytes(f, o.n) {
-		r.already++
-		r.end1(o)
-		r.e.p.line("  %s is there already, with the bytes that the key pinned as %s named. Nothing was written.", f, p.name)
-		r.check(f, o, p)
+	if r.localFile(f, o, p, nil) {
 		return true
 	}
 	r.count[rThereOther]++
@@ -306,27 +344,39 @@ func (r *reading) there(f string, o opened, p pin) bool {
 	return true
 }
 
-// sameBytes looks once in each run at a file of a hash's name.
-func (r *reading) sameBytes(f string, n notice) bool {
-	if same, ok := r.same[n.sha256]; ok {
-		return same
+// localFile handles a file whose bytes match the digest. Cache the
+// verified length independently of any sender's claim. A conflicting
+// notice cannot be fixed by moving the file or removing a receipt.
+func (r *reading) localFile(f string, o opened, p pin, prior *shareLine) bool {
+	n := o.n
+	size, known := r.verified[n.sha256]
+	if !known {
+		fi, err := os.Lstat(f)
+		if err == nil && fi.Mode().IsRegular() && fi.Size() > 0 && fi.Size() <= maxBlob && hashFile(f, fi.Size()) == n.sha256 {
+			size = fi.Size()
+		}
+		r.verified[n.sha256] = size
 	}
-	r.same[n.sha256] = sameBytes(f, n)
-	return r.same[n.sha256]
+	if size == 0 {
+		return false
+	}
+	if size != n.size {
+		r.count[rSize]++
+		r.e.p.line("  %s matches the hash and has %d bytes. The key pinned as %s named %d. Keep the file and receipt. Ask the sender to check the size.", f, size, p.name, n.size)
+		return true
+	}
+	r.already++
+	r.end1(o)
+	if prior != nil {
+		r.e.p.line("  %s is there already, from a package received at %s. Nothing was written.", f, stamp(time.Unix(prior.at, 0)))
+	} else {
+		r.e.p.line("  %s is there already, with the bytes that the key pinned as %s named. Nothing was written.", f, p.name)
+		r.check(f, o, p)
+	}
+	return true
 }
 
-// sameBytes is a file, and no link or folder, of the notice's size and
-// hash.
-func sameBytes(f string, n notice) bool {
-	fi, err := os.Lstat(f)
-	// The size spares the read of a large file. It fails no test alone:
-	// the hash holds the same.
-	return err == nil && fi.Mode().IsRegular() && fi.Size() == n.size && hashFile(f, n.size) == n.sha256
-}
-
-// hashFile is the SHA-256 of a file whose size was just found to be the
-// notice's. Its read keeps its own bound, the size and one byte. The
-// bound fails no test alone: no test grows a file after the look.
+// Bound the read even if the local file grows after the size check.
 func hashFile(f string, size int64) string {
 	h, err := os.Open(f)
 	if err != nil {
@@ -334,7 +384,7 @@ func hashFile(f string, size int64) string {
 	}
 	defer h.Close()
 	s := sha256.New()
-	if _, err := io.Copy(s, io.LimitReader(h, size+1)); err != nil {
+	if n, err := io.Copy(s, io.LimitReader(h, size+1)); err != nil || n != size {
 		return ""
 	}
 	return hex.EncodeToString(s.Sum(nil))
@@ -352,6 +402,10 @@ var classWords = []struct {
 	{rForged, "forged: the seal's signer is not the key that the notice names"},
 	{rStranger, "from a key that is not pinned, and the next run looks again"},
 	{rShareSeen, "an id seen before, as the lines above say"},
+	{rStore, "named a store you did not choose for this run. No fetch was made for those notices"},
+	{rStoreFailed, "the chosen store did not deliver the stated bytes. Retry with the same -store choice"},
+	{rSize, "the stated size disagrees with a file of the stated hash. Ask for a corrected notice"},
+	{rOversize, "the response exceeded the stated size. Check the size with the sender before retrying"},
 	{rGone, "the host has no blob under that hash. It may have been taken back, or its 7 days by the host's stated rule are over. The person asks the sender to share again"},
 	{rNoAnswer, "the host did not answer, and the next run tries again"},
 	{rHostRefused, "the host did not serve the blob, and the next run tries again"},
@@ -374,7 +428,11 @@ func (r *reading) end(total int, full bool) error {
 	if n == 0 {
 		return nil
 	}
-	e.p.line("  refused or not fetched, and nothing of them is shown:")
+	if r.count[rStore]+r.count[rStoreFailed]+r.count[rSize]+r.count[rOversize] > 0 {
+		e.p.line("  refused or not fetched:")
+	} else {
+		e.p.line("  refused or not fetched, and nothing of them is shown:")
+	}
 	for _, cw := range classWords {
 		if k := r.count[cw.c]; k > 0 {
 			e.p.line("  %d %s", k, cw.w)

@@ -24,8 +24,14 @@ func TestHybridExchange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	bin := buildHost(t)
+	t.Run("private", func(t *testing.T) { hybridExchange(t, binary, bin, false) })
+	t.Run("separate stores", func(t *testing.T) { hybridExchange(t, binary, bin, true) })
+}
+
+func hybridExchange(t *testing.T, binary, bin string, named bool) {
 	roots, cfg := testCert(t)
-	host := playHost(t, buildHost(t), cfg)
+	host := playHost(t, bin, cfg)
 	type peer struct {
 		*person
 		home, name, words, key, addr, confirm, contact string
@@ -80,14 +86,28 @@ func TestHybridExchange(t *testing.T) {
 		if err != nil || kind != "hybrid" {
 			t.Fatal("expected a hybrid package")
 		}
+		var opt []string
+		if named {
+			s := publicStore(t) // a different origin in each direction
+			roots.AddCert(s.s.Certificate())
+			opt = []string{"-store", s.s.URL}
+			defer s.s.Close()
+			defer func() {
+				if s.logged("PUT") != 1 || s.logged("GET "+hashOf(sealed)) != 2 {
+					t.Error("expected upload, read-back and receipt on the chosen store")
+				}
+			}()
+		}
 		sent := sender.out.Len()
-		sender.must([]string{testPass}, "send", reader.name, file, id)
+		send := append([]string{"send"}, opt...)
+		sender.must([]string{testPass}, append(send, reader.name, file, id)...)
 		if !strings.Contains(sender.out.String()[sent:], "share or reply id "+id) {
 			t.Fatal("send did not show the expected record id")
 		}
 		inbox := t.TempDir()
 		received := reader.out.Len()
-		reader.must([]string{testPass}, "receive", "-out", inbox)
+		receive := append([]string{"receive"}, opt...)
+		reader.must([]string{testPass}, append(receive, "-out", inbox)...)
 		said := reader.out.String()[received:]
 		if !strings.Contains(said, "share or reply whose id starts "+id[7:19]) || strings.Contains(said, id) {
 			t.Fatal("receive must show only the prefix of the notice's record id")

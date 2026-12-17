@@ -156,6 +156,19 @@ func appendLine(path, line string) error {
 	if err != nil {
 		return err
 	}
+	// Only uploads must fit before a request. Keep the existing receipt
+	// logs' behavior: an oversized log stops the next run before a dial.
+	if filepath.Base(path) == uploadsFile {
+		fi, err := f.Stat()
+		if err != nil {
+			f.Close()
+			return err
+		}
+		if fi.Size()+int64(len(line))+1 > maxList {
+			f.Close()
+			return errTooLong
+		}
+	}
 	if _, err := f.WriteString(line + "\n"); err != nil {
 		f.Close()
 		return err

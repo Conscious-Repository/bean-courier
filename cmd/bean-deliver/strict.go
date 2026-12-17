@@ -230,17 +230,21 @@ func printable(b []byte, max int) bool {
 	return true
 }
 
-// notice is the rumor's content (3.5, R20, R21): exactly the four members
-// v, sha256, size and share, at most 512 printable ASCII characters.
+// The rumor's content has four members in v0. Only v1 has a fifth,
+// store. Both fit in 512 printable ASCII characters.
 type notice struct {
 	sha256 string
 	size   int64
 	share  string
+	store  string // empty for v0
 }
 
 const maxNotice = 512
 
 func (n notice) bytes() []byte {
+	if n.store != "" {
+		return fmt.Appendf(nil, `{"v":1,"sha256":"%s","size":%d,"share":"%s","store":"%s"}`, n.sha256, n.size, n.share, n.store)
+	}
 	return fmt.Appendf(nil, `{"v":0,"sha256":"%s","size":%d,"share":"%s"}`, n.sha256, n.size, n.share)
 }
 
@@ -260,17 +264,27 @@ func readNotice(b []byte) (notice, error) {
 		return n, err
 	}
 	m, err := v.members("v", "sha256", "size", "share")
+	version := int64(0)
 	if err != nil {
-		return n, err
+		m, err = v.members("v", "sha256", "size", "share", "store")
+		if err != nil {
+			return n, err
+		}
+		store, _ := m["store"].text(nil)
+		if _, ok := parseStore(store); !ok {
+			return n, errForm
+		}
+		version, n.store = 1, store
 	}
-	_, ok0 := m["v"].whole(0, 0)
+	_, ok0 := m["v"].whole(version, version)
 	h, ok1 := m["sha256"].text(hex64)
 	size, ok2 := m["size"].whole(1, maxBlob)
 	share, ok3 := m["share"].text(shareForm)
 	if !ok0 || !ok1 || !ok2 || !ok3 {
 		return n, errForm
 	}
-	return notice{sha256: h, size: size, share: share}, nil
+	n.sha256, n.size, n.share = h, size, share
+	return n, nil
 }
 
 const maxContact = 2300

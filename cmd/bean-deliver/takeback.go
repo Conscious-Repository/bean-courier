@@ -19,7 +19,7 @@ type upload struct {
 	name  string
 	key   string
 	at    int64
-	host  string // https://<name>[:port], or empty: the line names none
+	host  string // private origin, store=<origin>, or empty
 }
 
 // readUploads reads uploads. A line that is not of its form stays in the
@@ -36,11 +36,10 @@ func readUploads(e *env, then string) (ups []upload, bad []int, err error) {
 			bad = append(bad, i+1)
 			continue
 		}
-		// A sixth field has the form of the clear line of the host file.
-		// Else the line does not read, and gets no request.
+		// Never strip the target type when matching or dropping lines.
 		host := ""
 		if len(f) == 6 {
-			if host = f[5]; !baseForm.MatchString(host) {
+			if host = f[5]; !uploadTarget(host) {
 				bad = append(bad, i+1)
 				continue
 			}
@@ -51,13 +50,21 @@ func readUploads(e *env, then string) (ups []upload, bad []int, err error) {
 	return ups, bad, nil
 }
 
+func uploadTarget(host string) bool {
+	if origin, ok := strings.CutPrefix(host, storePrefix); ok {
+		_, valid := parseStore(origin)
+		return valid
+	}
+	return baseForm.MatchString(host)
+}
+
 // badLines says which lines of uploads do not read, since one may hold a
 // key that no command can use.
 func (e *env) badLines(bad []int) []string {
 	if len(bad) == 0 {
 		return nil
 	}
-	form := " A line has five fields, or six: the sixth is its host, as https:// and a name, with no path."
+	form := " A line has five fields, or six: the sixth is its host, as https:// and a name, with no path. A public store has store= before the origin."
 	if len(bad) == 1 {
 		return []string{fmt.Sprintf("Line %d of %s does not read. It may hold the key of an upload, which no command can use. The person looks at it.%s", bad[0], e.path(uploadsFile), form)}
 	}
@@ -75,7 +82,10 @@ func joinInts(ns []int) string {
 // takeBackLine is the command that takes a package back, with the folder
 // when it was named. A name that is not safe to copy is not printed: a
 // line says to put it first (3.3).
-func (e *env) takeBackLine(hash string) []string {
+func (e *env) takeBackLine(a address, hash string) []string {
+	if a.secret == "" {
+		hash = "-store " + a.base + " " + hash
+	}
 	if !e.named {
 		return []string{"bean-deliver take-back " + hash}
 	}
@@ -148,10 +158,20 @@ func (e *env) kept(hash string, n int, there, none []upload) string {
 // line that names another host is named with it, and has its own steps.
 // For a line that names no host, no host is printed: the client knows
 // none, and guesses none.
-func (e *env) stays(there, none []upload) []string {
+func (e *env) stays(there, none []upload, public bool) []string {
 	var out []string
+	edit := len(none) > 0
 	for _, u := range there {
 		ref := fmt.Sprintf("line %d", u.n)
+		if strings.HasPrefix(u.host, storePrefix) {
+			out = append(out, fmt.Sprintf("%s names a public store. No delete was sent for it, and its key stays. The person checks field 6 before running take-back with -store.", ref))
+			continue
+		}
+		if public {
+			out = append(out, fmt.Sprintf("%s names the private host %s. No delete was sent for it, and its key stays. Use take-back without -store for that host.", ref, u.host))
+			continue
+		}
+		edit = true
 		out = append(out,
 			fmt.Sprintf("%s of %s names %s. No delete was sent for it, and its key stays.", ref, e.path(uploadsFile), u.host),
 			"If a folder that the person keeps for that host has this upload on record, they run take-back there.",
@@ -197,7 +217,9 @@ func (e *env) stays(there, none []upload) []string {
 			"Or the person removes "+ref+" by hand. Its key is then lost. Before its 7 days are over, nothing then takes that upload back.",
 		)
 	}
-	out = append(out, "The person runs no command of the client during an edit of uploads. After each edit they run take-back again: the numbers of the lines change.")
+	if edit {
+		out = append(out, "The person runs no command of the client during an edit of uploads. After each edit they run take-back again: the numbers of the lines change.")
+	}
 	if len(none) > 0 {
 		out = append(out, "An assistant does not make that edit, does not say which host to write, and does not run another build.")
 	}
@@ -205,13 +227,15 @@ func (e *env) stays(there, none []upload) []string {
 }
 
 // cmdTakeBack deletes a package of the person's own from the host (3.6),
-// with the key of each upload of it on record that names that host. Only
-// a later fetch that the host answers with 404 ends it, and only then do
-// the lines that got a request go. A line that names another host, or
-// none, gets no request and stays (DECISIONS 24).
+// with each upload key for that target. A public store also has to
+// acknowledge each delete before a 404 can retire the lines (24, 36).
 func cmdTakeBack(e *env, args []string) error {
+	a, args, err := storeOption(args)
+	if err != nil {
+		return err
+	}
 	if len(args) != 1 {
-		return useErr("take-back <sha256>")
+		return useErr("take-back [-store <origin>] <sha256>")
 	}
 	hash := args[0]
 	// T1
@@ -240,45 +264,54 @@ func cmdTakeBack(e *env, args []string) error {
 	if len(mine) == 0 {
 		return more{fmt.Errorf("no upload of %s is on record in %s. bean-deliver list shows the uploads that are. Nothing was taken back", hash, e.path(uploadsFile)), e.badLines(bad)}
 	}
-	if err := e.needHost("taken back"); err != nil {
-		return err
+	// A public upload can outlive the private relay configuration.
+	public := a.base != ""
+	target, shown := a.target(), a.base
+	if !public {
+		if err := e.needHost("taken back"); err != nil {
+			return err
+		}
+		target, shown = hostBase(e), hostName(e)
 	}
-	// Before the prompt, by the clear line of the host file: with no line
-	// that names that host, nothing is asked and nothing is sent.
-	here, there, none := split(mine, hostBase(e))
+	here, there, none := split(mine, target)
 	// refused is the outcome when a line that got no request stays.
 	refused := func(first ...string) error {
-		return more{errors.New(e.kept(hash, len(mine), there, none)), concat(first, e.stays(there, none), e.badLines(bad))}
+		return more{errors.New(e.kept(hash, len(mine), there, none)), concat(first, e.stays(there, none, public), e.badLines(bad))}
 	}
 	if len(here) == 0 {
 		return refused()
 	}
-	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
+	if public {
+		e.p.line("take-back: a delete at %s may affect other uploads of %s. Copies may remain elsewhere.", a.base, hash)
+	}
+	sk, pk, err := e.openKey(e.passPrompt(shown))
 	if err != nil {
 		return err
 	}
-	a, err := openHost(e, sk, pk)
-	if err != nil {
-		return err
-	}
-	e.p.secret = a.secret
-	// The host file can change while the prompt waits. A delete goes only
-	// for a line that names the address that is dialed. This fails no
-	// test alone unless the file changes at the prompt, which one does.
-	if here, there, none = split(mine, a.base); len(here) == 0 {
-		return refused()
+	if !public {
+		a, err = openHost(e, sk, pk)
+		if err != nil {
+			return err
+		}
+		e.p.secret = a.secret
+		// The host file can change while the prompt waits.
+		if here, there, none = split(mine, a.base); len(here) == 0 {
+			return refused()
+		}
 	}
 	all := len(here) == len(mine)
 	l := e.link(a)
 	ctx := context.Background()
-	// T3: a delete with the key of each upload on record at this host.
-	// Each answer is shown, and none ends it.
+	// A public store must acknowledge every delete. A later 404 alone
+	// cannot tell us which keys it honored.
 	// They are printed under the line of the outcome, which comes first.
+	deleted := true
 	var answers []string
 	for _, u := range here {
 		st, why := l.remove(ctx, hash, u.key, e.now())
 		a := fmt.Sprintf("the delete with the key of line %d of uploads, at %s, to %s, a share or reply whose id starts %s: the host answered %s", u.n, stamp(time.Unix(u.at, 0)), u.name, u.share[7:19], answered(st))
 		if st != 200 {
+			deleted = false
 			a += " (" + said(why) + ")"
 		}
 		answers = append(answers, a)
@@ -288,6 +321,11 @@ func cmdTakeBack(e *env, args []string) error {
 	// read. The bound fails no test alone, as the read caps do.
 	_, st, ferr := l.fetch(ctx, hash, 1)
 	switch {
+	case public && (!deleted || st != 404):
+		head := fmt.Errorf("Deletion unconfirmed: a fetch from %s answered %s for %s", a.base, answered(st), hash)
+		return more{head, concat(answers, []string{
+			"The upload keys stay in " + e.path(uploadsFile) + ". To try again:",
+		}, e.takeBackLine(a, hash), e.stays(there, none, public), e.badLines(bad))}
 	case st == 404:
 		// Only the lines that got a request go.
 		var drop []string
@@ -328,11 +366,17 @@ func cmdTakeBack(e *env, args []string) error {
 			}
 			return refused(concat([]string{a.shown() + " answers 404 for " + hash + ". " + gone}, answers, []string{"Each number of a line below is of " + e.path(uploadsFile) + " as it is now."})...)
 		}
-		e.p.line("taken back: the host answers 404 for %s", hash)
+		if public {
+			e.p.line("take-back: %s answered 200 to each delete and 404 to a fetch of %s. The upload keys were removed. Copies may remain.", a.base, hash)
+		} else {
+			e.p.line("taken back: the host answers 404 for %s", hash)
+		}
 		for _, l := range answers {
 			e.p.line("  %s", l)
 		}
-		e.p.line("  The notice stays on the relay until it expires. Your contact's client then says that the host has no blob under that hash.")
+		if !public {
+			e.p.line("  The notice stays on the relay until it expires. Your contact's client then says that the host has no blob under that hash.")
+		}
 		for _, l := range e.badLines(bad) {
 			e.p.line("  %s", l)
 		}
@@ -346,7 +390,7 @@ func cmdTakeBack(e *env, args []string) error {
 		}
 		return more{head, concat(answers, []string{
 			"The keys of its uploads stay in " + e.path(uploadsFile) + ".",
-		}, e.stays(there, none), e.badLines(bad))}
+		}, e.stays(there, none, public), e.badLines(bad))}
 	case st == 403:
 		return more{fmt.Errorf("NOT taken back: %s. The address on record may not be current. The person asks the operator for the current one, moves the file host away under another name, and runs bean-deliver host at their own terminal", ferr), concat(answers, []string{
 			"The keys of its uploads stay in " + e.path(uploadsFile) + ".",
@@ -354,7 +398,7 @@ func cmdTakeBack(e *env, args []string) error {
 	}
 	return more{fmt.Errorf("NOT taken back: the host answers %s for %s", answered(st), hash), concat(answers, []string{
 		"The keys of its uploads stay in " + e.path(uploadsFile) + ". This tries again, later:",
-	}, e.takeBackLine(hash), e.badLines(bad))}
+	}, e.takeBackLine(a, hash), e.badLines(bad))}
 }
 
 // fields splits a line at each space.
