@@ -22,7 +22,8 @@ Every other request gets 403. The state is plain files in one folder. The progra
 The client `bean-deliver` v0.3.0 takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
 The host and the card format stay the same. For hybrid addresses, check the [client version](cmd/bean-deliver/README.md#quick-start-two-peers) before you exchange contacts.
 
-The [separate store option](cmd/bean-deliver/README.md#use-a-separate-store) needs a newer source build at both ends. Both peers still use the private relay.
+Both peers need a newer source build for a [separate store](cmd/bean-deliver/README.md#use-a-separate-store) or a [signed inbox](cmd/bean-deliver/README.md#use-a-signed-inbox).
+With signed inboxes each peer can receive on a different public relay. Neither needs the private host.
 
 Install `bean-deliver`. It needs Go 1.25 or later. Its tag `v0.1.1` builds with that Go. A later tag asks for Go 1.27.5, which Go downloads:
 
@@ -256,7 +257,7 @@ make nak
 
 `make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for the client in `cmd/bean-deliver`, a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
 
-Use `make cross` with the same tools and path to test delivery with the first trial. Add `BEAN=/absolute/path/to/bean` for a hybrid share and reply with synthetic records. The second test needs a hybrid build of bean.
+Use `make cross` with the same tools and path to test delivery with the first trial. Add `BEAN=/absolute/path/to/bean` for a hybrid share and reply with synthetic records. The second test needs a hybrid build of bean. It covers private delivery, separate stores and two signed inboxes on loopback.
 
 ## Not here
 

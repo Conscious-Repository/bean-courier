@@ -42,8 +42,16 @@ func cardPublish(e *env, args []string) error {
 	fs.SetOutput(io.Discard)
 	addr := fs.String("address", "", "")
 	empty := fs.Bool("empty", false, "")
-	use := useErr("card publish -address <your age1 address>, or card publish -empty to ask each relay to stop giving your card")
-	if fs.Parse(args) != nil || fs.NArg() != 0 {
+	var inbox string
+	fs.Func("inbox", "", func(s string) error {
+		if _, ok := parseInbox(s); !ok || inbox != "" {
+			return errors.New(inboxUse)
+		}
+		inbox = s
+		return nil
+	})
+	use := useErr("card publish -address <your age1 address> [-inbox <public wss:// origin without a path>], or card publish -empty to ask each relay to stop giving your card")
+	if fs.Parse(args) != nil || fs.NArg() != 0 || (*empty && inbox != "") {
 		return use
 	}
 	withAddr := false
@@ -80,6 +88,11 @@ func cardPublish(e *env, args []string) error {
 	e.p.line("  your delivery key: %s, by %s", shown, e.path(pubFile))
 	if !*empty {
 		e.p.line("  the address: %s", *addr)
+		if inbox != "" {
+			e.p.line("  public inbox: %s", inbox)
+			e.p.line("  Anyone can link this inbox to your key and address and try to send notices. Copies can last forever.")
+			e.p.line("  Older clients cannot read this card. A later address card without -inbox withdraws the route only where it replaces this one.")
+		}
 	}
 	e.p.line("  this machine's time now: %s. The event is dated by this clock when it is signed.", utc(e.now()))
 	for _, r := range relays {
@@ -104,6 +117,9 @@ func cardPublish(e *env, args []string) error {
 		return fmt.Errorf("the delivery key is not the key that the screen showed: %s changed during the run. Nothing was signed", pubFile)
 	}
 	content := cardContent(*addr)
+	if inbox != "" {
+		content = routeContent(*addr, inbox)
+	}
 	at := e.now()
 	if !signable(at) {
 		return clockErr(at)

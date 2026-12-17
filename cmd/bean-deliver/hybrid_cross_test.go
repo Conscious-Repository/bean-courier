@@ -25,16 +25,24 @@ func TestHybridExchange(t *testing.T) {
 		t.Fatal(err)
 	}
 	bin := buildHost(t)
-	t.Run("private", func(t *testing.T) { hybridExchange(t, binary, bin, false) })
-	t.Run("separate stores", func(t *testing.T) { hybridExchange(t, binary, bin, true) })
+	t.Run("private", func(t *testing.T) { hybridExchange(t, binary, bin, false, false) })
+	t.Run("separate stores", func(t *testing.T) { hybridExchange(t, binary, bin, true, false) })
+	t.Run("signed routes", func(t *testing.T) { hybridExchange(t, binary, "", true, true) })
 }
 
-func hybridExchange(t *testing.T, binary, bin string, named bool) {
+func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 	roots, cfg := testCert(t)
-	host := playHost(t, bin, cfg)
+	var host played
+	var cards *standCards
+	if routed {
+		cards = newStandCards(t)
+		roots.AddCert(cards.s.Certificate())
+	} else {
+		host = playHost(t, bin, cfg)
+	}
 	type peer struct {
 		*person
-		home, name, words, key, addr, confirm, contact string
+		home, name, words, key, addr, confirm, contact, inbox string
 	}
 	bean := func(p *peer, args ...string) string {
 		t.Helper()
@@ -74,10 +82,18 @@ func hybridExchange(t *testing.T, binary, bin string, named bool) {
 			t.Fatal("expected a hybrid reader address")
 		}
 		p.roots = roots
-		p.secrets = []string{host.secret}
 		p.must([]string{testPass, testPass}, "init")
-		p.must([]string{host.base + "/" + host.secret, testPass}, "host")
-		p.contact, _ = contactOf(t, p.person, p.addr)
+		if routed {
+			r := publicInbox(t)
+			roots.AddCert(r.s.Certificate())
+			p.inbox = inboxURL(r)
+			p.writeRelays(cards.line())
+			p.must([]string{"publish", testPass}, "card", "publish", "-address", p.addr, "-inbox", p.inbox)
+		} else {
+			p.secrets = []string{host.secret}
+			p.must([]string{host.base + "/" + host.secret, testPass}, "host")
+			p.contact, _ = contactOf(t, p.person, p.addr)
+		}
 		return p
 	}
 	transfer := func(sender, reader *peer, file, id string) string {
@@ -91,6 +107,9 @@ func hybridExchange(t *testing.T, binary, bin string, named bool) {
 			s := publicStore(t) // a different origin in each direction
 			roots.AddCert(s.s.Certificate())
 			opt = []string{"-store", s.s.URL}
+			if routed {
+				opt = append([]string{"-inbox", reader.inbox}, opt...)
+			}
 			defer s.s.Close()
 			defer func() {
 				if s.logged("PUT") != 1 || s.logged("GET "+hashOf(sealed)) != 2 {
@@ -120,8 +139,16 @@ func hybridExchange(t *testing.T, binary, bin string, named bool) {
 	}
 
 	alice, bob := start("alice"), start("bob")
-	alice.must([]string{bob.words, testPass}, "contact", "add", bob.name, bob.contact)
-	bob.must([]string{alice.words, testPass}, "contact", "add", alice.name, alice.contact)
+	pinPeer := func(p, other *peer) {
+		file := other.contact
+		if routed {
+			file = filepath.Join(p.home, "peer.contact")
+			p.must([]string{other.pub()[:16]}, "card", "find", "-out", file)
+		}
+		p.must([]string{other.words, testPass}, "contact", "add", other.name, file)
+	}
+	pinPeer(alice, bob)
+	pinPeer(bob, alice)
 	bean(alice, "add", "lab.hdl-cholesterol", "61", "-unit", "mg/dL")
 	var reading struct{ ID string }
 	if json.Unmarshal([]byte(bean(alice, "ls", "-json", "-type", "lab.hdl-cholesterol")), &reading) != nil || reading.ID == "" {
@@ -134,7 +161,9 @@ func hybridExchange(t *testing.T, binary, bin string, named bool) {
 	reply := filepath.Join(bob.home, "reply.bean")
 	rid := field(bean(bob, "reply", "-to", got, "-key", bob.key, "-for", alice.addr, "-address-words", alice.confirm, "-yes", "-out", reply, reading.ID, "synthetic reply"), "reply record ")
 	back := transfer(bob, alice, reply, rid)
-	host.stop()
+	if !routed {
+		host.stop()
+	}
 	before := bean(alice, "ls", "-all", "-json")
 	out := bean(alice, "accept", "-key", alice.key, "-label", bob.name, "-signer", bob.words, "-reply", rid, back)
 	if !strings.Contains(out, "-reply: this is the reply whose whole id you gave.") || !strings.Contains(out, "synthetic reply") ||

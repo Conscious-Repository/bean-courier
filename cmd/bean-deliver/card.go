@@ -15,11 +15,13 @@ import (
 // bytes: a card states one reader address, and an empty card states
 // none. The form locks with nothing (bean's DECISIONS 366).
 const (
-	cardKind  = 19944
-	cardHead  = `{"v":0,"address":"`
-	cardTail  = `"}`
-	emptyCard = `{"v":0}`
-	skew      = 300 // seconds: the host's own allowance for a wrap ahead
+	cardKind    = 19944
+	cardHead    = `{"v":0,"address":"`
+	routeHead   = `{"v":1,"address":"`
+	routeMiddle = `","inbox":"`
+	cardTail    = `"}`
+	emptyCard   = `{"v":0}`
+	skew        = 300 // seconds: the host's own allowance for a wrap ahead
 )
 
 // cardContent is the content of a card for an address, or of an empty
@@ -29,6 +31,10 @@ func cardContent(address string) string {
 		return emptyCard
 	}
 	return cardHead + address + cardTail
+}
+
+func routeContent(address, inbox string) string {
+	return routeHead + address + routeMiddle + inbox + cardTail
 }
 
 const maxAddress = 1959
@@ -86,27 +92,48 @@ const (
 
 // readCard reads the form of one event that verified: no tag, and the
 // content to its bytes.
-func readCard(ev nostr.Event) (what int, address string) {
+func readCard(ev nostr.Event) (what int, address, inbox string) {
 	if len(ev.Tags) != 0 {
-		return isOther, ""
+		return isOther, "", ""
 	}
 	if ev.Content == emptyCard {
-		return isEmpty, ""
+		return isEmpty, "", ""
 	}
-	a, ok := strings.CutPrefix(ev.Content, cardHead)
+	body, ok := strings.CutSuffix(ev.Content, cardTail)
 	if !ok {
-		return isOther, ""
+		return isOther, "", ""
 	}
-	if a, ok = strings.CutSuffix(a, cardTail); !ok || !recipient(a) {
-		return isOther, ""
+	a, v0 := strings.CutPrefix(body, cardHead)
+	if !v0 {
+		body, ok = strings.CutPrefix(body, routeHead)
+		if !ok {
+			return isOther, "", ""
+		}
+		a, inbox, _ = strings.Cut(body, routeMiddle)
+		if _, ok := parseInbox(inbox); !ok {
+			return isOther, "", ""
+		}
 	}
-	return isCard, a
+	if !recipient(a) {
+		return isOther, "", ""
+	}
+	return isCard, a, inbox
+}
+
+// One source of the deciding event. Number the configured relays in
+// query order, since two of them may have the same redacted name.
+type source struct {
+	number int
+	relay  string
+	at     time.Time
 }
 
 // heard is what the tool kept of the relays' answers: the event that
 // decides for each key, and the count of what it left out.
 type heard struct {
 	latest map[string]nostr.Event
+	from   map[string]source
+	seen   map[string]bool
 	left   int
 	ahead  map[string]bool // keys with an event left out as dated ahead
 }
@@ -116,9 +143,13 @@ type heard struct {
 // signature hold. Two: it is not dated ahead of now by more than skew.
 // Three: the latest by created_at decides for its key, and with a tie
 // the lowest id. Step four is readCard, on the one event that decides.
-func keepCards(raws []json.RawMessage, now int64) heard {
-	h := heard{latest: map[string]nostr.Event{}, ahead: map[string]bool{}}
-	seen := map[string]bool{}
+func (h *heard) keepCards(raws []json.RawMessage, now int64, from source) {
+	if h.latest == nil {
+		h.latest = map[string]nostr.Event{}
+		h.from = map[string]source{}
+		h.ahead = map[string]bool{}
+		h.seen = map[string]bool{}
+	}
 	for _, raw := range raws {
 		ev, err := readEvent(raw, true)
 		if err != nil || ev.Kind != cardKind || !ev.CheckID() {
@@ -129,10 +160,10 @@ func keepCards(raws []json.RawMessage, now int64) heard {
 			h.left++
 			continue
 		}
-		if seen[ev.ID] {
+		if h.seen[ev.ID] {
 			continue // one event from two relays is one event
 		}
-		seen[ev.ID] = true
+		h.seen[ev.ID] = true
 		if int64(ev.CreatedAt) > now+skew {
 			h.left++
 			h.ahead[ev.PubKey] = true
@@ -142,15 +173,15 @@ func keepCards(raws []json.RawMessage, now int64) heard {
 			continue
 		}
 		h.latest[ev.PubKey] = ev
+		h.from[ev.PubKey] = from
 	}
-	return h
 }
 
 // cards gives the keys whose deciding event is a card, in order.
 func (h heard) cards() []string {
 	var ks []string
 	for k, ev := range h.latest {
-		if w, _ := readCard(ev); w == isCard {
+		if w, _, _ := readCard(ev); w == isCard {
 			ks = append(ks, k)
 		}
 	}

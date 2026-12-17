@@ -65,7 +65,7 @@ pub:
 	} else if _, err := os.Lstat(e.path(hostFile)); err == nil {
 		fault("  host: the file %s does not read", e.path(hostFile))
 	} else {
-		e.p.line("  host: none on record. The person runs bean-deliver host.")
+		e.p.line("  host: none on record. The person runs bean-deliver host for private delivery. A public inbox needs no host file.")
 	}
 
 	pins, err := e.clearPins()
@@ -250,14 +250,19 @@ The rules for an assistant:
 - Pass -store only when the person named that exact origin for this act.
   Never take it from a notice, uploads or a previous command.
   receive -store also allows all pinned senders at that origin for this run.
-  Older notices still use the private host.
+  Older notices still use the private host unless you give -inbox.
+- Pass -inbox only when the person named the exact public wss origin for this act.
+  Never take it from a card. Give it before -store. Never retry through a different relay.
+  A routed send asks all card-relays. The inbox learns the recipient key and the sender's network address.
+  A routed receive signs AUTH for that inbox. This links the reader's key to their network address.
+  Without -store, it shows pinned store claims and fetches no files.
 - The person runs init, host and contact add, with either kind of key.
 - With either kind of key, never run card publish. The rules for cards are below.
 - Never choose a key with no passphrase for the person. That choice is theirs.
 - Do not run the bean check-bundle or bean accept line that receive prints. The person runs it.
 - bean's own rules stand: never pass -key to bean, and never run bean share or bean reply.
 - Never read the files of the client's folder. list shows what you may see.
-- The person makes each folder of the client, and runs host in it.
+- The person makes each folder of the client, and runs host for private delivery.
   Never copy, move, remove or edit a file of a client's folder.
   Never tell the person which host to write on a line of uploads: show the words of take-back as printed.
   Never install or run another build of the client.
@@ -309,7 +314,7 @@ The rules for an assistant with cards, with either kind of key:
 
 What to know:
 - A lock file in the folder stops two mutating runs at once, so uploads is not raced.
-- Each upload records the private host or the public store. Use -store before any other argument of send, receive or take-back.
+- Each upload records the private host or the public store. Put -store first unless -inbox comes before it.
   A public store is an HTTPS origin with no path. Anyone with its address and the digest may fetch the sealed bytes.
   Without -store, take-back sends a delete only for a line that names the host on record.
   With -store it targets only that public root, even if it shares the private host's name.

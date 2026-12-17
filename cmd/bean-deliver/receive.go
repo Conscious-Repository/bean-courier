@@ -26,7 +26,7 @@ import (
 // before, or one in the folder already. Any other end exits 1, after
 // the count of each class.
 func cmdReceive(e *env, args []string) error {
-	store, args, err := storeOption(args)
+	inbox, store, args, err := deliveryOptions(args)
 	if err != nil {
 		return err
 	}
@@ -34,7 +34,7 @@ func cmdReceive(e *env, args []string) error {
 	fs.SetOutput(io.Discard)
 	flagOut := fs.String("out", "", "")
 	if fs.Parse(args) != nil || fs.NArg() != 0 || *flagOut == "" {
-		return useErr("receive [-store <origin>] -out <folder>")
+		return useErr("receive [-inbox <wss origin>] [-store <https origin>] -out <folder>")
 	}
 	// R1: the name goes into the command that the person pastes. The
 	// name as given and the name cleaned both hold to the rule, and the
@@ -71,22 +71,33 @@ func cmdReceive(e *env, args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := e.needHost("fetched"); err != nil {
+	shown, err := e.relayName(inbox, "fetched")
+	if err != nil {
 		return err
 	}
 	if err := e.needPins(); err != nil {
 		return err
 	}
+	if inbox.base != "" {
+		e.p.line("receive: AUTH links your delivery key, network address and timing at %s.", shown)
+		e.p.line("  Pins record entered identity words. They cannot prove who holds a key.")
+		if store.base == "" {
+			e.p.line("  Show store claims only. No file will be fetched.")
+		} else {
+			e.p.line("  Allow %s for all pinned contacts this run. Skip notices without a store.", store.base)
+		}
+	} else if store.base != "" {
+		e.p.line("receive: for this run, allow %s for all pinned contacts. Older notices still use the private host.", store.base)
+	}
 	var approved *link
 	if store.base != "" {
-		e.p.line("receive: for this run, allow %s for all pinned contacts. Older notices still use the private host.", store.base)
 		approved = e.link(store)
 	}
-	sk, pk, err := e.openKey(e.passPrompt(hostName(e)))
+	sk, pk, err := e.openKey(e.passPrompt(shown))
 	if err != nil {
 		return err
 	}
-	a, err := openHost(e, sk, pk)
+	a, err := e.openRelay(inbox, sk, pk)
 	if err != nil {
 		return err
 	}
@@ -145,6 +156,11 @@ func cmdReceive(e *env, args []string) error {
 		// A pin authenticates the claim. Only the local option supplies a
 		// public destination. Leave an unapproved wrap available for retry.
 		from := l
+		if inbox.base != "" && o.n.store == "" {
+			e.p.line("  The key pinned as %s named no store. Skipped. A public inbox supplies no private host.", p.name)
+			r.count[rStore]++
+			continue
+		}
 		if o.n.store != "" {
 			if o.n.store != store.base {
 				e.p.line("  The key pinned as %s names %s. Skipped. Choose a store independently before using -store.", p.name, o.n.store)
@@ -402,7 +418,7 @@ var classWords = []struct {
 	{rForged, "forged: the seal's signer is not the key that the notice names"},
 	{rStranger, "from a key that is not pinned, and the next run looks again"},
 	{rShareSeen, "an id seen before, as the lines above say"},
-	{rStore, "named a store you did not choose for this run. No fetch was made for those notices"},
+	{rStore, "named no store or one you did not choose for this run. No fetch was made for those notices"},
 	{rStoreFailed, "the chosen store did not deliver the stated bytes. Retry with the same -store choice"},
 	{rSize, "the stated size disagrees with a file of the stated hash. Ask for a corrected notice"},
 	{rOversize, "the response exceeded the stated size. Check the size with the sender before retrying"},

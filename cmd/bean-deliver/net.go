@@ -147,6 +147,11 @@ type relay struct {
 }
 
 func (l *link) dialRelay(ctx context.Context) (*relay, error) {
+	if l.a.secret == "" {
+		// A public dial never gives instructions to replace a private
+		// host or prints a response body from the server.
+		return (cardLink{l: l}).dial(ctx, l.a.relay())
+	}
 	ws, resp, err := websocket.Dial(ctx, l.a.relay(), &websocket.DialOptions{HTTPClient: l.c, CompressionMode: websocket.CompressionDisabled})
 	if err != nil {
 		if resp == nil {
@@ -213,15 +218,17 @@ func (r *relay) waitOK(id string) (bool, string, error) {
 		if err != nil {
 			return false, "", err
 		}
-		var got, why string
-		var ok bool
+		var got string
+		var why *string
+		var ok *bool
 		if label != "OK" || len(m) != 3 || json.Unmarshal(m[0], &got) != nil || got != id {
 			continue
 		}
-		if json.Unmarshal(m[1], &ok) != nil || json.Unmarshal(m[2], &why) != nil {
+		// JSON null must not count as a refusal or an empty reason.
+		if json.Unmarshal(m[1], &ok) != nil || ok == nil || json.Unmarshal(m[2], &why) != nil || why == nil {
 			return false, "", errNotOfForm
 		}
-		return ok, asciiCut(why, 120), nil
+		return *ok, asciiCut(*why, 120), nil
 	}
 }
 
@@ -248,6 +255,9 @@ func (l *link) publish(ctx context.Context, w nostr.Event) error {
 	ok, why, err := r.waitOK(w.ID)
 	if err != nil {
 		return errUnknown{err.Error()}
+	}
+	if !ok && l.a.secret == "" {
+		return errors.New("the inbox answered OK false. It may still deliver the notice")
 	}
 	if !ok {
 		return fmt.Errorf("the relay did not take the notice (%s)", said(why))
@@ -291,7 +301,10 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		return nil, false, err
 	}
 	if !ok {
-		// R5: the two causes.
+		// R5: distinguish a public refusal from a stale private path.
+		if l.a.secret == "" {
+			return nil, false, errors.New("the public inbox refused AUTH. Check the chosen relay and this machine's clock")
+		}
 		return nil, false, fmt.Errorf("the relay refused the AUTH (%s). The address on record may not be current, or this machine's clock may be more than 10 minutes off. The person checks the clock first, then asks the operator for the current address", said(why))
 	}
 	const sub = "inbox"
@@ -319,6 +332,9 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		case "EOSE":
 			return out, len(out) == maxWraps, nil
 		case "CLOSED":
+			if l.a.secret == "" {
+				return nil, false, errors.New("the public inbox refused the request")
+			}
 			why := ""
 			if len(m) == 2 {
 				json.Unmarshal(m[1], &why)

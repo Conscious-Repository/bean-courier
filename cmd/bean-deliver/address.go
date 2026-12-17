@@ -65,6 +65,38 @@ func parseStore(s string) (address, bool) {
 	return address{base: s, host: m[1]}, true
 }
 
+// An inbox names a public root. Never accept the private host path,
+// even though a discovery relay can have a path.
+func parseInbox(s string) (address, bool) {
+	host, ok := strings.CutPrefix(s, "wss://")
+	if !ok || strings.Contains(host, "nsec1") {
+		return address{}, false
+	}
+	return parseStore("https://" + host)
+}
+
+const inboxUse = "-inbox needs a public wss:// origin in lower case, with no path, final slash or default port"
+
+// Both origins are local choices. An empty inbox keeps the private
+// relay. Only send requires a store when an inbox is given.
+func deliveryOptions(args []string) (inbox, store address, rest []string, err error) {
+	if len(args) > 0 && args[0] == "-inbox" {
+		if len(args) < 2 {
+			err = useErr(inboxUse)
+			return
+		}
+		var ok bool
+		inbox, ok = parseInbox(args[1])
+		if !ok {
+			err = useErr(inboxUse)
+			return
+		}
+		args = args[2:]
+	}
+	store, rest, err = storeOption(args)
+	return
+}
+
 // Only a local choice can supply a network address. Never echo a bad
 // option, since a person may have pasted a private host's secret.
 func storeOption(args []string) (address, []string, error) {
@@ -96,7 +128,7 @@ func (a address) blob() string {
 	return a.base + "/" + a.secret
 }
 func (a address) relay() string {
-	return "wss://" + strings.TrimPrefix(a.base, "https://") + "/" + a.secret
+	return "wss://" + strings.TrimPrefix(a.blob(), "https://")
 }
 
 // shown is all that the client prints of an address: the scheme and the

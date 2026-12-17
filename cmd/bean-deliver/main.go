@@ -29,7 +29,9 @@ const usage = `usage: bean-deliver [-dir <folder>] <command>
   send [-store <origin>] <name> <package> <id>   uploads a package and sends a notice
   receive [-store <origin>] -out <folder>        fetches packages from pinned contacts
   take-back [-store <origin>] <sha256>           requests deletion of your uploads
-  card publish -address <age1...>     publishes a card: your delivery key and this address
+  send -inbox <wss origin> -store <https origin> <name> <package> <id>
+  receive -inbox <wss origin> [-store <https origin>] -out <folder>
+  card publish -address <age1...> [-inbox <wss origin>]   publishes a signed card
   card publish -empty                 asks each relay to stop giving your card
   card find [-out <file>]             shows what cards state of your contacts
   list                                shows what the folder holds that is not secret

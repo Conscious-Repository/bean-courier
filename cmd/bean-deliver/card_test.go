@@ -27,6 +27,12 @@ func vectorSecret() string {
 	return hex.EncodeToString(s[:])
 }
 
+func keepCards(raws []json.RawMessage, now int64) heard {
+	var h heard
+	h.keepCards(raws, now, source{})
+	return h
+}
+
 // TestCardVectors reads the two events of 3.3, and signs them again: the
 // ids are the same, so the form of the event is the same to the byte.
 func TestCardVectors(t *testing.T) {
@@ -38,11 +44,11 @@ func TestCardVectors(t *testing.T) {
 	if !ok || h.left != 0 {
 		t.Fatalf("the card was not kept: %+v", h)
 	}
-	if w, a := readCard(ev); w != isCard || a != vectorAddr {
+	if w, a, _ := readCard(ev); w != isCard || a != vectorAddr {
 		t.Fatalf("the card reads as %d %q", w, a)
 	}
 	h = keepCards([]json.RawMessage{json.RawMessage(vectorCard), json.RawMessage(vectorEmpty)}, 1796400600)
-	if w, _ := readCard(h.latest[vectorKey]); w != isEmpty || h.left != 0 {
+	if w, _, _ := readCard(h.latest[vectorKey]); w != isEmpty || h.left != 0 {
 		t.Fatalf("the empty card does not decide: %d %+v", w, h)
 	}
 	for _, c := range []struct {
@@ -69,7 +75,7 @@ func TestCardReadmeVectors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, v := range []string{vectorCard, vectorEmpty, vectorSecret()} {
+	for _, v := range []string{vectorCard, vectorRoute, vectorEmpty, vectorSecret()} {
 		if !strings.Contains(string(b), v) {
 			t.Errorf("the README does not state %.60s", v)
 		}
@@ -138,7 +144,7 @@ func TestKeepSteps(t *testing.T) {
 
 	// Step three: the later counts, in either order.
 	for _, rs := range [][]json.RawMessage{{card, later}, {later, card}} {
-		if w, _ := readCard(keepCards(rs, now).latest[pk]); w != isEmpty {
+		if w, _, _ := readCard(keepCards(rs, now).latest[pk]); w != isEmpty {
 			t.Fatal("the later event does not decide")
 		}
 	}
@@ -163,11 +169,11 @@ func TestKeepSteps(t *testing.T) {
 	// ahead is kept.
 	ahead := signed(t, sk, now+skew+1, cardKind, nil, cardContent(""))
 	h := keepCards([]json.RawMessage{card, ahead}, now)
-	if w, _ := readCard(h.latest[pk]); w != isCard || h.left != 1 {
+	if w, _, _ := readCard(h.latest[pk]); w != isCard || h.left != 1 {
 		t.Fatalf("an event ahead: %d, left %d", w, h.left)
 	}
 	edge := signed(t, sk, now+skew, cardKind, nil, cardContent(""))
-	if w, _ := readCard(keepCards([]json.RawMessage{card, edge}, now).latest[pk]); w != isEmpty {
+	if w, _, _ := readCard(keepCards([]json.RawMessage{card, edge}, now).latest[pk]); w != isEmpty {
 		t.Fatal("an event 5 minutes ahead is left out")
 	}
 	// An id that is not the hash, with a signature of the event: left out.
@@ -176,7 +182,7 @@ func TestKeepSteps(t *testing.T) {
 	wrongID.ID = strings.Repeat("0", 64)
 	w, _ := json.Marshal(wrongID)
 	h = keepCards([]json.RawMessage{card, w}, now)
-	if got, _ := readCard(h.latest[pk]); got != isCard || h.left != 1 {
+	if got, _, _ := readCard(h.latest[pk]); got != isCard || h.left != 1 {
 		t.Fatalf("a false id: %d, left %d", got, h.left)
 	}
 	// One event ahead from two relays is counted once.
@@ -195,13 +201,13 @@ func TestKeepSteps(t *testing.T) {
 	changed.Content = cardContent(vectorAddr)
 	c, _ := json.Marshal(changed)
 	h = keepCards([]json.RawMessage{card, other, f, c, json.RawMessage(`"no event"`)}, now)
-	if w, _ := readCard(h.latest[pk]); w != isCard || h.left != 4 {
+	if w, _, _ := readCard(h.latest[pk]); w != isCard || h.left != 4 {
 		t.Fatalf("step one: %d, left %d", w, h.left)
 	}
 	// One event from two relays counts once. A copy with a false
 	// signature does not stand for the true one.
 	h = keepCards([]json.RawMessage{f, later, later}, now)
-	if w, _ := readCard(h.latest[pk]); w != isEmpty || h.left != 1 {
+	if w, _, _ := readCard(h.latest[pk]); w != isEmpty || h.left != 1 {
 		t.Fatalf("copies: %d, left %d", w, h.left)
 	}
 }
@@ -226,7 +232,7 @@ func TestCardForm(t *testing.T) {
 	} {
 		raw := signed(t, sk, 100, cardKind, ev.tags, ev.content)
 		h := keepCards([]json.RawMessage{raw}, 100)
-		if w, _ := readCard(h.latest[pk]); w != isOther || h.left != 0 {
+		if w, _, _ := readCard(h.latest[pk]); w != isOther || h.left != 0 {
 			t.Errorf("%s: reads as %d, left %d", name, w, h.left)
 		}
 	}
