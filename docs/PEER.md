@@ -3,7 +3,8 @@
 You use a `bean-courier` host to exchange sealed `bean` packages and signed replies with peers you trust. The operator gives you two addresses: a relay (`wss://...`) and a blob host (`https://...`). Both share the same secret path segment.
 
 See [client setup and assistant rules](../cmd/bean-deliver/README.md).
-A [separate store](../cmd/bean-deliver/README.md#use-a-separate-store) can serve the sealed file. Both peers still need the private relay.
+A [separate store](../cmd/bean-deliver/README.md#use-a-separate-store) can serve the sealed file. For separate public relays, see [signed inboxes](../cmd/bean-deliver/README.md#use-a-signed-inbox).
+With a current source build, you can also [review requests and block a sender](../cmd/bean-deliver/README.md#review-requests-and-block-a-sender) in each client folder.
 Each peer chooses the store for that run. Anyone with the origin and digest may fetch the file.
 
 ## Keep the courier address secret

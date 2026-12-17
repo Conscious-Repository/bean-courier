@@ -28,6 +28,8 @@ const usage = `usage: bean-deliver [-dir <folder>] <command>
   contact add <name> <file>           pins a peer
   send [-store <origin>] <name> <package> <id>   uploads a package and sends a notice
   receive [-store <origin>] -out <folder>        fetches packages from pinned contacts
+  requests [-inbox <wss origin>]      lists unpinned sender keys without fetching packages
+  block add | remove | list           manages local blocks by delivery key
   take-back [-store <origin>] <sha256>           requests deletion of your uploads
   send -inbox <wss origin> -store <https origin> <name> <package> <id>
   receive -inbox <wss origin> [-store <https origin>] -out <folder>
@@ -111,7 +113,7 @@ func run(e *env, args []string) int {
 		}
 	}
 	// What a refusal after the passphrase says was not done.
-	e.verb = map[string]string{"host": "stored", "contact": "pinned", "send": "sent", "receive": "fetched", "take-back": "taken back", "me": "written", "card": "signed"}[cmd]
+	e.verb = map[string]string{"host": "stored", "contact": "pinned", "send": "sent", "receive": "fetched", "requests": "listed", "block": "done", "take-back": "taken back", "me": "written", "card": "signed"}[cmd]
 	if e.verb == "" {
 		e.verb = "done"
 	}
@@ -132,6 +134,10 @@ func run(e *env, args []string) int {
 		err = cmdSend(e, rest)
 	case "receive":
 		err = cmdReceive(e, rest)
+	case "requests":
+		err = cmdRequests(e, rest)
+	case "block":
+		err = cmdBlock(e, rest)
 	case "take-back":
 		err = cmdTakeBack(e, rest)
 	case "list":

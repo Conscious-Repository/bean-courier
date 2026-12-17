@@ -96,6 +96,14 @@ func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 		}
 		return p
 	}
+	pinPeer := func(p, other *peer) {
+		file := other.contact
+		if routed {
+			file = filepath.Join(p.home, "peer.contact")
+			p.must([]string{other.pub()[:16]}, "card", "find", "-out", file)
+		}
+		p.must([]string{other.words, testPass}, "contact", "add", other.name, file)
+	}
 	transfer := func(sender, reader *peer, file, id string) string {
 		t.Helper()
 		sealed, kind, err := readPackage(file)
@@ -124,8 +132,24 @@ func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 			t.Fatal("send did not show the expected record id")
 		}
 		inbox := t.TempDir()
-		received := reader.out.Len()
 		receive := append([]string{"receive"}, opt...)
+		if routed && sender.name == "alice" {
+			// Bob has no pin yet. Even pinning Alice must not lift his block.
+			mark := reader.out.Len()
+			reader.must([]string{testPass}, "requests", "-inbox", reader.inbox)
+			if !strings.Contains(reader.out.String()[mark:], sender.pub()+"  1 distinct wrap") {
+				t.Fatal("missing request from Alice")
+			}
+			choice := []string{testPass, sender.pub()}
+			reader.must(choice, "block", "add")
+			pinPeer(reader, sender)
+			reader.must([]string{testPass}, append(receive, "-out", inbox)...)
+			if entries, err := os.ReadDir(inbox); err != nil || len(entries) != 0 {
+				t.Fatal("block failed after pin")
+			}
+			reader.must(choice, "block", "remove")
+		}
+		received := reader.out.Len()
 		reader.must([]string{testPass}, append(receive, "-out", inbox)...)
 		said := reader.out.String()[received:]
 		if !strings.Contains(said, "share or reply whose id starts "+id[7:19]) || strings.Contains(said, id) {
@@ -139,16 +163,10 @@ func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 	}
 
 	alice, bob := start("alice"), start("bob")
-	pinPeer := func(p, other *peer) {
-		file := other.contact
-		if routed {
-			file = filepath.Join(p.home, "peer.contact")
-			p.must([]string{other.pub()[:16]}, "card", "find", "-out", file)
-		}
-		p.must([]string{other.words, testPass}, "contact", "add", other.name, file)
-	}
 	pinPeer(alice, bob)
-	pinPeer(bob, alice)
+	if !routed {
+		pinPeer(bob, alice)
+	}
 	bean(alice, "add", "lab.hdl-cholesterol", "61", "-unit", "mg/dL")
 	var reading struct{ ID string }
 	if json.Unmarshal([]byte(bean(alice, "ls", "-json", "-type", "lab.hdl-cholesterol")), &reading) != nil || reading.ID == "" {

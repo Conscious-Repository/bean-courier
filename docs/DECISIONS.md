@@ -689,3 +689,18 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The existing pin stores entered identity words. It cannot attest to a call, the holder of a key or who can read a package.
    - A separate first-contact design must cover a key entered alone, the basis for each pin and the address words required by bean.
    - The hybrid test exchanges a share and signed reply over two loopback inboxes and separate stores. The host binary and offline bean stay unchanged.
+
+38. **Review requests and block a delivery key locally (2026-12-17).** [Build four](plans/2026-12-17-requests-and-blocks.md) extends 37 for bean 0.9.
+   - An unknown sender could cause repeated refusals. A pinned contact could cause a fetch at an approved store. The reader needs control of both.
+   - Reuse the inbox query and signed seal. A new command makes viewing unknown senders a separate choice. It accepts no store or output folder.
+   - Show sorted delivery public keys and counts of distinct unseen wraps. A count measures neither people nor packages. Hide claims and relay refusal text.
+   - The relay still sees AUTH. A full answer can hide older notices. Listing requests keeps receipts unchanged, including old and unreadable entries.
+   - A block applies to a verified seal signer in one folder. Apply it before consulting a pin, considering a store or checking a local file.
+   - Never use the outer key or a contact name. Never write a receipt for a blocked delivery. A block alone causes no failure.
+   - Only the person adds or removes a full key at the terminal. Warn that unblocking can allow a later fetch. Keep pins unchanged.
+   - Keep one sorted set sealed to the existing delivery key. A thousand keys fit one NIP-44 message. Check the same seal in plain mode.
+   - Use the folder lock. Sync, rename and sync the folder. Report an uncertain save. Refuse unreadable lists before querying or pruning.
+   - An absent file means no blocks for existing folders. Losing the file or restoring an old one can undo a block.
+   - Anyone with the plain key can replace the list. Other folders and older clients ignore it. A different sender key has its own standing.
+   - Nothing is published. A block changes no remote copy, protocol message, card, outgoing send or saved file.
+   - Test a request, a block, a later pin and a retry after unblocking in the hybrid exchange. Keep the trial with two people separate.

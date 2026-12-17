@@ -32,6 +32,9 @@ func TestFolderLock(t *testing.T) {
 	p.refused("another bean-deliver holds "+p.dir+". Wait for it to finish, then run the command again. Nothing was taken back", nil, "take-back", hash)
 	p.refused("another bean-deliver holds "+p.dir+". Wait for it to finish, then run the command again. Nothing was stored", nil, "host")
 	p.refused("another bean-deliver holds "+p.dir+". Wait for it to finish, then run the command again. Nothing was pinned", nil, "contact", "add", "other", p.dir+"/peer.contact")
+	for _, args := range [][]string{{"requests"}, {"block", "add"}, {"block", "remove"}, {"block", "list"}} {
+		p.refused("another bean-deliver holds", nil, args...)
+	}
 	// list is read-only and still runs while the lock is held.
 	p.must(nil, "list")
 	lk.Close()

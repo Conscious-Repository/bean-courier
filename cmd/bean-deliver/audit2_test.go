@@ -101,7 +101,12 @@ func TestSeenWrapsLines(t *testing.T) {
 		id + " " + t1,
 		strings.Repeat("b", 64) + " " + t1 + " " + t2 + " a-fourth",
 	}, "\n")+"\n"), 0o600)
-	m, err := (&env{dir: p.dir}).seenWraps(time.Unix(now, 0))
+	e := &env{dir: p.dir}
+	ls, err := e.readLines(seenWraps, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := e.seenWraps(ls, time.Unix(now, 0), true)
 	if err != nil || len(m) != 0 {
 		t.Fatalf("seen-wraps: %v %v", m, err)
 	}
