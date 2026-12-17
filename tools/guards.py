@@ -896,7 +896,7 @@ GUARDS += [
     ('C K out: nothing after a failure', 'TestCardOneOfTwo',
      [('cmd/bean-deliver/cardfind.go', 'len(failed) > 0 || len(full) > 0)', 'len(full) > 0)')]),
     ('C K out: nothing after 1000', 'TestCardOut',
-     [('cmd/bean-deliver/cardfind.go', 'len(failed) > 0 || len(full) > 0)', 'len(failed) > 0)')]),
+     [('cmd/bean-deliver/cardfind.go', 'len(failed) > 0 || len(full) > 0)', 'len(failed) > 0 || len(full) < 0)')]),
     ('C K out: two keys', 'TestCardOutTwo',
      [('cmd/bean-deliver/cardfind.go', '\tcase len(match) > 1:\n', '\tcase false:\n')]),
     ('C K out: the own key', 'TestCardOut',
