@@ -92,7 +92,7 @@ func cmdInit(e *env, args []string) error {
 	if *plain {
 		e.p.line("made: a delivery key in %s, with no passphrase", e.path(plainFile))
 		e.p.line("  its public half: %s", pk)
-		e.p.line("  send, receive and take-back now ask nothing. host and contact add still ask at a terminal.")
+		e.p.line("  Ordinary send, receive and take-back now ask nothing. Only you run send -write, host and contact add at a terminal.")
 		e.p.line("  To change your mind: a new init in a new folder, and a new contact file to each peer.")
 		e.p.line("  %s", plainCard)
 		return nil

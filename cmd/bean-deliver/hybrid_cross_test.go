@@ -28,10 +28,12 @@ func TestHybridExchange(t *testing.T) {
 	t.Run("private", func(t *testing.T) { hybridExchange(t, binary, bin, false, false) })
 	t.Run("separate stores", func(t *testing.T) { hybridExchange(t, binary, bin, true, false) })
 	t.Run("signed routes", func(t *testing.T) { hybridExchange(t, binary, "", true, true) })
+	t.Run("open host", func(t *testing.T) { hybridExchange(t, binary, bin, true, true) })
 }
 
 func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 	roots, cfg := testCert(t)
+	open := routed && bin != ""
 	var host played
 	var cards *standCards
 	if routed {
@@ -84,9 +86,15 @@ func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 		p.roots = roots
 		p.must([]string{testPass, testPass}, "init")
 		if routed {
-			r := publicInbox(t)
-			roots.AddCert(r.s.Certificate())
-			p.inbox = inboxURL(r)
+			if open && name == "bob" {
+				host = playMode(t, bin, cfg, p.pub())
+				p.inbox = "wss://" + strings.TrimPrefix(host.base, "https://")
+				p.secrets = []string{host.secret}
+			} else {
+				r := publicInbox(t)
+				roots.AddCert(r.s.Certificate())
+				p.inbox = inboxURL(r)
+			}
 			p.writeRelays(cards.line())
 			p.must([]string{"publish", testPass}, "card", "publish", "-address", p.addr, "-inbox", p.inbox)
 		} else {
@@ -111,7 +119,10 @@ func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 			t.Fatal("expected a hybrid package")
 		}
 		var opt []string
-		if named {
+		ownStore := open && sender.name == "bob"
+		if ownStore {
+			opt = []string{"-inbox", reader.inbox, "-store", host.base}
+		} else if named {
 			s := publicStore(t) // a different origin in each direction
 			roots.AddCert(s.s.Certificate())
 			opt = []string{"-store", s.s.URL}
@@ -126,8 +137,13 @@ func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 			}()
 		}
 		sent := sender.out.Len()
-		send := append([]string{"send"}, opt...)
-		sender.must([]string{testPass}, append(send, reader.name, file, id)...)
+		send, answers := []string{"send"}, []string{testPass}
+		if ownStore {
+			send = append(send, "-write")
+			answers = append(answers, host.base+" "+host.secret)
+		}
+		send = append(send, opt...)
+		sender.must(answers, append(send, reader.name, file, id)...)
 		if !strings.Contains(sender.out.String()[sent:], "share or reply id "+id) {
 			t.Fatal("send did not show the expected record id")
 		}
@@ -158,6 +174,10 @@ func hybridExchange(t *testing.T, binary, bin string, named, routed bool) {
 		path := filepath.Join(inbox, hashOf(sealed)+".bean")
 		if !bytes.Equal(sealedFile(t, path), sealed) {
 			t.Fatal("courier changed the sealed bytes")
+		}
+		if ownStore {
+			sender.must([]string{testPass}, "take-back", "-store", host.base, hashOf(sealed))
+			host.stop()
 		}
 		return path
 	}

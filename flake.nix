@@ -2,7 +2,7 @@
   # flake.lock pins nixpkgs, and so the Go that builds the program. That Go
   # is the toolchain of go.mod, which the tests and CI use. See
   # docs/DECISIONS.md, entry 13.
-  description = "bean-courier: a relay and a blob store for bean's delivery, behind one secret path";
+  description = "bean-courier: a relay and a blob store for bean's delivery, private by default";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

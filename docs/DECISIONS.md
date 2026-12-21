@@ -706,3 +706,17 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Anyone with the plain key can replace the list. Other folders and older clients ignore it. A different sender key has its own standing.
    - Nothing is published. A block changes no remote copy, protocol message, card, outgoing send or saved file.
    - Test a request, a block, a later pin and a retry after unblocking in the hybrid exchange. Keep the trial with two people separate.
+
+39. **Run an open reference host alongside private service (2026-12-20).** This extends 36 to 38 for [build five](plans/2026-12-20-open-host.md) of bean 0.9.
+   - The client can name public origins. Our private path could serve neither origin without disclosing the shared secret.
+   - Use the same relay and store with an explicit open gate. Keep private startup, its addresses and its statement. Deploy neither change here.
+   - Separate the processes and state trees. Refuse a new nonempty root or a mode conflict before sweeping. Existing private roots retain their lock file.
+   - An operator must choose named readers or all readers at startup. Named readers can be probed. An empty file suspends service to readers.
+   - Anyone can submit a signed wrap for a hosted key. Check the exact relay and challenge for reads. Each reader sees only their own inbox.
+   - A file hash lets anyone fetch the bytes. Keep the write code separate. Require a fresh sender choice, even with a plain key.
+   - Use one origin and code on a private line. The client sends only the code on PUT. Never echo public store refusals.
+   - A shared code lets its holders fill the store. Replace it on restart. A signed upload names a hostname, without its port.
+   - A separate upload key lets the sender request deletion after rotation. Other live records preserve the file. A refused retry may leave unconfirmed keys.
+   - In either mode, never infer absence from a failed directory read. Check the record limit again under the commit lock. Report failed removal.
+   - Publish a [separate statement](OPEN-HOST.md#public-statement-for-an-open-host). The operator and TLS endpoint can link traffic. The seal protects the package.
+   - The loopback trial uses synthetic records and distinct routes. Another tool signs test events. The trial with two people remains open.

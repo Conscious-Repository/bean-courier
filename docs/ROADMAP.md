@@ -27,6 +27,11 @@ A reader can see store claims before choosing where to fetch. The loopback test 
 The reader can list unpinned senders without fetching packages. A local block wins over a pin.
 Upgrade each reader and set blocks in each folder. The hybrid test now checks the block before allowing a pending share through.
 
-**Next for 0.9.** Design an open mode for the reference host and its public statement. Keep the existing private mode.
+**Open host (decision 39, source build).** [Run an open reference host](plans/2026-12-20-open-host.md) alongside the existing private service.
+The operator chooses hosted readers and gives writers a separate grant. Anyone who knows the file hash can fetch its bytes.
+Use the [open statement](OPEN-HOST.md#public-statement-for-an-open-host) for that service. The existing private deployment stays private.
+
+**Next for 0.9.** Run the six checks in bean decision 376 with two real participants and synthetic records.
+Choose the reader policy for the pilot, the second participant and a third-party relay and store before testing.
 Keep the check by voice until a separate design covers pins by key alone.
 The two-person trial still needs a third-party relay and Blossom store without this project's server.

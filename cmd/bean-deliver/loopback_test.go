@@ -302,10 +302,13 @@ func madeUpSecretOf(t *testing.T) string {
 // waitFor403 waits until the host answers its gate. The test's own plain
 // client reaches it, not the client's transport.
 func waitFor403(t *testing.T, url string, log *safeBuf) {
+	waitForStatus(t, url, log, http.StatusForbidden)
+}
+func waitForStatus(t *testing.T, url string, log *safeBuf, code int) {
 	for range 100 {
 		if resp, err := http.Get(url); err == nil {
 			resp.Body.Close()
-			if resp.StatusCode == http.StatusForbidden {
+			if resp.StatusCode == code {
 				return
 			}
 		}

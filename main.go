@@ -1,12 +1,13 @@
 // Command bean-courier is one program for bean's delivery: a relay
-// for notices of kind 1059 and a blob store for sealed packages, behind
-// one secret segment of the path. Its state is plain files in one folder.
+// for notices of kind 1059 and a blob store for sealed packages, private
+// by default. Open service requires separate state and write permission.
 package main
 
 import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"os"
@@ -19,16 +20,41 @@ import (
 
 func main() {
 	listen := flag.String("listen", "127.0.0.1:8080", "the address to listen on")
-	public := flag.String("public", "", "the public address, ws:// or wss://, a name, an optional port, and no path")
-	// Under systemd, the credential and the state folder are the defaults.
-	secret := ""
-	if d := os.Getenv("CREDENTIALS_DIRECTORY"); d != "" {
-		secret = d + "/secret"
-	}
-	secretFile := flag.String("secret-file", secret, "the file that holds the secret")
-	state := flag.String("state", os.Getenv("STATE_DIRECTORY"), "the folder of the state")
+	public := flag.String("public", "", "the public relay origin, with no path")
+	state := flag.String("state", "", "private or open state folder, never shared")
+	secretFile := flag.String("secret-file", "", "private mode only, the file that holds the path secret")
+	open := flag.Bool("open", false, "serve an open inbox and public hash reads instead of the private service")
+	writeFile := flag.String("write-file", "", "open mode only, the operator's HTTPS origin and write code")
+	readers := flag.String("readers-file", "", "open mode only, one hosted delivery public key per line")
+	all := flag.Bool("all-readers", false, "open mode only, host mailboxes for every delivery key")
 	flag.Parse()
-	if err := run(*listen, *public, *secretFile, *state); err != nil {
+	var err error
+	switch {
+	case flag.NArg() != 0:
+		err = fmt.Errorf("unexpected arguments")
+	case *open:
+		if *secretFile != "" {
+			err = fmt.Errorf("-secret-file is for private mode only")
+			break
+		}
+		var h *Host
+		h, err = openHost(*public, *state, *writeFile, *readers, *all, DefaultLimits(), time.Now, log.New(os.Stderr, "", 0))
+		if err == nil {
+			err = serve(*listen, h)
+		}
+	case *writeFile != "" || *readers != "" || *all:
+		err = fmt.Errorf("write and reader options require -open")
+	default:
+		// Only a private instance inherits the existing service's paths.
+		if d := os.Getenv("CREDENTIALS_DIRECTORY"); *secretFile == "" && d != "" {
+			*secretFile = d + "/secret"
+		}
+		if *state == "" {
+			*state = os.Getenv("STATE_DIRECTORY")
+		}
+		err = run(*listen, *public, *secretFile, *state)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "bean-courier:", err)
 		os.Exit(1)
 	}
@@ -38,30 +64,49 @@ func run(listen, public, secretFile, state string) error {
 	if public == "" || secretFile == "" || state == "" {
 		return fmt.Errorf("-public, -secret-file and -state are each needed")
 	}
+	b, err := configFile(secretFile, 4096)
+	if err != nil {
+		return err
+	}
+	h, err := New(public, strings.TrimSpace(string(b)), state, DefaultLimits(), time.Now, log.New(os.Stderr, "", 0))
+	if err != nil {
+		return err
+	}
+	return serve(listen, h)
+}
+
+func configFile(secretFile string, max int64) ([]byte, error) {
 	// A secret file is for its owner only. systemd's credential is 0440,
 	// owned by root, with an ACL for the service's own user: in the folder
 	// of credentials, a group may read.
 	fi, err := os.Stat(secretFile)
 	if err != nil {
-		return fmt.Errorf("the secret file is not there: %s", secretFile)
+		return nil, fmt.Errorf("the secret file is not there: %s", secretFile)
 	}
 	mask := fs.FileMode(0o077)
 	if d := os.Getenv("CREDENTIALS_DIRECTORY"); d != "" && filepath.Dir(secretFile) == filepath.Clean(d) {
 		mask = 0o007
 	}
 	if fi.Mode().Perm()&mask != 0 {
-		return fmt.Errorf("others can read the secret file: chmod 600 it")
+		return nil, fmt.Errorf("others can read the secret file: chmod 600 it")
 	}
-	b, err := os.ReadFile(secretFile)
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("expected a regular configuration file")
+	}
+	f, err := os.Open(secretFile)
 	if err != nil {
-		return fmt.Errorf("the secret file could not be read")
+		return nil, fmt.Errorf("the configuration file could not be opened")
 	}
-	lg := log.New(os.Stderr, "", 0)
-	lim := DefaultLimits()
-	h, err := New(public, strings.TrimSpace(string(b)), state, lim, time.Now, lg)
-	if err != nil {
-		return err
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, max+1))
+	if err != nil || int64(len(b)) > max {
+		return nil, fmt.Errorf("the configuration file is too long or unreadable")
 	}
+	return b, nil
+}
+
+func serve(listen string, h *Host) error {
+	lim, lg := h.lim, h.log
 	srv := server(h, lim)
 	srv.Addr = listen
 	swept := make(chan struct{})

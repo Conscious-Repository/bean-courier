@@ -7,9 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"math"
-	"net/http"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
@@ -26,30 +24,7 @@ type conn struct {
 	who       string // the key of the last AUTH that passed
 }
 
-func (h *Host) serveRelay(w http.ResponseWriter, r *http.Request) {
-	select {
-	case h.socks <- struct{}{}:
-		defer func() { <-h.socks }()
-	default:
-		h.log.Printf("cap: sockets, %d open", h.lim.Sockets)
-		refuse(w, http.StatusServiceUnavailable, "the host has too many connections, try again later")
-		return
-	}
-	ws, err := websocket.Accept(w, r, nil)
-	if err != nil {
-		// Not an upgrade: a body that never comes cannot hold the
-		// connection. An upgrade keeps no deadline, since the socket
-		// reads under its own context.
-		http.NewResponseController(w).SetReadDeadline(time.Now())
-		return
-	}
-	defer ws.CloseNow()
-	ws.SetReadLimit(h.lim.Message) // before the first read (R9)
-	if !h.track(ws, true) {
-		ws.Close(websocket.StatusServiceRestart, "the host restarts")
-		return
-	}
-	defer h.track(ws, false)
+func (h *Host) runRelay(ws *websocket.Conn) {
 	b := make([]byte, 16)
 	rand.Read(b)
 	c := &conn{h: h, ws: ws, challenge: hex.EncodeToString(b)}
@@ -151,6 +126,9 @@ func (h *Host) takeWrap(e *nostr.Event) (bool, string) {
 	if err != nil {
 		return false, "invalid: the event could not be written"
 	}
+	if !h.open.hosts(p) {
+		return false, "blocked: this relay does not host that reader"
+	}
 	return h.store.AddWrap(p, e.ID, exp, raw)
 }
 
@@ -175,7 +153,7 @@ func wrapTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 // auth takes an AUTH that answers this connection's challenge, for this
 // relay's address exactly (R5). A later AUTH replaces an earlier one.
 func (c *conn) auth(e *nostr.Event) {
-	ok := e.CheckID() && hex64.MatchString(e.PubKey) && count(e.Tags, "relay") == 1 && count(e.Tags, "challenge") == 1
+	ok := e.CheckID() && hex64.MatchString(e.PubKey) && count(e.Tags, "relay") == 1 && count(e.Tags, "challenge") == 1 && c.openAuth(e)
 	if ok {
 		_, ok = nip42.ValidateAuthEvent(e, c.challenge, c.h.relayURL)
 	}
@@ -213,10 +191,20 @@ func (c *conn) req(args []json.RawMessage) {
 		c.send("CLOSED", id, "restricted: ask for kind 1059 by the p tag of your own key after AUTH")
 		return
 	}
-	for _, w := range c.h.store.Wraps(c.who, since, until, limit) {
-		if raw, err := readFile(w.path); err == nil && !c.send("EVENT", id, json.RawMessage(raw)) {
+	wraps, err := c.h.store.Wraps(c.who, since, until, limit)
+	for _, w := range wraps {
+		raw, e := readFile(w.path)
+		if e != nil {
+			err = e
+			break
+		}
+		if !c.send("EVENT", id, json.RawMessage(raw)) {
 			return
 		}
+	}
+	if err != nil {
+		c.send("CLOSED", id, "error: incomplete inbox")
+		return
 	}
 	c.send("EOSE", id)
 }

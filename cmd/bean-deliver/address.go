@@ -19,6 +19,7 @@ const (
 
 var (
 	addressForm = regexp.MustCompile(`^(wss|https)://` + namePart + portPart + `/([a-z2-7]{26})$`)
+	writeForm   = regexp.MustCompile(`^[a-z2-7]{26}$`)
 	baseForm    = regexp.MustCompile(`^https://` + namePart + portPart + `$`)
 )
 

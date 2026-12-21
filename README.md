@@ -5,12 +5,17 @@ This repository holds two programs for the delivery of [bean](https://github.com
 - `bean-courier` is the host. An operator runs it, and no peer installs it. This README is about it.
 - `bean-deliver` is the client. Each peer installs it. See [For peers](#for-peers-bean-deliver).
 
-The host is one program. It holds two parts behind one secret segment of the path:
+The host defaults to **private mode**. The existing service and deployment instructions use that mode.
+A [separate open instance](docs/OPEN-HOST.md) can accept signed notices for hosted readers and serve files to anyone with the hash.
+Only the intended reader can request those notices after AUTH. Uploads need a [separate write grant](cmd/bean-deliver/README.md#write-to-an-open-host).
+The open host needs a source build and its [own public statement](docs/OPEN-HOST.md#public-statement-for-an-open-host).
+
+In private mode one secret path segment protects both parts.
 
 - a relay at `/<secret>`, for notices: gift wraps of kind 1059 (NIP-59), with AUTH (NIP-42);
 - a blob store under `/<secret>/`, for sealed packages (Blossom): `PUT /upload`, `GET` and `HEAD /<sha256>`, `DELETE /<sha256>`.
 
-Every other request gets 403. The state is plain files in one folder. The program speaks plain HTTP on one address, behind a TLS terminator that you choose.
+Requests outside the private path get 403. The state is plain files in one folder. The program speaks plain HTTP on one address, behind a TLS terminator that you choose.
 
 - **Peers** who want to send and receive sealed packages: start with [For peers](#for-peers-bean-deliver) below and [cmd/bean-deliver/README.md](cmd/bean-deliver/README.md).
 - **Operators** who run a courier host: continue reading this README. The rules and design decisions are in [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -39,7 +44,7 @@ Then follow [cmd/bean-deliver/README.md](cmd/bean-deliver/README.md) for setup, 
 
 - A wrap of kind 1059 with one `p` tag and one `expiration` tag. The expiration is at most 7 days, one hour and 5 minutes ahead.
 - A wrap goes to the key in its `p` tag only, after AUTH. A third key gets `CLOSED: restricted`.
-- A blob of at most 64 MiB, under the SHA-256 of its bytes. Any key may upload. Only a key that uploaded it may delete it.
+- A blob of at most 64 MiB, under the SHA-256 of its bytes. Any key with write access may upload. Only a key that uploaded it may delete it.
 - Each key's upload of a blob lives 7 days, rounded up to the hour, fetched or not. A second upload by the same key changes nothing. The blob dies with the last upload on record.
 - A wrap dies at its expiration.
 - No list, no mirror, no media, no count, no live subscription.
@@ -86,6 +91,8 @@ With Nix, `nix build` builds the program that a release puts live. `flake.lock` 
 
 ## Make the secret
 
+The remaining setup and statement cover private mode. For a separate open process, use the [open host instructions](docs/OPEN-HOST.md).
+
 The secret is 26 letters and digits of base32 in lower case, 130 bits. This command makes one into a file that only you can read:
 
 ```bash
@@ -111,7 +118,7 @@ bean-courier -listen 127.0.0.1:8080 -public wss://delivery.example.org -secret-f
 - AUTH holds a client to the relay's address: scheme, name with port, and path. The library compares them in lower case, and drops one final slash.
 - A `server` tag in an authorization must name the host of `-public`.
 - `SIGTERM` closes each socket with the code for a restart, then stops.
-- The state folder must be for its owner only. The program holds a lock on it, so a second program on the same folder refuses to start.
+- Use a new or empty state folder on first start. Keep the lock file on restarts. The folder must be for its owner only. The program holds a lock on it, so a second program on the same folder refuses to start.
 
 ## Run it as a service
 
@@ -259,7 +266,8 @@ make nak
 
 `make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for the client in `cmd/bean-deliver`, a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
 
-Use `make cross` with the same tools and path to test delivery with the first trial. Add `BEAN=/absolute/path/to/bean` for a hybrid share and reply with synthetic records. The second test needs a hybrid build of bean. It covers private delivery, separate stores and two signed inboxes on loopback.
+Use `make cross` with the same tools and path to test delivery with the first trial. Add `BEAN=/absolute/path/to/bean` for a hybrid share and reply with synthetic records. The hybrid test covers private delivery, separate stores, signed inboxes and an open reference host on loopback.
+A separate test uses `nak` to sign the open relay and store events.
 
 ## Not here
 

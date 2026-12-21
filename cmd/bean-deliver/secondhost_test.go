@@ -38,6 +38,11 @@ func buildHost(t *testing.T) string {
 }
 
 func playHost(t *testing.T, bin string, cfg *tls.Config) played {
+	return playMode(t, bin, cfg, "")
+}
+
+// A named recipient starts a separate open host with exactly one mailbox.
+func playMode(t *testing.T, bin string, cfg *tls.Config, reader string) played {
 	tmp := t.TempDir()
 	front, err := tls.Listen("tcp", "127.0.0.1:0", cfg)
 	if err != nil {
@@ -47,9 +52,24 @@ func playHost(t *testing.T, bin string, cfg *tls.Config) played {
 	go endOfTLS(front, hostAddr)
 	secret := madeUpSecretOf(t)
 	sf := filepath.Join(tmp, "secret")
-	os.WriteFile(sf, []byte(secret+"\n"), 0o600)
+	base := "https://" + front.Addr().String()
+	args := []string{"-listen", hostAddr, "-public", "wss://" + front.Addr().String(), "-state", filepath.Join(tmp, "state")}
+	line, ready, status := secret, "/", 403
+	if reader != "" {
+		file := filepath.Join(tmp, "readers")
+		if err := os.WriteFile(file, []byte(reader+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		line, ready, status = base+" "+secret, "/missing", 404
+		args = append(args, "-open", "-write-file", sf, "-readers-file", file)
+	} else {
+		args = append(args, "-secret-file", sf)
+	}
+	if err := os.WriteFile(sf, []byte(line+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	log := &safeBuf{}
-	h := exec.Command(bin, "-listen", hostAddr, "-public", "wss://"+front.Addr().String(), "-secret-file", sf, "-state", filepath.Join(tmp, "state"))
+	h := exec.Command(bin, args...)
 	h.Stdout, h.Stderr = log, log
 	if err := h.Start(); err != nil {
 		t.Fatal(err)
@@ -64,8 +84,8 @@ func playHost(t *testing.T, bin string, cfg *tls.Config) played {
 		}
 	}
 	t.Cleanup(stop)
-	waitFor403(t, "http://"+hostAddr+"/", log)
-	return played{"https://" + front.Addr().String(), secret, stop}
+	waitForStatus(t, "http://"+hostAddr+ready, log, status)
+	return played{base, secret, stop}
 }
 
 // serves asks a host for a hash, as a reader does, and gives the status

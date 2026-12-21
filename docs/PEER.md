@@ -1,13 +1,20 @@
 # For a peer
 
-You use a `bean-courier` host to exchange sealed `bean` packages and signed replies with peers you trust. The operator gives you two addresses: a relay (`wss://...`) and a blob host (`https://...`). Both share the same secret path segment.
+You use a `bean-courier` host to exchange sealed `bean` packages and signed replies with peers you trust. For private mode the operator gives you two addresses, a relay (`wss://...`) and a blob host (`https://...`). Both share the same secret path segment.
 
 See [client setup and assistant rules](../cmd/bean-deliver/README.md).
 A [separate store](../cmd/bean-deliver/README.md#use-a-separate-store) can serve the sealed file. For separate public relays, see [signed inboxes](../cmd/bean-deliver/README.md#use-a-signed-inbox).
 With a current source build, you can also [review requests and block a sender](../cmd/bean-deliver/README.md#review-requests-and-block-a-sender) in each client folder.
 Each peer chooses the store for that run. Anyone with the origin and digest may fetch the file.
 
-## Keep the courier address secret
+## Open service
+
+The [open reference host](OPEN-HOST.md) has public origins. Never add a private path secret.
+A hosted reader signs for their own inbox. The relay operator chooses whom to host.
+Only a sender uploading there needs a [write line](../cmd/bean-deliver/README.md#write-to-an-open-host). Keep it private even after rotation.
+Check the operator's statement before sending anything. Anyone with the file hash can keep a copy.
+
+## Keep the private courier address secret
 
 - Never post the address in a public list of relays or blob hosts.
 - Never paste the address into a chat with an AI assistant. Anyone with the address can upload, publish notices, and fetch blobs on that host.
@@ -16,7 +23,7 @@ Each peer chooses the store for that run. Anyone with the origin and digest may 
 
 ## When something fails
 
-- Repeated connection failures or `403` errors mean the operator may have rotated the secret address. Ask the operator for the current address, move `~/.bean-deliver/host` aside under another name, and run `bean-deliver host` again.
+- On the private service, repeated connection failures or `403` errors may mean the operator rotated the secret address. Ask the operator for the current address, move `~/.bean-deliver/host` aside under another name, and run `bean-deliver host` again.
 - If `take-back` reports partial success, check which lines remain. It may already have removed the keys for one target. Unresolved lines keep their keys.
 - Each upload records its destination. For a public upload, use `take-back -store` with that same origin. Keep your private host file as it is.
 - Read the operator's public statement before sending real health records. It lists who operates the host, what runs on it, and who terminates TLS.
@@ -25,8 +32,8 @@ Each peer chooses the store for that run. Anyone with the origin and digest may 
 
 - The private host expires packages after seven days, rounded up to the hour. A separate store has its own policy.
 - A notice expires at its expiration timestamp.
-- The host sees your delivery public key, network address (or TLS proxy), timestamps, hashes, and package sizes.
-- The TLS terminator (for example, a tunnel or reverse proxy operator) sees the same metadata plus the path secret. Neither can open an `age`-sealed package.
+- The relay sees the reader key. The store sees hashes and sizes. Both can see network addresses and times.
+- The TLS terminator (for example, a tunnel or reverse proxy operator) sees this traffic, including any path secret or upload code. Neither can open an `age`-sealed package.
 
 ## Peer cards
 

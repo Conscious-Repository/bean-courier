@@ -28,7 +28,7 @@ This build takes classical and hybrid addresses and packages. The tag `cmd/bean-
 Its `receive` can still fetch a hybrid package if it can read all its pins. It cannot open the package.
 For hybrid delivery, both peers need [bean 0.8.13](https://github.com/Conscious-Repository/bean/releases/tag/v0.8.13) and `bean-deliver` v0.3.0 or later. The host needs no change.
 
-Run every command that asks for a passphrase, courier address, or identity words **yourself** in a terminal that no AI assistant reads.
+Run every command that asks for a passphrase, write line, courier address, or identity words **yourself** in a terminal that no AI assistant reads.
 
 For separate receiving relays, see [Use a signed inbox](#use-a-signed-inbox). The private host step applies only to private delivery.
 
@@ -221,6 +221,31 @@ Ask the sender to send a fresh notice after both peers upgrade. A new send uploa
 Without `-store`, sends still use the old notice. An older client keeps public upload lines and reports them as unreadable.
 Leave the `store=` prefix intact. Use a compatible client to take back a public upload.
 
+## Write to an open host
+
+Use a source build with `send -write` for the [open reference host](../../docs/OPEN-HOST.md).
+The sender chooses a store they can write to. The other person needs no write line to read.
+Choose the recipient's inbox separately. With a private relay, omit `-inbox` and keep `-store`.
+
+```sh
+bean-deliver send -write -inbox wss://bob.example -store https://open.example bob share.bean "$share_id"
+```
+
+Only the person runs this command, even with `init -plain`. Use a terminal that no assistant reads or drives.
+Check the destination and upload details. At the hidden write prompt paste the operator's single line, then press Enter.
+It contains the exact HTTPS origin, one space and the 26-character code. A different origin stops the upload.
+Keep it out of commands, URLs, client files, chats and private host setup.
+
+The client sends the code only on that PUT. It keeps a separate deletion key. The store and TLS operator can reuse the code.
+Check the host's public statement. Anyone with the origin and hash can copy the bytes.
+Other stores can still use ordinary `send -store`. Never retry a refused upload by dropping `-write`.
+Public store errors omit the server's words because they may include a secret.
+
+Use [the same recovery commands](#use-a-separate-store) after rotation. No write line is needed for `receive` or `take-back`.
+A refused upload and a successful retry can leave two keys for the same file.
+Even if the second deletion succeeds, the first can leave both lines marked `Deletion unconfirmed`.
+Keep those keys. A missing file today cannot prove erasure.
+
 ## Build notes
 
 With `CGO_ENABLED=0 go build -trimpath -buildvcs=false .`, the same commit, Go version, and platform produce identical bytes from any directory. A plain `go build -trimpath .` embeds the git commit so `bean-deliver list` displays it. `cmd/bean-deliver` is a separate Go module so the host's `go.mod` and binary hash stay independent.
@@ -236,6 +261,7 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 | `host` | reads the host's address at a prompt with no echo, and stores it sealed. It writes over no host on record: to replace one, move the file `host` away under another name first | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
+| `send -write [-inbox <origin>] -store <origin> <name> <package> <id>` | asks for the write line for one upload | always |
 | `send [[-inbox <origin>] -store <origin>] <name> <package> <share or reply id>` | uploads the file, reads it back, then sends one notice | yes, except with a key of `init -plain` |
 | `receive [-inbox <origin>] [-store <origin>] -out <folder>` | fetches new packages from pinned contacts. Use letters, digits and `. _ / + @ -` for the folder. Avoid an initial `-` and any `..` part | as `send` |
 | `requests [-inbox <origin>]` | lists unpinned senders without fetching packages | as `send` |
@@ -377,7 +403,7 @@ An earlier build does not read a line of six fields.
 
 ## A key with no passphrase
 
-`init -plain` makes `delivery.nsec`, the key in NIP-19 with no passphrase. It is your choice, as `bean address -out -plain` is. Then `send`, `receive` and `take-back` ask nothing, so your own assistant can run them.
+`init -plain` makes `delivery.nsec`, the key in NIP-19 with no passphrase. It is your choice, as `bean address -out -plain` is. Ordinary `send`, `receive` and `take-back` ask nothing. Only you may run `send -write`.
 
 - What it gives up: a program that runs as you holds the delivery key and the host's address. It reads each contact with its words, and the keys of your uploads.
 - It can read each notice's metadata, send under your key, change a pin, and delete an upload.
@@ -394,6 +420,7 @@ An earlier build does not read a line of six fields.
 - Never ask for, type or keep a passphrase, the host's address or a delivery key.
 - With a key that has a passphrase, run `list` and `me`, and `card find` when the person asks. The person runs the rest, each at a terminal. An address for `me` comes from the person.
 - With a key with no passphrase, you may also run `send`, `receive` and `take-back`. Run one only when the person asked for that act, and named the file and the contact.
+- Never run `send -write`, ask for a write line or enter one. Never drop the flag or choose another store after a refusal.
 - `list` says which kind of key the folder holds.
 - Only with a key with no passphrase, run `requests` or `block list` when the person explicitly asks for that command.
 - Explain that `requests` links the delivery key to the reader's network address and timing at the relay. Show results only to the person.
@@ -599,6 +626,8 @@ bean-deliver -dir <second folder> host
 - A line was removed by hand before its upload was over. `taken back` then speaks for the lines that are left.
 
 **For the assistant of a person with two folders.**
+
+- The person handles `send -write` in each folder. Never run it or repeat it for them.
 
 - Nothing records which folders belong together. The person tells their assistant, in each session or in the assistant's own notes.
 - An assistant that was not told runs each act in the default folder alone, and nothing fails. The person is then on one host.
