@@ -118,7 +118,7 @@ func cmdSend(e *env, args []string) error {
 	var code string
 	if write {
 		if e.p.err != nil {
-			return errors.New("could not display the upload details. Nothing was sent")
+			return errors.New("could not display the upload details. No upload or notice was sent")
 		}
 		line, err := e.askFor(fmt.Sprintf("Only you enter the write line for %s. The store and its TLS operator can reuse it. Paste the full HTTPS origin, a space and the code at this private terminal, then Enter:", store.base), true)
 		if err != nil {
@@ -126,7 +126,7 @@ func cmdSend(e *env, args []string) error {
 		}
 		origin, secret, ok := strings.Cut(line, " ")
 		if !ok || origin != store.base || !writeForm.MatchString(secret) {
-			return useErr("the write line must name the exact -store origin followed by one space and its 26-character code. Nothing was sent")
+			return useErr("the write line must name the exact -store origin followed by one space and its 26-character code. No upload or notice was sent")
 		}
 		code = secret
 	}

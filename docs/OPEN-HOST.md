@@ -48,6 +48,7 @@ bean-courier -open -listen 127.0.0.1:8081 -public wss://open.example \
 
 Use mode 0600 for both files and 0700 for state. Open mode takes explicit paths and refuses `-secret-file`.
 Start with an empty or absent state directory. Each mode holds a lock at the root.
+An interrupted start can leave just an empty file called `lock`. The next start treats that case as fresh.
 Choose a path without a regular file named `lock` in any parent. A partial layout in either mode stops startup.
 On restart all four data directories must be present. A lock or an unexpected directory below them can indicate a nested service.
 Preserve the existing files and check the selected path and permissions before restarting.

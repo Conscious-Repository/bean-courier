@@ -710,7 +710,11 @@ Each choice where the scope was silent, and each decision of the owner, numbered
 39. **Run an open reference host alongside private service (2026-12-20).** This extends 36 to 38 for [build five](plans/2026-12-20-open-host.md) of bean 0.9.
    - The client can name public origins. Our private path could serve neither origin without disclosing the shared secret.
    - Use the same relay and store with an explicit open gate. Keep private startup, its addresses and its statement. Deploy neither change here.
-   - Separate the processes and state trees. Refuse a new nonempty root or a mode conflict before sweeping. Existing private roots retain their lock file.
+   - The 560-line check still measures `relay.go` and `store.go` together. They now have 558 lines by that rule.
+   - Socket admission moved to `host.go` for both gates. Startup and locking moved to `state.go` so both modes check layout before cleanup.
+   - That count excludes these moves and the new policy in `open.go`. Review those files too.
+   - Across those five files, the count grew from 726 to 1030. This also excludes the command and HTTP handlers in `main.go` and `blob.go`.
+   - Separate the processes and state trees. Allow only an empty folder or an empty lock alone at first start. Refuse a mode conflict before sweeping. Existing private roots retain their lock file.
    - Check ancestors before creating the folder and again under lock. An interrupted start can leave just a lock above another service.
    - Check the full layout before sweeping either mode. A missing directory could otherwise cost every surviving upload.
    - Refuse old nested stores. A running upload can remove its temporary file. Report other cleanup failures. Only omitted private options inherit service paths. An explicitly empty path stops startup.
