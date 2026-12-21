@@ -727,3 +727,10 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - In either mode, never infer absence from a failed directory read. Check the record limit again under the commit lock. Report failed removal.
    - Publish a [separate statement](OPEN-HOST.md#public-statement-for-an-open-host). The operator and TLS endpoint can link traffic. The seal protects the package.
    - The loopback trial uses synthetic records and distinct routes. Another tool signs test events. The trial with two people remains open.
+
+40. **Read the public store's upload and delete replies (2026-12-21).** This amends 36 for public stores.
+   - One store returned 201 for a new file and 204 for a delete. A fetch after that delete returned 404.
+   - Allow 200 or 201 for a public upload. Read back the bytes by hash at the chosen origin before sending any notice.
+   - Require 200 or 204 for every public delete and then a 404 for the fetch. Show each actual answer. Any other result keeps the upload keys.
+   - Another store returned 200 for a delete and still served the bytes on the next fetch. A later 404 cannot prove erasure.
+   - The private path, the notice and the choice of store stay as in 36.

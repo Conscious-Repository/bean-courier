@@ -418,7 +418,9 @@ func (l *link) upload(ctx context.Context, body []byte, hash, key string, now ti
 		return status(err), errors.New(netErr(err))
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	// BUD-02 distinguishes a new blob from an existing one. Both need read-back.
+	created := l.a.secret == "" && resp.StatusCode == http.StatusCreated
+	if resp.StatusCode != http.StatusOK && !created {
 		if l.a.secret == "" {
 			return resp.StatusCode, fmt.Errorf("the store answered %d", resp.StatusCode)
 		}
@@ -428,6 +430,12 @@ func (l *link) upload(ctx context.Context, body []byte, hash, key string, now ti
 	// test alone, as the read caps do.
 	io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
 	return resp.StatusCode, nil
+}
+
+// BUD-12 also permits an empty acknowledgement. Only public stores
+// use that rule. The caller still has to check for a fresh 404.
+func (l *link) deleteOK(status int) bool {
+	return status == http.StatusOK || (l.a.secret == "" && status == http.StatusNoContent)
 }
 
 // remove deletes a blob with one upload's key (T3). It gives the status
@@ -449,7 +457,7 @@ func (l *link) remove(ctx context.Context, hash, key string, now time.Time) (int
 		return status(err), netErr(err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusOK {
+	if l.deleteOK(resp.StatusCode) {
 		// Drained to 4 KiB, and not read: no test alone, as above.
 		io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
 		return resp.StatusCode, ""

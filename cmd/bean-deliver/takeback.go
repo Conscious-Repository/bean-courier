@@ -310,7 +310,7 @@ func cmdTakeBack(e *env, args []string) error {
 	for _, u := range here {
 		st, why := l.remove(ctx, hash, u.key, e.now())
 		a := fmt.Sprintf("the delete with the key of line %d of uploads, at %s, to %s, a share or reply whose id starts %s: the host answered %s", u.n, stamp(time.Unix(u.at, 0)), u.name, u.share[7:19], answered(st))
-		if st != 200 {
+		if !l.deleteOK(st) {
 			deleted = false
 			a += " (" + said(why) + ")"
 		}
@@ -367,7 +367,7 @@ func cmdTakeBack(e *env, args []string) error {
 			return refused(concat([]string{a.shown() + " answers 404 for " + hash + ". " + gone}, answers, []string{"Each number of a line below is of " + e.path(uploadsFile) + " as it is now."})...)
 		}
 		if public {
-			e.p.line("take-back: %s answered 200 to each delete and 404 to a fetch of %s. The upload keys were removed. Copies may remain.", a.base, hash)
+			e.p.line("take-back: %s acknowledged each delete and answered 404 to a fetch of %s. The upload keys were removed. Copies may remain.", a.base, hash)
 		} else {
 			e.p.line("taken back: the host answers 404 for %s", hash)
 		}
