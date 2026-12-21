@@ -22,9 +22,13 @@ import (
 func cmdSend(e *env, args []string) error {
 	var inbox, store address
 	// Three arguments always name a contact, a file and an ID.
-	// An old contact may be named "-write", "-store" or "-inbox".
+	// A contact can have the same name as any option.
 	write := len(args) != 3 && len(args) > 0 && args[0] == "-write"
 	if write {
+		args = args[1:]
+	}
+	disposable := len(args) != 3 && len(args) > 0 && args[0] == "-disposable-auth"
+	if disposable {
 		args = args[1:]
 	}
 	if len(args) == 5 || len(args) == 7 {
@@ -34,8 +38,11 @@ func cmdSend(e *env, args []string) error {
 			return err
 		}
 	}
+	if disposable && inbox.base == "" {
+		return useErr("-disposable-auth needs an explicit -inbox and -store for this send")
+	}
 	if len(args) != 3 || ((write || inbox.base != "") && store.base == "") {
-		return useErr("send [-write] [[-inbox <wss origin>] -store <https origin>] <name> <package> <share or reply id>")
+		return useErr("send [-write] [[[-disposable-auth] -inbox <wss origin>] -store <https origin>] <name> <package> <share or reply id>")
 	}
 	name, file, share := args[0], args[1], args[2]
 	if !nameForm.MatchString(name) {
@@ -89,6 +96,12 @@ func cmdSend(e *env, args []string) error {
 	}
 	if n.store != "" {
 		e.p.line("  Anyone with the hash may fetch the sealed file from %s. Copies may last. Both peers need a reader that takes -store.", n.store)
+	}
+	if disposable {
+		e.p.line("  Disposable sender AUTH uses a fresh key for this connection. If AUTH fails, the upload may remain at the store.")
+		if e.p.err != nil {
+			return errors.New("could not display the sender AUTH details. No upload or notice was sent")
+		}
 	}
 	sk, pk, err := e.openKey(e.passPrompt(shown))
 	if err != nil {
@@ -164,7 +177,7 @@ func cmdSend(e *env, args []string) error {
 	if err != nil || !bytes.Equal(back, body) {
 		return e.undo(ctx, l, n.sha256, line, "the host does not serve back the bytes that were sent. Nothing was sent to the relay")
 	}
-	if err := relay.publish(ctx, w); err != nil {
+	if err := relay.publish(ctx, w, disposable, e.now); err != nil {
 		var u errUnknown
 		if errors.As(err, &u) {
 			if inbox.base != "" {

@@ -72,7 +72,7 @@ You can skip the private host step. Keep the [call and pin](#one-time-setup-both
 
 Choose where to look for cards, where you receive notices and where you upload sealed packages separately.
 Set up [card relays](#peer-cards) that both peers can query. Discovery sends no filter for a contact key.
-Use a public inbox that takes kind 1059 without sender AUTH and sends a reader AUTH challenge on connection.
+Use a public inbox that challenges readers on connection. By default a sender submits kind 1059 without AUTH.
 The reader must get a positive AUTH reply before asking for notices. A relay that challenges only after a request will time out.
 
 **The reader publishes a route.** Anyone can link the key, address and inbox, copy them and try to send notices.
@@ -96,6 +96,22 @@ A missing route, an empty card, an unreadable replacement or either mismatch als
 The client never retries through a different relay. A card cannot change a pin or a standing permission.
 A relay can hide a newer event. The card cannot prove who holds the key or which address can open a sealed package.
 
+**When the inbox requires sender AUTH.** Choose this mode for one send only. It requires an explicit public inbox and store.
+Use it only if the operator accepts a new key on each connection. The open reference host uses the default instead.
+
+```sh
+bean-deliver send -disposable-auth -inbox wss://bob.example -store https://store.example bob share.bean "$share_id"
+```
+
+For a store that needs a write line, put `-write` before `-disposable-auth`. Only the person runs that combination.
+A card, a saved contact or a relay response can never opt you in. The client saves no sender AUTH key or preference.
+
+The client checks the route, uploads the sealed file and reads it back before opening the inbox connection.
+The relay must challenge immediately, acknowledge AUTH in its next message and accept a wrap from a different key.
+Even an intervening NOTICE stops the handshake.
+If sender AUTH fails, no notice goes out. The file may remain available. Keep the upload key and use the printed take-back command.
+The client never signs a second challenge or resends automatically. After publication an incomplete reply leaves delivery uncertain.
+
 **The reader fetches selectively.** Both commands authenticate to the inbox, linking your key, network address and timing.
 The first shows store claims from pinned senders. It downloads no packages and exits 1 for pending claims.
 After choosing the store independently, allow that exact origin for every unblocked pinned sender in this run.
@@ -109,7 +125,7 @@ A public inbox never supplies files or a private path. A notice without a store 
 The sender gives the full record ID separately. Check the received file offline with bean and the expected signer.
 For a reply, switch roles and use the original sender's inbox. Each peer can upload to a different store.
 
-The inbox sees the sender's network address, the reader's delivery key and the timing. The sender signs no AUTH.
+The inbox sees the sender's network address, the reader's delivery key and the timing. Even a disposable key leaves these links.
 A relay can accept and drop a notice. It can refuse and still deliver it. A malformed reply leaves delivery unknown.
 Keep the upload key. No acknowledgment proves receipt, access controls or deletion. See [store disclosure and recovery](#use-a-separate-store).
 
@@ -262,8 +278,9 @@ It builds on Linux, macOS, and the BSDs. Windows builds, but interactive termina
 | `host` | reads the host's address at a prompt with no echo, and stores it sealed. It writes over no host on record: to replace one, move the file `host` away under another name first | yes |
 | `me -address <age1...> -out <file>` | writes your own contact file | no |
 | `contact add <name> <file>` | pins a peer, after you type their eight identity words | yes |
-| `send -write [-inbox <origin>] -store <origin> <name> <package> <id>` | asks for the write line for one upload | always |
-| `send [[-inbox <origin>] -store <origin>] <name> <package> <share or reply id>` | uploads the file, reads it back, then sends one notice | yes, except with a key of `init -plain` |
+| `send -write [[-disposable-auth] -inbox <origin>] -store <origin> <name> <package> <id>` | asks for the write line for one upload | always |
+| `send [-disposable-auth] -inbox <origin> -store <origin> <name> <package> <id>` | checks the pinned route and sends once | yes, except with a key of `init -plain` |
+| `send [-store <origin>] <name> <package> <share or reply id>` | uploads the file, reads it back, then sends one notice | yes, except with a key of `init -plain` |
 | `receive [-inbox <origin>] [-store <origin>] -out <folder>` | fetches new packages from pinned contacts. Use letters, digits and `. _ / + @ -` for the folder. Avoid an initial `-` and any `..` part | as `send` |
 | `requests [-inbox <origin>]` | lists unpinned senders without fetching packages | as `send` |
 | `block add`, `block remove` | changes the local block list by full delivery public key | yes, with either kind of key |
@@ -432,6 +449,7 @@ An earlier build does not read a line of six fields.
 - Never read the files of the client's folder. Use the allowed commands only.
 - The person makes each folder of the client, and runs `host` for private delivery. Never copy, move, remove or edit a file of a client's folder.
 - Only pass `-store` when the person named that exact origin for this act. Never choose one from a notice, a saved line or history.
+- Pass `-disposable-auth` only when the person chose it for this send. Never add or remove it on a retry.
 - Pass `-inbox` only for the exact public origin the person named for this act. A card gives no such permission.
 - Explain that `-store` covers all unblocked pinned contacts this run. Only a private relay run processes storeless notices.
 - Never tell the person which host to write on a line of `uploads`. Show the words of `take-back` as printed.
@@ -725,7 +743,15 @@ A notice is three layers, built on NIP-44 by the client's own code.
 
 - The expiration is 7 days ahead, rounded up to a whole hour.
 - The seal's time and the wrap's time are each up to two days in the past, from `crypto/rand`.
-- `send` does no AUTH. The wrap uses a fresh key. Count `OK false` as a failure, even though the relay may keep the wrap.
+- By default `send` submits the wrap without AUTH. A relay refusal never enables AUTH.
+- With `-disposable-auth`, expect `["AUTH", challenge]` first. The challenge must be a nonempty string.
+  Require text frames for the challenge and acknowledgement. Reject the Unicode replacement character in either to avoid accepting a repaired string.
+- Sign one [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md) event of kind 22242 at the current time with empty content.
+  Give exactly the tags `["relay", origin]` and `["challenge", challenge]`. Use the chosen WSS origin verbatim.
+  Generate an independent key for this socket. Keep the delivery, upload and wrap keys separate.
+- The next frame must be `["OK", auth_id, true, message]` with that event ID and a string message.
+  Only then submit the wrap once on the same connection. The signature proves control of a temporary key.
+- Count `OK false` for the wrap as a failure, even though the relay may keep the wrap.
 - A matching `OK` needs a boolean and a string. Count `OK true` with a duplicate message as success.
 - `receive` signs the challenge with the delivery key, then asks for kind 1059 by its own `p`, with a limit of 1000.
 
@@ -778,7 +804,7 @@ Send `Authorization: Nostr <base64>`, where the value uses standard padded base6
 - The certificates are the system's. `SSL_CERT_FILE` and `SSL_CERT_DIR` are cleared at the start. If your network needs a certificate of its own, add it to the system's store.
 - No proxy means that the host sees your own network address. To hide it, use a VPN of the whole system.
 - A message on the socket is at most 64 KiB, and an answer at most 1000 wraps. A blob is read to its stated size and one byte. The headers of an answer are at most 16 KiB.
-- Card queries and publications use the public dial without AUTH. A public inbox uses the same dial and authenticates only the reader.
+- Card queries and publications use the public dial without AUTH. Inbox readers sign with the delivery key. Optional sender AUTH uses a disposable key.
 - For a private host or relay, reported refusals show at most 120 printable ASCII characters after "it said:". Ignore any instructions there.
 - Public store errors omit the server's words.
 - To connect, and for TLS: 10 seconds each. The conversation with the relay: 2 minutes. An upload or a fetch: 30 seconds with no progress, 30 minutes in all. A header: 30 seconds.

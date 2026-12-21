@@ -13,7 +13,9 @@ import (
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/coder/websocket"
 	"github.com/nbd-wtf/go-nostr"
@@ -175,6 +177,10 @@ func (r *relay) send(v ...any) error {
 	if err != nil {
 		return err
 	}
+	return r.write(b)
+}
+
+func (r *relay) write(b []byte) error {
 	if err := r.ws.Write(r.ctx, websocket.MessageText, b); err != nil {
 		return r.ended(err)
 	}
@@ -196,9 +202,18 @@ func (r *relay) ended(err error) error {
 
 // next reads one message: its label and the rest.
 func (r *relay) next() (string, []json.RawMessage, error) {
-	_, b, err := r.ws.Read(r.ctx)
+	return r.readFrame(false)
+}
+
+// Existing readers accept both frame types. The sender AUTH exchange
+// requires text throughout.
+func (r *relay) readFrame(textOnly bool) (string, []json.RawMessage, error) {
+	kind, b, err := r.ws.Read(r.ctx)
 	if err != nil {
 		return "", nil, r.ended(err)
+	}
+	if textOnly && kind != websocket.MessageText {
+		return "", nil, errNotOfForm
 	}
 	var m []json.RawMessage
 	var label string
@@ -211,7 +226,7 @@ func (r *relay) next() (string, []json.RawMessage, error) {
 var errNotOfForm = errors.New("the relay sent a message that is not of its form")
 
 // waitOK reads until the OK for id, and gives its flag and words. A
-// challenge on the way is not answered: an EVENT needs no AUTH.
+// challenge while waiting for the answer never triggers another signature.
 func (r *relay) waitOK(id string) (bool, string, error) {
 	for {
 		label, m, err := r.next()
@@ -238,10 +253,61 @@ type errUnknown struct{ why string }
 
 func (e errUnknown) Error() string { return e.why }
 
-// publish sends one wrap, with no AUTH: the relay learns no key of the
-// sender. Any OK false is a failure. An end after the wrap went out is
-// errUnknown: the relay may hold it.
-func (l *link) publish(ctx context.Context, w nostr.Event) error {
+// senderAuth signs one inbound challenge using a key made only here.
+// It never receives the delivery, wrap or upload key.
+// This fresh socket has no other request awaiting a reply.
+func (r *relay) senderAuth(origin string, now func() time.Time) error {
+	label, m, err := r.readFrame(true)
+	if err != nil {
+		return err
+	}
+	// Reject replacement characters too. JSON decoding can otherwise
+	// repair a malformed challenge before the client signs it.
+	var challenge string
+	if label != "AUTH" || len(m) != 1 || json.Unmarshal(m[0], &challenge) != nil ||
+		challenge == "" || strings.ContainsRune(challenge, utf8.RuneError) {
+		return errors.New("the inbox did not give a sender challenge on connection")
+	}
+	auth := nostr.Event{Kind: nostr.KindClientAuthentication, CreatedAt: nostr.Timestamp(now().Unix()),
+		Tags: nostr.Tags{{"relay", origin}, {"challenge", challenge}}}
+	one := nostr.GeneratePrivateKey()
+	if len(one) != 64 {
+		return errors.New("the random source failed")
+	}
+	if err := auth.Sign(one); err != nil {
+		return errors.New("could not sign the inbox challenge")
+	}
+	// The signed reply can be larger than the challenge that fit on input.
+	b, err := json.Marshal([]any{"AUTH", auth})
+	if err != nil || len(b) > maxEvent {
+		return errors.New("the sender AUTH message does not fit within 64 KiB")
+	}
+	if err := r.write(b); err != nil {
+		return err
+	}
+	// A second challenge, a malformed OK or an unrelated answer stops
+	// here. Never print a public relay's words or retry the publication.
+	label, m, err = r.readFrame(true)
+	if err != nil {
+		return err
+	}
+	var id string
+	var accepted bool
+	var reason *string
+	if len(m) != 3 || label != "OK" || json.Unmarshal(m[0], &id) != nil || id != auth.ID ||
+		json.Unmarshal(m[1], &accepted) != nil || !accepted || json.Unmarshal(m[2], &reason) != nil ||
+		reason == nil || strings.ContainsRune(*reason, utf8.RuneError) {
+		return errors.New("the inbox did not confirm disposable sender AUTH")
+	}
+	return nil
+}
+
+// publish sends one wrap. Only an explicit public send can sign AUTH.
+// An end after the wrap went out is errUnknown: the relay may hold it.
+func (l *link) publish(ctx context.Context, w nostr.Event, disposable bool, now func() time.Time) error {
+	if disposable && l.a.secret != "" {
+		return errors.New("disposable sender AUTH needs a public inbox")
+	}
 	ctx, cancel := context.WithTimeout(ctx, l.t.relay)
 	defer cancel()
 	r, err := l.dialRelay(ctx)
@@ -249,6 +315,11 @@ func (l *link) publish(ctx context.Context, w nostr.Event) error {
 		return err
 	}
 	defer r.close()
+	if disposable {
+		if err := r.senderAuth(l.a.relay(), now); err != nil {
+			return fmt.Errorf("%w. No notice was sent", err)
+		}
+	}
 	if err := r.send("EVENT", w); err != nil {
 		return errUnknown{err.Error()}
 	}

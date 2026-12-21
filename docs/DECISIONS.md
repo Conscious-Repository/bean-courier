@@ -734,3 +734,14 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Require 200 or 204 for every public delete and then a 404 for the fetch. Show each actual answer. Any other result keeps the upload keys.
    - Another store returned 200 for a delete and still served the bytes on the next fetch. A later 404 cannot prove erasure.
    - The private path, the notice and the choice of store stay as in 36.
+
+41. **Let a sender choose one disposable inbox key (2026-12-21).** This extends 37 and 40.
+   - Two outside inboxes accepted reader AUTH but refused the default write. One took a notice after a fresh key signed its challenge.
+   - Choose `send -disposable-auth` for one public inbox and store. No card, saved option, failure or relay response makes that choice.
+   - Show the choice before opening a key or contacting services. Check the route and the stored bytes as before.
+   - Open the inbox after read-back. A slow upload would otherwise hold an idle socket. On failure the sender keeps the upload key.
+   - Sign one challenge with a fresh independent key. Use the exact origin and current time. Require a matching positive reply before sending once.
+   - The notice still identifies its sender by the inner seal. The relay sees the network address, timing and recipient key.
+   - Reader AUTH, cards, private delivery and file formats stay unchanged. A relay acknowledgement cannot prove receipt.
+   - In a synthetic test the receiving client checked a share and a signed reply. The local card fixture supplied both routes.
+   - The trial still needs real participants, live card checks and evidence for each inbox's reader policy.

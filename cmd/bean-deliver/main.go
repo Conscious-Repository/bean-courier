@@ -32,7 +32,7 @@ const usage = `usage: bean-deliver [-dir <folder>] <command>
   requests [-inbox <wss origin>]      lists unpinned sender keys without fetching packages
   block add | remove | list           manages local blocks by delivery key
   take-back [-store <origin>] <sha256>           requests deletion of your uploads
-  send -inbox <wss origin> -store <https origin> <name> <package> <id>
+  send [-write] [-disposable-auth] -inbox <wss origin> -store <https origin> <name> <package> <id>
   receive -inbox <wss origin> [-store <https origin>] -out <folder>
   card publish -address <age1...> [-inbox <wss origin>]   publishes a signed card
   card publish -empty                 asks each relay to stop giving your card
