@@ -666,11 +666,11 @@ func TestCommitRollback(t *testing.T) {
 func TestCloseHoldsLock(t *testing.T) {
 	f := start(t, testLimits(), "")
 	f.h.Close()
-	if _, err := openStore(f.dir, testLimits(), f.clk.now, log.New(io.Discard, "", 0)); err == nil || !strings.Contains(err.Error(), "another program") {
+	if _, err := openStore(f.dir, testLimits(), f.clk.now, log.New(io.Discard, "", 0), false); err == nil || !strings.Contains(err.Error(), "another program") {
 		t.Fatalf("lock was released before Unlock: %v", err)
 	}
 	f.h.Unlock()
-	st, err := openStore(f.dir, testLimits(), f.clk.now, log.New(io.Discard, "", 0))
+	st, err := openStore(f.dir, testLimits(), f.clk.now, log.New(io.Discard, "", 0), false)
 	if err != nil {
 		t.Fatalf("lock not released after Unlock: %v", err)
 	}

@@ -26,6 +26,7 @@ const usage = `usage: bean-deliver [-dir <folder>] <command>
   host                                stores the host's address, sealed
   me -address <age1...> -out <file>   writes your own contact file
   contact add <name> <file>           pins a peer
+  send -write [-inbox <wss origin>] -store <https origin> <name> <package> <id>  asks for a write line
   send [-store <origin>] <name> <package> <id>   uploads a package and sends a notice
   receive [-store <origin>] -out <folder>        fetches packages from pinned contacts
   requests [-inbox <wss origin>]      lists unpinned sender keys without fetching packages

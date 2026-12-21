@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/nbd-wtf/go-nostr"
@@ -20,8 +21,12 @@ import (
 // either takes that upload back, or prints the take-back command (S17).
 func cmdSend(e *env, args []string) error {
 	var inbox, store address
-	// Three arguments always name a contact, a file and an ID. A
-	// contact may already be named "-store" or "-inbox".
+	// Three arguments always name a contact, a file and an ID.
+	// An old contact may be named "-write", "-store" or "-inbox".
+	write := len(args) != 3 && len(args) > 0 && args[0] == "-write"
+	if write {
+		args = args[1:]
+	}
 	if len(args) == 5 || len(args) == 7 {
 		var err error
 		inbox, store, args, err = deliveryOptions(args)
@@ -29,8 +34,8 @@ func cmdSend(e *env, args []string) error {
 			return err
 		}
 	}
-	if len(args) != 3 || (inbox.base != "" && store.base == "") {
-		return useErr("send [[-inbox <wss origin>] -store <https origin>] <name> <package> <share or reply id>")
+	if len(args) != 3 || ((write || inbox.base != "") && store.base == "") {
+		return useErr("send [-write] [[-inbox <wss origin>] -store <https origin>] <name> <package> <share or reply id>")
 	}
 	name, file, share := args[0], args[1], args[2]
 	if !nameForm.MatchString(name) {
@@ -108,6 +113,23 @@ func cmdSend(e *env, args []string) error {
 			return err
 		}
 	}
+	// One explicit grant for this PUT. Do not borrow the private host
+	// path or install a credential on the link used for later requests.
+	var code string
+	if write {
+		if e.p.err != nil {
+			return errors.New("could not display the upload details. No upload or notice was sent")
+		}
+		line, err := e.askFor(fmt.Sprintf("Only you enter the write line for %s. The store and its TLS operator can reuse it. Paste the full HTTPS origin, a space and the code at this private terminal, then Enter:", store.base), true)
+		if err != nil {
+			return err
+		}
+		origin, secret, ok := strings.Cut(line, " ")
+		if !ok || origin != store.base || !writeForm.MatchString(secret) {
+			return useErr("the write line must name the exact -store origin followed by one space and its 26-character code. No upload or notice was sent")
+		}
+		code = secret
+	}
 	now := e.now()
 	exp := expiration(now)
 	// S9: the wrap is built and signed before the upload.
@@ -134,7 +156,7 @@ func cmdSend(e *env, args []string) error {
 		return fmt.Errorf("%s could not be written. Nothing was sent", e.path(uploadsFile))
 	}
 	ctx := context.Background()
-	if st, err := l.upload(ctx, body, n.sha256, up, now); err != nil {
+	if st, err := l.upload(ctx, body, n.sha256, up, now, code); err != nil {
 		return e.failedUpload(ctx, l, n, line, st, err)
 	}
 	// S12: read it back by its hash, with the reader's own path.

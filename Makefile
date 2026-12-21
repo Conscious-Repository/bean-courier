@@ -8,7 +8,7 @@
 PY ?= python3
 CLIENT = cmd/bean-deliver
 PACKS = cmd/bean-packs
-DOCS = README.md docs/PEER.md docs/DECISIONS.md docs/ROADMAP.md $(CLIENT)/README.md $(PACKS)/README.md \
+DOCS = README.md docs/OPEN-HOST.md docs/PEER.md docs/DECISIONS.md docs/ROADMAP.md $(CLIENT)/README.md $(PACKS)/README.md \
 	$(wildcard docs/plans/*.md)
 
 .PHONY: check fmt vet lines test client same prose build nak guards cross accept
@@ -26,6 +26,7 @@ fmt:
 
 vet:
 	go vet ./...
+	go vet -tags cross ./...
 
 test:
 	go test -race -count=1 ./...
@@ -74,6 +75,7 @@ guards:
 # absolute path of a hybrid bean binary to exercise a real share and reply.
 BEAN_RUN ?= $(CURDIR)/../bean/examples/delivery/run.sh
 cross:
+	go test -tags cross -count=1 -run '^TestOpenPeer$$' -v .
 	cd $(CLIENT) && BEAN_RUN="$(BEAN_RUN)" go test -tags cross -count=1 -run '^Test(Cross|HybridExchange)$$' -v .
 
 # Item 6 of the acceptance test of bean-packs (DECISIONS 22). It installs

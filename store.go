@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strconv"
 	"sync"
-	"syscall"
 	"time"
 
 	"encoding/json"
@@ -48,39 +47,9 @@ type Store struct {
 	held    int64 // the stated length of each upload in flight
 }
 
-type record struct {
-	death int64
-	key   string
-}
-
 type stored struct {
 	path string
 	at   int64
-}
-
-func openStore(dir string, lim Limits, now func() time.Time, lg *log.Logger) (*Store, error) {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, err
-	}
-	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm()&0o077 != 0 {
-		return nil, fmt.Errorf("the state folder must be for its owner only: chmod 700 it")
-	}
-	lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	if syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
-		lock.Close()
-		return nil, fmt.Errorf("another program holds the state folder")
-	}
-	for _, d := range []string{"tmp", "wraps", "blobs", "uploads"} {
-		if err := os.MkdirAll(filepath.Join(dir, d), 0o700); err != nil {
-			return nil, err
-		}
-	}
-	s := &Store{dir: dir, lim: lim, now: now, log: lg, lock: lock}
-	s.Sweep(true)
-	return s, nil
 }
 
 func (s *Store) path(parts ...string) string {
@@ -121,14 +90,17 @@ func readFile(path string) ([]byte, error) {
 	return io.ReadAll(f)
 }
 
-func readDir(path string) []os.DirEntry {
+func readDir(path string) ([]os.DirEntry, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|noatime, 0)
+	if os.IsNotExist(err) {
+		_, err = os.Stat(filepath.Dir(path))
+		return nil, err
+	}
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer f.Close()
-	ents, _ := f.ReadDir(-1)
-	return ents
+	return f.ReadDir(-1)
 }
 
 func syncDir(dir string) {
@@ -162,9 +134,12 @@ func (s *Store) AddWrap(p, id string, exp int64, raw []byte) (bool, string) {
 // newest first (R7, R8). p is the key of an AUTH, so it has the form of
 // hex64. A wrap is renamed into place whole, so it is read with no lock,
 // and the caller reads each file that it sends.
-func (s *Store) Wraps(p string, since, until int64, limit int) []stored {
+func (s *Store) Wraps(p string, since, until int64, limit int) ([]stored, error) {
 	now := s.now().Unix()
-	ents := readDir(s.path("wraps", p))
+	ents, err := readDir(s.path("wraps", p))
+	if err != nil {
+		return nil, err
+	}
 	var got []stored
 	for _, e := range ents {
 		if dated(wrapName, e.Name()) <= now {
@@ -175,7 +150,10 @@ func (s *Store) Wraps(p string, since, until int64, limit int) []stored {
 		var t struct {
 			At int64 `json:"created_at"`
 		}
-		if err != nil || json.Unmarshal(raw, &t) != nil || t.At < since || t.At > until {
+		if err != nil || json.Unmarshal(raw, &t) != nil {
+			return nil, fmt.Errorf("unreadable wrap")
+		}
+		if t.At < since || t.At > until {
 			continue
 		}
 		got = append(got, stored{path, t.At})
@@ -186,7 +164,7 @@ func (s *Store) Wraps(p string, since, until int64, limit int) []stored {
 		}
 		return got[i].path < got[j].path
 	})
-	return got[:min(limit, len(got))]
+	return got[:min(limit, len(got))], nil
 }
 
 // Reserve holds room for an upload of n bytes (B9).
@@ -217,6 +195,9 @@ func (s *Store) Commit(tmp, hash, key string, n int64) error {
 	defer s.mu.Unlock()
 	blob := s.path("blobs", hash)
 	_, had := os.Stat(blob)
+	if had != nil && !os.IsNotExist(had) {
+		return had
+	}
 	if had != nil {
 		if err := os.Rename(tmp, blob); err != nil {
 			return err
@@ -224,15 +205,21 @@ func (s *Store) Commit(tmp, hash, key string, n int64) error {
 		syncDir(filepath.Dir(blob))
 		s.bytes += n
 	}
-	now := s.now().Unix()
-	for _, r := range s.uploads(hash) {
-		if r.key == key && r.death > now {
-			return nil
-		}
+	recs, err := s.uploads(hash)
+	if err == nil && len(recs[key]) > 0 {
+		return nil
 	}
-	round := int64(s.lim.Round / time.Second)
-	death := (now + int64(s.lim.Keep/time.Second) + round - 1) / round * round
-	if err := s.put(s.path("uploads", hash, fmt.Sprintf("%d-%s", death, key)), nil); err != nil {
+	// More than one upload can have reserved the last record.
+	if err == nil && s.records >= s.lim.Records {
+		err = fmt.Errorf("record limit")
+	}
+	if err == nil {
+		now := s.now().Unix()
+		round := int64(s.lim.Round / time.Second)
+		death := (now + int64(s.lim.Keep/time.Second) + round - 1) / round * round
+		err = s.put(s.path("uploads", hash, fmt.Sprintf("%d-%s", death, key)), nil)
+	}
+	if err != nil {
 		if had != nil && os.Remove(blob) == nil {
 			s.bytes -= n
 		}
@@ -251,141 +238,175 @@ func dated(re *regexp.Regexp, name string) int64 {
 	return -1
 }
 
-// records reads the uploads of a hash on record. The lock is held.
-func (s *Store) uploads(hash string) []record {
-	ents := readDir(s.path("uploads", hash))
-	var out []record
+// uploads takes one complete snapshot of live record names by signer.
+// No caller treats a partial read as the last upload disappearing.
+func (s *Store) uploads(hash string) (map[string][]string, error) {
+	ents, err := readDir(s.path("uploads", hash))
+	if err != nil {
+		return nil, err
+	}
+	out, now := map[string][]string{}, s.now().Unix()
 	for _, e := range ents {
-		if d := dated(recordName, e.Name()); d >= 0 {
-			out = append(out, record{d, e.Name()[len(e.Name())-64:]})
+		name := e.Name()
+		if dated(recordName, name) > now {
+			key := name[len(name)-64:]
+			out[key] = append(out[key], name)
 		}
 	}
-	return out
-}
-
-func (s *Store) live(hash string) bool {
-	now := s.now().Unix()
-	for _, r := range s.uploads(hash) {
-		if r.death > now {
-			return true
-		}
-	}
-	return false
+	return out, nil
 }
 
 // Open gives a blob that has a live upload on record, or nil (B7).
-func (s *Store) Open(hash string) (*os.File, int64) {
+func (s *Store) Open(hash string) (*os.File, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	if !s.live(hash) {
-		return nil, 0
+	recs, err := s.uploads(hash)
+	if err != nil || len(recs) == 0 {
+		return nil, err
 	}
-	f, err := os.OpenFile(s.path("blobs", hash), os.O_RDONLY|noatime, 0)
-	if err != nil {
-		return nil, 0
-	}
-	fi, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return nil, 0
-	}
-	return f, fi.Size()
+	return os.OpenFile(s.path("blobs", hash), os.O_RDONLY|noatime, 0)
 }
 
-// Delete removes the uploads of one key. The blob goes with the last live
-// upload (B6). It says whether the key had an upload of the hash, and
-// whether any key had one.
-func (s *Store) Delete(hash, key string) (mine, any bool) {
+// Delete removes only this key's live records. Never infer that the
+// last uploader is gone from a second, possibly incomplete read.
+func (s *Store) Delete(hash, key string) (mine, any bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	recs, now := s.uploads(hash), s.now().Unix()
-	for _, r := range recs {
-		any = any || r.death > now
-		if r.key == key {
-			os.Remove(s.path("uploads", hash, fmt.Sprintf("%d-%s", r.death, r.key)))
-			mine = mine || r.death > now
-			if r.death > now {
-				s.records--
-			}
-		}
+	recs, err := s.uploads(hash)
+	if err != nil || len(recs[key]) == 0 {
+		return false, len(recs) > 0, err
 	}
-	if mine && !s.live(hash) {
-		if fi, err := os.Stat(s.path("blobs", hash)); err == nil && os.Remove(s.path("blobs", hash)) == nil {
-			s.bytes -= fi.Size()
+	for _, name := range recs[key] {
+		if err := os.Remove(s.path("uploads", hash, name)); err != nil {
+			return false, true, err
 		}
-		os.RemoveAll(s.path("uploads", hash))
+		s.records--
 	}
-	return mine, any
+	if len(recs) == 1 {
+		path := s.path("blobs", hash)
+		fi, err := os.Stat(path)
+		if err != nil {
+			return true, true, err
+		}
+		if err := os.Remove(path); err != nil {
+			return true, true, err
+		}
+		s.bytes -= fi.Size()
+		os.Remove(s.path("uploads", hash)) // only an empty directory
+	}
+	return true, true, nil
+}
+
+// A live upload can remove its own temp between ReadDir and Info.
+func (s *Store) pruneTemp(e os.DirEntry, start bool, now time.Time) error {
+	fi, err := e.Info()
+	if err == nil && (start || now.Sub(fi.ModTime()) > s.lim.TempAge) {
+		err = os.Remove(s.path("tmp", e.Name()))
+	}
+	if !start && os.IsNotExist(err) {
+		return nil
+	}
+	return err
 }
 
 // Sweep removes what is dead, and each name of another form (R8, B8). It
 // counts what stays. At the start it removes every temporary file.
-func (s *Store) Sweep(start bool) {
+func (s *Store) Sweep(start bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	ents, _ := os.ReadDir(s.path("tmp"))
+	ents, err := os.ReadDir(s.path("tmp"))
+	if err != nil {
+		return err
+	}
 	for _, e := range ents {
-		fi, err := e.Info()
-		if start || err != nil || now.Sub(fi.ModTime()) > s.lim.TempAge {
-			os.RemoveAll(s.path("tmp", e.Name()))
+		if err := s.pruneTemp(e, start, now); err != nil {
+			return err
 		}
 	}
-	wraps, gone := s.prune("wraps", wrapName, now.Unix())
-	s.wraps = 0
+	wraps, gone, err := s.prune("wraps", wrapName, now.Unix())
+	if err != nil {
+		return err
+	}
+	count := 0
 	for d, n := range wraps {
-		s.wraps += n
+		count += n
 		if n == 0 {
-			os.Remove(s.path("wraps", d))
+			if err := os.Remove(s.path("wraps", d)); err != nil {
+				return err
+			}
 		}
 	}
-	kept, _ := s.prune("uploads", recordName, now.Unix())
-	blobs, bytes, dropped := 0, int64(0), 0
-	ents, _ = os.ReadDir(s.path("blobs"))
+	kept, _, err := s.prune("uploads", recordName, now.Unix())
+	if err != nil {
+		return err
+	}
+	ents, err = os.ReadDir(s.path("blobs"))
+	if err != nil {
+		return err
+	}
+	blobs, bytes, dropped, records := 0, int64(0), 0, 0
 	for _, f := range ents {
 		fi, err := f.Info()
-		if err != nil || !f.Type().IsRegular() || !s.live(f.Name()) { // no live record, or a name of another form
-			os.RemoveAll(s.path("blobs", f.Name()))
+		if err != nil {
+			return err
+		}
+		if !f.Type().IsRegular() || kept[f.Name()] == 0 {
+			if err := os.Remove(s.path("blobs", f.Name())); err != nil {
+				return err
+			}
 			dropped++
 		} else {
 			blobs++
 			bytes += fi.Size()
+			records += kept[f.Name()]
+			delete(kept, f.Name())
 		}
 	}
-	records := 0
-	ents, _ = os.ReadDir(s.path("uploads"))
-	for _, d := range ents {
-		if _, err := os.Stat(s.path("blobs", d.Name())); err != nil {
-			os.RemoveAll(s.path("uploads", d.Name())) // a record with no file
-			continue
+	for hash := range kept {
+		if err := os.RemoveAll(s.path("uploads", hash)); err != nil { // a record with no file
+			return err
 		}
-		records += kept[d.Name()]
 	}
-	s.bytes, s.records = bytes, records
+	s.wraps, s.bytes, s.records = count, bytes, records
 	s.log.Printf("sweep: removed %d wraps and %d blobs, holds %d wraps, %d blobs, %d bytes", gone, dropped, s.wraps, blobs, bytes)
+	return nil
 }
 
 // prune removes each folder under top whose name is not 64 hex digits. In
 // the others it removes each file of another form or with a time that is
 // past. It gives the count of files kept in each folder.
-func (s *Store) prune(top string, form *regexp.Regexp, now int64) (map[string]int, int) {
+func (s *Store) prune(top string, form *regexp.Regexp, now int64) (map[string]int, int, error) {
 	kept, gone := map[string]int{}, 0
-	ents, _ := os.ReadDir(s.path(top))
+	ents, err := os.ReadDir(s.path(top))
+	if err != nil {
+		return nil, 0, err
+	}
 	for _, d := range ents {
-		if !d.IsDir() || !hex64.MatchString(d.Name()) {
-			os.RemoveAll(s.path(top, d.Name()))
+		if !hex64.MatchString(d.Name()) {
+			if err := os.RemoveAll(s.path(top, d.Name())); err != nil {
+				return nil, 0, err
+			}
 			continue
 		}
-		fs, _ := os.ReadDir(s.path(top, d.Name()))
+		if !d.IsDir() {
+			return nil, 0, fmt.Errorf("invalid state directory")
+		}
+		fs, err := os.ReadDir(s.path(top, d.Name()))
+		if err != nil {
+			return nil, 0, err
+		}
 		kept[d.Name()] = 0
 		for _, f := range fs {
 			if !f.Type().IsRegular() || dated(form, f.Name()) <= now {
-				os.RemoveAll(s.path(top, d.Name(), f.Name()))
+				if err := os.Remove(s.path(top, d.Name(), f.Name())); err != nil {
+					return nil, 0, err
+				}
 				gone++
 			} else {
 				kept[d.Name()]++
 			}
 		}
 	}
-	return kept, gone
+	return kept, gone, nil
 }

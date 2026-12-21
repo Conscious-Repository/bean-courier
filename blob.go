@@ -31,6 +31,9 @@ func (h *Host) authorize(r *http.Request, verb string) (key, x, why string) {
 	now := h.now().Unix()
 	var ts, xs, exps, servers []string
 	for _, t := range e.Tags {
+		if h.open != nil && len(t) > 0 && t[0] == "server" && len(t) != 2 {
+			return "", "", "the server tag is malformed"
+		}
 		if len(t) < 2 {
 			continue
 		}
@@ -58,6 +61,8 @@ func (h *Host) authorize(r *http.Request, verb string) (key, x, why string) {
 		return "", "", "the authorization has expired, check the clock of your machine"
 	case int64(e.CreatedAt) > now+int64(h.lim.Skew.Seconds()):
 		return "", "", "the time of the authorization is ahead of the clock of the host, check the clock of your machine"
+	case h.open != nil && len(servers) != 1:
+		return "", "", "name this host in one server tag"
 	case len(servers) > 0 && !contains(servers, h.name):
 		return "", "", "the authorization names another host"
 	case !e.CheckID():
@@ -184,12 +189,22 @@ func deadline(idle time.Duration, end time.Time) time.Time {
 
 // get serves GET and HEAD /<hash> with no authorization (B5, B7).
 func (h *Host) get(w http.ResponseWriter, r *http.Request, hash string) {
-	f, size := h.store.Open(hash)
+	f, err := h.store.Open(hash)
+	if err != nil {
+		refuse(w, 500, "the store could not check this blob")
+		return
+	}
 	if f == nil {
 		refuse(w, http.StatusNotFound, "the host has no blob under this hash")
 		return
 	}
 	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() {
+		refuse(w, 500, "the store could not check this blob")
+		return
+	}
+	size := fi.Size()
 	hd := w.Header()
 	hd["Date"] = nil
 	hd.Set("Content-Type", "application/octet-stream")
@@ -212,7 +227,10 @@ func (h *Host) delete(w http.ResponseWriter, r *http.Request, hash string) {
 		refuse(w, http.StatusUnauthorized, why)
 		return
 	}
-	switch mine, any := h.store.Delete(hash, key); {
+	switch mine, any, err := h.store.Delete(hash, key); {
+	case err != nil:
+		refuse(w, 500, "the store could not confirm deletion")
+		return
 	case !any:
 		refuse(w, http.StatusNotFound, "the host has no blob under this hash")
 		return

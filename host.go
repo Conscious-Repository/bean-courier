@@ -55,12 +55,13 @@ func DefaultLimits() Limits {
 // A secret is 26 letters of base32 in lower case: 130 bits (G2).
 var secretForm = regexp.MustCompile(`^[a-z2-7]{26}$`)
 
-// Host is the one program: the gate, a relay at /<secret>, and a blob
-// store under /<secret>/.
+// Host serves the relay and blob store behind one private path or
+// under the open policy for this instance.
 type Host struct {
 	lim      Limits
 	now      func() time.Time
 	secret   []byte
+	open     *openPolicy
 	relayURL string // the address of the relay, for AUTH (R5)
 	blobURL  string // the address of the blob store, for descriptors
 	name     string // the name of the host, for a server tag (B1)
@@ -79,23 +80,31 @@ type Host struct {
 // New checks the secret and the public address, and opens the store.
 // public is ws:// or wss://, a name, an optional port, and no path.
 func New(public, secret, state string, lim Limits, now func() time.Time, lg *log.Logger) (*Host, error) {
-	if !secretForm.MatchString(secret) {
+	return newHost(public, secret, state, lim, now, lg, nil)
+}
+
+func newHost(public, secret, state string, lim Limits, now func() time.Time, lg *log.Logger, policy *openPolicy) (*Host, error) {
+	if policy == nil && !secretForm.MatchString(secret) {
 		return nil, fmt.Errorf("the secret is not 26 letters a to z and digits 2 to 7")
 	}
 	u, err := url.Parse(public)
 	if err != nil || (u.Scheme != "ws" && u.Scheme != "wss") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.User != nil {
 		return nil, fmt.Errorf("the public address is ws:// or wss://, a name, an optional port, and no path")
 	}
-	st, err := openStore(state, lim, now, lg)
+	st, err := openStore(state, lim, now, lg, policy != nil)
 	if err != nil {
 		return nil, err
+	}
+	path := ""
+	if policy == nil {
+		path = "/" + secret
 	}
 	web := map[string]string{"ws": "http", "wss": "https"}[u.Scheme]
 	ctx, stop := context.WithCancel(context.Background())
 	return &Host{
-		lim: lim, now: now, secret: []byte(secret), store: st, log: lg, ctx: ctx, stop: stop,
-		relayURL: u.Scheme + "://" + u.Host + "/" + secret,
-		blobURL:  web + "://" + u.Host + "/" + secret,
+		lim: lim, now: now, secret: []byte(secret), open: policy, store: st, log: lg, ctx: ctx, stop: stop,
+		relayURL: u.Scheme + "://" + u.Host + path,
+		blobURL:  web + "://" + u.Host + path,
 		name:     strings.ToLower(u.Hostname()),
 		socks:    make(chan struct{}, lim.Sockets),
 		ups:      make(chan struct{}, lim.Uploads),
@@ -106,6 +115,10 @@ func New(public, secret, state string, lim Limits, now func() time.Time, lg *log
 // ServeHTTP is the gate (G1). The first segment of the path, as the
 // request wrote it, is the secret. Every other request gets 403.
 func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.open != nil {
+		h.serveOpen(w, r)
+		return
+	}
 	path, _, _ := strings.Cut(r.RequestURI, "?")
 	first, rest, sub := strings.Cut(strings.TrimPrefix(path, "/"), "/")
 	gate := strings.HasPrefix(path, "/") && subtle.ConstantTimeCompare([]byte(first), h.secret) == 1
@@ -118,9 +131,15 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusForbidden, "not this address, ask the operator for the current one")
 		return
 	}
-	switch {
-	case !sub:
+	if !sub {
 		h.serveRelay(w, r)
+		return
+	}
+	h.serveBlob(w, r, rest)
+}
+
+func (h *Host) serveBlob(w http.ResponseWriter, r *http.Request, rest string) {
+	switch {
 	case rest == "upload" && r.Method == http.MethodPut:
 		h.upload(w, r)
 	case hex64.MatchString(rest) && (r.Method == http.MethodGet || r.Method == http.MethodHead):
@@ -130,6 +149,36 @@ func (h *Host) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		refuse(w, http.StatusNotFound, "nothing is here")
 	}
+}
+
+// Admit and track sockets at the gate shared by both modes. Refuse a
+// busy socket with a deadline too, before reading any request body.
+func (h *Host) serveRelay(w http.ResponseWriter, r *http.Request) {
+	select {
+	case h.socks <- struct{}{}:
+		defer func() { <-h.socks }()
+	default:
+		http.NewResponseController(w).SetReadDeadline(time.Now())
+		h.log.Printf("cap: sockets, %d open", h.lim.Sockets)
+		refuse(w, http.StatusServiceUnavailable, "the host has too many connections, try again later")
+		return
+	}
+	ws, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		// Not an upgrade: a body that never comes cannot hold the
+		// connection. An upgrade keeps no deadline, since the socket
+		// reads under its own context.
+		http.NewResponseController(w).SetReadDeadline(time.Now())
+		return
+	}
+	defer ws.CloseNow()
+	ws.SetReadLimit(h.lim.Message) // before the first read (R9)
+	if !h.track(ws, true) {
+		ws.Close(websocket.StatusServiceRestart, "the host restarts")
+		return
+	}
+	defer h.track(ws, false)
+	h.runRelay(ws)
 }
 
 // server is the HTTP server of the host, in the program and in the tests.
@@ -160,7 +209,9 @@ func (h *Host) Run() {
 		case <-h.ctx.Done():
 			return
 		case <-t.C:
-			h.store.Sweep(false)
+			if err := h.store.Sweep(false); err != nil {
+				h.log.Print("sweep interrupted, check storage")
+			}
 		}
 	}
 }

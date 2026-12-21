@@ -396,7 +396,7 @@ func status(err error) int {
 
 // upload puts the bytes. The request states its length. The answer is
 // not parsed: the read-back by hash is the check.
-func (l *link) upload(ctx context.Context, body []byte, hash, key string, now time.Time) (int, error) {
+func (l *link) upload(ctx context.Context, body []byte, hash, key string, now time.Time, code string) (int, error) {
 	auth, err := l.authorize("upload", hash, key, now)
 	if err != nil {
 		return noRequest, err
@@ -409,6 +409,9 @@ func (l *link) upload(ctx context.Context, body []byte, hash, key string, now ti
 	}
 	req.ContentLength = int64(len(body))
 	req.Header.Set("Authorization", auth)
+	if code != "" {
+		req.Header.Set("Bean-Write", code)
+	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := l.c.Do(req)
 	if err != nil {
@@ -416,6 +419,9 @@ func (l *link) upload(ctx context.Context, body []byte, hash, key string, now ti
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		if l.a.secret == "" {
+			return resp.StatusCode, fmt.Errorf("the store answered %d", resp.StatusCode)
+		}
 		return resp.StatusCode, fmt.Errorf("the host answered %d (%s)", resp.StatusCode, said(words(resp)))
 	}
 	// The answer is drained to 4 KiB, and not read. The cap fails no
@@ -448,6 +454,9 @@ func (l *link) remove(ctx context.Context, hash, key string, now time.Time) (int
 		io.Copy(io.Discard, io.LimitReader(resp.Body, maxAnswer))
 		return resp.StatusCode, ""
 	}
+	if l.a.secret == "" {
+		return resp.StatusCode, "the store did not confirm deletion"
+	}
 	return resp.StatusCode, words(resp)
 }
 
@@ -466,6 +475,9 @@ func (l *link) fetch(ctx context.Context, hash string, size int64) ([]byte, int,
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		if l.a.secret == "" {
+			return nil, resp.StatusCode, fmt.Errorf("the store answered %d", resp.StatusCode)
+		}
 		return nil, resp.StatusCode, fmt.Errorf("the host answered %d (%s)", resp.StatusCode, said(words(resp)))
 	}
 	t.Reset(l.t.idle)
