@@ -117,3 +117,26 @@ func TestRecordLimitAtCommit(t *testing.T) {
 		t.Fatal("orphan blob")
 	}
 }
+
+// A nonempty directory in place of a file produces a real removal
+// error, including when this test runs as root. Never recurse into it.
+func TestIncompleteSweep(t *testing.T) {
+	for _, parts := range [][]string{{"tmp", "child"}, {"wraps", hashOf(nil), "expired"}, {"uploads", hashOf(nil), "broken"}, {"blobs", "bad"}} {
+		f := openFixture(t)
+		s := f.h.store
+		dir := s.path(parts...)
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		canary := filepath.Join(dir, "keep")
+		if err := os.WriteFile(canary, nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Sweep(true); err == nil {
+			t.Fatalf("reported success with an unexpected directory in %s", parts[0])
+		}
+		if _, err := os.Stat(canary); err != nil {
+			t.Fatalf("removed contents of an unexpected directory in %s", parts[0])
+		}
+	}
+}

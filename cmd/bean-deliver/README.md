@@ -747,6 +747,7 @@ The reader checks the downloaded bytes against the stated size and SHA-256. Bean
 
 A named store takes `PUT /upload`, serves an unsigned `GET /<sha256>` and takes `DELETE /<sha256>` at the origin root.
 The upload and delete use the authorization below. The signed `server` tag names only the host, even for a non-default port.
+The [open reference host](../../docs/OPEN-HOST.md#wire-examples) also requires `Bean-Write` on PUT. Omit it from every other request.
 A successful upload answers 200. The client reads back the file by hash and compares every byte before sending the notice.
 It ignores any location in the upload response and follows no redirects. Read-back shows availability then. It cannot prove a right to delete.
 

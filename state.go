@@ -11,6 +11,8 @@ import (
 
 const publicState = "open-v1"
 
+var stateDirs = []string{"tmp", "wraps", "blobs", "uploads"}
+
 // Never put a second instance inside an existing store. In particular,
 // another program sweeps tmp on startup. Resolve existing parents first.
 func separateState(dir string) error {
@@ -47,12 +49,9 @@ func separateState(dir string) error {
 		if err != nil && !os.IsNotExist(err) {
 			return err
 		}
+		// A regular lock can be the only trace of an interrupted start.
 		if err == nil && fi.Mode().IsRegular() {
-			for _, child := range []string{publicState, "wraps", "uploads", "blobs", "tmp"} {
-				if _, e := os.Lstat(filepath.Join(real, child)); !os.IsNotExist(e) {
-					return fmt.Errorf("keep state folders separate, never nested")
-				}
-			}
+			return fmt.Errorf("keep state folders separate, never nested")
 		}
 	}
 	return nil
@@ -62,6 +61,10 @@ func separateState(dir string) error {
 // disjoint data path guard against a mode change, even after a restart.
 // No sweep starts until the layout has been checked under this lock.
 func statePath(dir string, lock *os.File, open bool) (string, error) {
+	// Close the race with a parent claiming its root after our first check.
+	if err := separateState(dir); err != nil {
+		return "", err
+	}
 	inner := filepath.Join(dir, publicState)
 	info, err := lock.Stat()
 	if err != nil || !info.Mode().IsRegular() {
@@ -70,6 +73,17 @@ func statePath(dir string, lock *os.File, open bool) (string, error) {
 	if !open {
 		if _, err := os.Lstat(inner); !os.IsNotExist(err) || info.Size() != 0 {
 			return "", fmt.Errorf("this is not a private state folder")
+		}
+		// A previous private instance created all four directories.
+		// A partial layout could instead be a child that started first.
+		found := 0
+		for _, name := range stateDirs {
+			if _, err := os.Lstat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+				found++
+			}
+		}
+		if found != 0 && found != len(stateDirs) {
+			return "", fmt.Errorf("incomplete private state, check the folder before starting")
 		}
 		return dir, nil
 	}
@@ -138,7 +152,7 @@ func openStore(dir string, lim Limits, now func() time.Time, lg *log.Logger, ope
 	if err != nil {
 		return nil, err
 	}
-	for _, d := range []string{"tmp", "wraps", "blobs", "uploads"} {
+	for _, d := range stateDirs {
 		path := filepath.Join(dir, d)
 		if e := os.Mkdir(path, 0700); e != nil && !os.IsExist(e) {
 			return nil, e

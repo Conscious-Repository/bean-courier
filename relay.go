@@ -219,23 +219,9 @@ func (c *conn) filter(fs []json.RawMessage) (since, until int64, limit int, ok b
 	}
 	var kinds []int
 	var ps []string
+	fields := map[string]any{"kinds": &kinds, "#p": &ps, "since": &since, "until": &until, "limit": &limit}
 	for k, v := range m {
-		var err error
-		switch k {
-		case "kinds":
-			err = json.Unmarshal(v, &kinds)
-		case "#p":
-			err = json.Unmarshal(v, &ps)
-		case "since":
-			err = json.Unmarshal(v, &since)
-		case "until":
-			err = json.Unmarshal(v, &until)
-		case "limit":
-			err = json.Unmarshal(v, &limit)
-		default:
-			return 0, 0, 0, false
-		}
-		if err != nil {
+		if fields[k] == nil || json.Unmarshal(v, fields[k]) != nil {
 			return 0, 0, 0, false
 		}
 	}

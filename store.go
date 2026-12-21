@@ -313,7 +313,9 @@ func (s *Store) Sweep(start bool) error {
 			return err
 		}
 		if start || now.Sub(fi.ModTime()) > s.lim.TempAge {
-			os.RemoveAll(s.path("tmp", e.Name()))
+			if err := os.Remove(s.path("tmp", e.Name())); err != nil {
+				return err
+			}
 		}
 	}
 	wraps, gone, err := s.prune("wraps", wrapName, now.Unix())
@@ -324,7 +326,9 @@ func (s *Store) Sweep(start bool) error {
 	for d, n := range wraps {
 		count += n
 		if n == 0 {
-			os.Remove(s.path("wraps", d))
+			if err := os.Remove(s.path("wraps", d)); err != nil {
+				return err
+			}
 		}
 	}
 	kept, _, err := s.prune("uploads", recordName, now.Unix())
@@ -342,7 +346,7 @@ func (s *Store) Sweep(start bool) error {
 			return err
 		}
 		if !f.Type().IsRegular() || kept[f.Name()] == 0 {
-			if err := os.RemoveAll(s.path("blobs", f.Name())); err != nil {
+			if err := os.Remove(s.path("blobs", f.Name())); err != nil {
 				return err
 			}
 			dropped++
@@ -354,7 +358,9 @@ func (s *Store) Sweep(start bool) error {
 		}
 	}
 	for hash := range kept {
-		os.RemoveAll(s.path("uploads", hash)) // a record with no file
+		if err := os.RemoveAll(s.path("uploads", hash)); err != nil { // a record with no file
+			return err
+		}
 	}
 	s.wraps, s.bytes, s.records = count, bytes, records
 	s.log.Printf("sweep: removed %d wraps and %d blobs, holds %d wraps, %d blobs, %d bytes", gone, dropped, s.wraps, blobs, bytes)
@@ -372,7 +378,9 @@ func (s *Store) prune(top string, form *regexp.Regexp, now int64) (map[string]in
 	}
 	for _, d := range ents {
 		if !hex64.MatchString(d.Name()) {
-			os.RemoveAll(s.path(top, d.Name()))
+			if err := os.RemoveAll(s.path(top, d.Name())); err != nil {
+				return nil, 0, err
+			}
 			continue
 		}
 		if !d.IsDir() {
@@ -385,7 +393,9 @@ func (s *Store) prune(top string, form *regexp.Regexp, now int64) (map[string]in
 		kept[d.Name()] = 0
 		for _, f := range fs {
 			if !f.Type().IsRegular() || dated(form, f.Name()) <= now {
-				os.RemoveAll(s.path(top, d.Name(), f.Name()))
+				if err := os.Remove(s.path(top, d.Name(), f.Name())); err != nil {
+					return nil, 0, err
+				}
 				gone++
 			} else {
 				kept[d.Name()]++

@@ -69,6 +69,14 @@ func TestOpenState(t *testing.T) {
 			t.Fatalf("open=%t want success=%t, err %v", open, ok, err)
 		}
 	}
+	fresh := stateDir(t)
+	if err := os.Mkdir(fresh, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fresh, "unrelated"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(fresh, false, false)
 	priv, pub := stateDir(t), stateDir(t)
 	check(priv, false, true)
 	// Even the startup sweep must not run on a mismatched mode.
@@ -162,5 +170,113 @@ func TestOpenRootDeadline(t *testing.T) {
 	c.SetReadDeadline(time.Now().Add(3 * time.Second))
 	if _, err := io.Copy(io.Discard, c); err != nil {
 		t.Fatalf("connection still held: %v", err)
+	}
+}
+
+// An interrupted first start can leave just a lock. A later start at
+// that root will sweep tmp, so the child must be refused before mkdir.
+func TestInterruptedParent(t *testing.T) {
+	dir := stateDir(t)
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "lock"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	lg := log.New(io.Discard, "", 0)
+	for _, open := range []bool{false, true} {
+		if s, err := openStore(filepath.Join(dir, "tmp", "child"), testLimits(), time.Now, lg, open); err == nil {
+			s.lock.Close()
+			t.Fatal("accepted a child under an unfinished root")
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "tmp")); !os.IsNotExist(err) {
+		t.Fatal("created a directory under an unfinished root")
+	}
+	// Simulate a child winning the race after the parent's initial check.
+	nested := filepath.Join(dir, "tmp", "child")
+	if err := os.MkdirAll(nested, 0700); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := os.Create(filepath.Join(nested, "lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if _, err := statePath(nested, lock, true); err == nil {
+		t.Fatal("failed to notice a new parent lock after the first check")
+	}
+	if s, err := openStore(dir, testLimits(), time.Now, lg, false); err == nil {
+		s.lock.Close()
+		t.Fatal("accepted partial state")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "wraps")); !os.IsNotExist(err) {
+		t.Fatal("created missing directories in partial state")
+	}
+	if _, err := os.Stat(nested); err != nil {
+		t.Fatal("swept an existing child")
+	}
+}
+
+func TestStateRace(t *testing.T) {
+	lg := log.New(io.Discard, "", 0)
+	for range 20 {
+		root := stateDir(t)
+		start := make(chan struct{})
+		got := make(chan *Store, 2)
+		for _, open := range []bool{false, true} {
+			go func() {
+				path := root
+				if open {
+					path = filepath.Join(root, "tmp", "child")
+				}
+				<-start
+				s, _ := openStore(path, testLimits(), time.Now, lg, open)
+				got <- s
+			}()
+		}
+		close(start)
+		s, other := <-got, <-got
+		if s == nil {
+			s, other = other, s
+		}
+		if s != nil {
+			s.lock.Close()
+			if _, err := os.Stat(s.lock.Name()); err != nil {
+				t.Fatal("lost a live lock")
+			}
+		}
+		if other != nil {
+			other.lock.Close()
+			t.Fatal("opened both parent and child")
+		}
+	}
+}
+
+func TestModeFlags(t *testing.T) {
+	credentials := t.TempDir()
+	if err := os.WriteFile(filepath.Join(credentials, "secret"), []byte(testSecret), 0600); err != nil {
+		t.Fatal(err)
+	}
+	dir := stateDir(t)
+	t.Setenv("STATE_DIRECTORY", dir)
+	t.Setenv("CREDENTIALS_DIRECTORY", credentials)
+	// An invalid port stops a successful configuration after the sweep.
+	base := []string{"-listen", "127.0.0.1:99999", "-public", openURL}
+	for _, args := range [][]string{
+		{"-state", ""}, {"-secret-file", ""}, {"-write-file", ""}, {"-all-readers=false"},
+		{"-open", "-all-readers", "-write-file", config(t, testLine)},
+		{"-open", "-all-readers", "-write-file", config(t, testLine), "-state", dir, "-secret-file", ""},
+	} {
+		if err := command(append(base, args...)); err == nil {
+			t.Fatal("accepted incompatible or incomplete flags")
+		}
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Fatalf("changed service state for flags %v", args)
+		}
+	}
+	command(base)
+	if _, err := os.Stat(filepath.Join(dir, "wraps")); err != nil {
+		t.Fatal("omitted flags did not use the private service paths")
 	}
 }

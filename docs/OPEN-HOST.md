@@ -48,6 +48,8 @@ bean-courier -open -listen 127.0.0.1:8081 -public wss://open.example \
 
 Use mode 0600 for both files and 0700 for state. Open mode takes explicit paths and refuses `-secret-file`.
 Start with an empty or absent state directory. Each mode holds a lock at the root.
+Choose a path without a regular file named `lock` in any parent. A partial private layout stops startup.
+Preserve the existing files and check the selected path and permissions before restarting.
 Open mode marks that lock and keeps its data under `open-v1/`. Keep the entire tree together.
 Never nest states, switch modes on an existing directory, link managed directories or point an older binary here.
 The operator controls these paths. The checks cannot protect against a writer who moves or replaces state.
@@ -131,10 +133,11 @@ Never publish the reader list or write line.
 > We sweep on startup and every ten minutes. We keep no backups. We unlink files without wiping the disk.
 > Anyone with a copy and permission can upload again. Deletion cannot recall copies.
 >
-> We hold sealed notices, reader keys, file bytes, hashes, sizes, upload public keys and expiry times.
+> We hold notices, reader keys, file bytes, hashes, sizes, upload public keys and expiry times.
+> Bean clients seal packages and notices before sending them. The server cannot check whether other senders sealed what they submitted.
 > The service logs counts and errors. [State any additional logging, retention and network providers.]
-> Our TLS endpoint sees addresses, times, keys in transit, sizes, hashes, sealed bytes and the write code.
-> It can link peers, reuse the code and forward a reader's AUTH to obtain sealed notices.
+> Our TLS endpoint sees addresses, times, public keys, sizes, hashes, transmitted bytes and the write code.
+> It can link peers, reuse the code and forward a reader's AUTH to obtain notices.
 >
 > Our limits are [publish the actual limits and any edge controls].
 > We offer no listing, mirror or live subscription. A busy mailbox can hide older notices beyond the answer limit.

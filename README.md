@@ -118,7 +118,7 @@ bean-courier -listen 127.0.0.1:8080 -public wss://delivery.example.org -secret-f
 - AUTH holds a client to the relay's address: scheme, name with port, and path. The library compares them in lower case, and drops one final slash.
 - A `server` tag in an authorization must name the host of `-public`.
 - `SIGTERM` closes each socket with the code for a restart, then stops.
-- Use a new or empty state folder on first start. Keep the lock file on restarts. The folder must be for its owner only. The program holds a lock on it, so a second program on the same folder refuses to start.
+- Use a new or empty state folder on first start. Keep the lock and all four data folders on restarts. Avoid parent folders with a regular file named `lock`. The folder must be for its owner only. The program holds a lock on it, so a second program on the same folder refuses to start.
 
 ## Run it as a service
 

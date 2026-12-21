@@ -230,6 +230,7 @@ func (h *Host) delete(w http.ResponseWriter, r *http.Request, hash string) {
 	switch mine, any, err := h.store.Delete(hash, key); {
 	case err != nil:
 		refuse(w, 500, "the store could not confirm deletion")
+		return
 	case !any:
 		refuse(w, http.StatusNotFound, "the host has no blob under this hash")
 		return

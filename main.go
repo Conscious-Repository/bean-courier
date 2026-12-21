@@ -19,21 +19,31 @@ import (
 )
 
 func main() {
-	listen := flag.String("listen", "127.0.0.1:8080", "the address to listen on")
-	public := flag.String("public", "", "the public relay origin, with no path")
-	state := flag.String("state", "", "private or open state folder, never shared")
-	secretFile := flag.String("secret-file", "", "private mode only, the file that holds the path secret")
-	open := flag.Bool("open", false, "serve an open inbox and public hash reads instead of the private service")
-	writeFile := flag.String("write-file", "", "open mode only, the operator's HTTPS origin and write code")
-	readers := flag.String("readers-file", "", "open mode only, one hosted delivery public key per line")
-	all := flag.Bool("all-readers", false, "open mode only, host mailboxes for every delivery key")
-	flag.Parse()
+	if err := command(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "bean-courier:", err)
+		os.Exit(1)
+	}
+}
+
+func command(args []string) error {
+	flags := flag.NewFlagSet("bean-courier", flag.ExitOnError)
+	listen := flags.String("listen", "127.0.0.1:8080", "the address to listen on")
+	public := flags.String("public", "", "the public relay origin, with no path")
+	state := flags.String("state", "", "private or open state folder, never shared")
+	secretFile := flags.String("secret-file", "", "private mode only, the file that holds the path secret")
+	open := flags.Bool("open", false, "serve an open inbox and public hash reads instead of the private service")
+	writeFile := flags.String("write-file", "", "open mode only, the operator's HTTPS origin and write code")
+	readers := flags.String("readers-file", "", "open mode only, one hosted delivery public key per line")
+	all := flags.Bool("all-readers", false, "open mode only, host mailboxes for every delivery key")
+	flags.Parse(args)
+	supplied := make(map[string]bool)
+	flags.Visit(func(f *flag.Flag) { supplied[f.Name] = true })
 	var err error
 	switch {
-	case flag.NArg() != 0:
+	case flags.NArg() != 0:
 		err = fmt.Errorf("unexpected arguments")
 	case *open:
-		if *secretFile != "" {
+		if supplied["secret-file"] {
 			err = fmt.Errorf("-secret-file is for private mode only")
 			break
 		}
@@ -42,22 +52,19 @@ func main() {
 		if err == nil {
 			err = serve(*listen, h)
 		}
-	case *writeFile != "" || *readers != "" || *all:
+	case supplied["write-file"] || supplied["readers-file"] || supplied["all-readers"]:
 		err = fmt.Errorf("write and reader options require -open")
 	default:
 		// Only a private instance inherits the existing service's paths.
-		if d := os.Getenv("CREDENTIALS_DIRECTORY"); *secretFile == "" && d != "" {
+		if d := os.Getenv("CREDENTIALS_DIRECTORY"); !supplied["secret-file"] && d != "" {
 			*secretFile = d + "/secret"
 		}
-		if *state == "" {
+		if !supplied["state"] {
 			*state = os.Getenv("STATE_DIRECTORY")
 		}
 		err = run(*listen, *public, *secretFile, *state)
 	}
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "bean-courier:", err)
-		os.Exit(1)
-	}
+	return err
 }
 
 func run(listen, public, secretFile, state string) error {
