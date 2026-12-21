@@ -31,6 +31,10 @@ Upgrade each reader and set blocks in each folder. The hybrid test now checks th
 The operator chooses hosted readers and gives writers a separate grant. Anyone who knows the file hash can fetch its bytes.
 Use the [open statement](OPEN-HOST.md#public-statement-for-an-open-host) for that service. The existing private deployment stays private.
 
+**Public stores and sender AUTH (decisions 40 and 41, source build).** Accept both public Blossom success replies and verify read-back.
+A sender can choose a fresh authentication key for one public inbox connection. The default still sends without AUTH.
+A synthetic exchange checked the share and reply through outside services. The test used a local card relay.
+
 **Next for 0.9.** Run the six checks in bean decision 376 with two real participants and synthetic records.
 Choose the reader policy for the pilot, the second participant and a third-party relay and store before testing.
 Keep the check by voice until a separate design covers pins by key alone.

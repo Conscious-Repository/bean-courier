@@ -44,6 +44,10 @@ type standIn struct {
 	ok     []any  // the OK of an EVENT, after its id: true and "" when nil
 	req    []byte // the last REQ, as the client sent it
 	secret string // the segment that opens the gate: a test may set a new one
+
+	challenge []any                     // first frame, nil for the usual challenge, empty for none
+	binaryAck bool                      // send the AUTH result as a binary frame
+	authReply func(nostr.Event) [][]any // replies on this socket, nil result closes it
 }
 
 func newStandIn(t *testing.T) *standIn {
@@ -200,7 +204,15 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 		b, _ := json.Marshal(v)
 		ws.Write(ctx, websocket.MessageText, b)
 	}
-	put("AUTH", "a made-up challenge")
+	si.mu.Lock()
+	challenge := si.challenge
+	si.mu.Unlock()
+	if challenge == nil {
+		challenge = []any{"AUTH", "a made-up challenge"}
+	}
+	if len(challenge) > 0 {
+		put(challenge...)
+	}
 	authed := false
 	for {
 		_, b, err := ws.Read(ctx)
@@ -219,13 +231,28 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 			if si.secret == "" {
 				ok, err := ev.CheckSignature()
 				if err != nil || !ok || !ev.CheckID() || ev.Kind != nostr.KindClientAuthentication ||
-					!ev.Tags.ContainsAny("relay", []string{inboxURL(si)}) || !ev.Tags.ContainsAny("challenge", []string{"a made-up challenge"}) {
+					!ev.Tags.ContainsAny("relay", []string{inboxURL(si)}) || len(challenge) != 2 || !ev.Tags.ContainsAny("challenge", []string{fmt.Sprint(challenge[1])}) {
 					si.t.Error("invalid public inbox AUTH")
 				}
 				authed = true
 				si.note("AUTH " + ev.PubKey)
 			}
-			put("OK", ev.ID, true, "")
+			if si.authReply != nil {
+				replies := si.authReply(ev)
+				if replies == nil {
+					return
+				}
+				for _, reply := range replies {
+					if si.binaryAck {
+						b, _ := json.Marshal(reply)
+						ws.Write(ctx, websocket.MessageBinary, b)
+					} else {
+						put(reply...)
+					}
+				}
+			} else {
+				put("OK", ev.ID, true, "")
+			}
 		case "EVENT":
 			json.Unmarshal(m[1], &ev)
 			ok := si.ok

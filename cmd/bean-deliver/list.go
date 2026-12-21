@@ -42,6 +42,7 @@ func cmdList(e *env, args []string) error {
 	} else if e.plain {
 		e.p.line("  key: with no passphrase, in %s. An assistant may run send, receive and take-back, when the person asked for that act and named the file and the contact.", plainFile)
 		e.p.line("  Only the person may run send -write. Never ask for or enter a write line.")
+		e.p.line("  Use -disposable-auth only when the person explicitly chose it for this send.")
 		e.p.line("  %s", plainCard)
 	} else {
 		e.p.line("  key: with a passphrase, in %s. send, receive and take-back ask for it at a terminal.", keyFile)
@@ -264,6 +265,8 @@ The rules for an assistant:
   A routed send asks all card-relays. The inbox learns the recipient key and the sender's network address.
   A routed receive signs AUTH for that inbox. This links the reader's key to their network address.
   Without -store, it shows pinned store claims and fetches no files.
+- Pass -disposable-auth only when the person explicitly chose it for this send.
+  Never add or remove it on a retry. It signs the inbox challenge with a fresh key for one connection.
 - The person runs init, host and contact add, with either kind of key.
 - With either kind of key, never run card publish. The rules for cards are below.
 - Never choose a key with no passphrase for the person. That choice is theirs.
