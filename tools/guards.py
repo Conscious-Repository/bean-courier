@@ -98,7 +98,7 @@ GUARDS = [
     ("O no inner lock", "TestOpenState",
      [("state.go", "if _, err := os.Lstat(filepath.Join(inner, \"lock\")); !os.IsNotExist(err) {", "if false {")]),
     ("O entire marker", "TestOpenState",
-     [("state.go", " || info.Size() != int64(len(marker))", "")]),
+     [("state.go", "info.Size() != int64(len(marker))", "info.Size() < int64(len(marker))")]),
     ("O check marker", "TestOpenState",
      [("state.go", " || string(b[:]) != marker", "")]),
     ("O refuse mixed state", "TestOpenState",

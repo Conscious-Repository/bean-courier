@@ -77,6 +77,9 @@ func TestOpenState(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(fresh, false, false)
+	if _, err := os.Stat(filepath.Join(fresh, "lock")); !os.IsNotExist(err) {
+		t.Fatal("wrote into an unrelated directory")
+	}
 	priv, pub := stateDir(t), stateDir(t)
 	check(priv, false, true)
 	// Even the startup sweep must not run on a mismatched mode.
