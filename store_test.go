@@ -140,3 +140,26 @@ func TestIncompleteSweep(t *testing.T) {
 		}
 	}
 }
+
+func TestVanishedTemp(t *testing.T) {
+	f := openFixture(t)
+	s := f.h.store
+	path := s.path("tmp", "gone")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(s.path("tmp"))
+	if err != nil || len(entries) != 1 {
+		t.Fatal("temporary entry missing")
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	now := s.now().Add(2 * s.lim.TempAge)
+	if err := s.pruneTemp(entries[0], false, now); err != nil {
+		t.Fatal("an upload removed its own temp and stopped a live sweep")
+	}
+	if err := s.pruneTemp(entries[0], true, now); err == nil {
+		t.Fatal("ignored an unexpected change at startup")
+	}
+}

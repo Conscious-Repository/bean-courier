@@ -106,6 +106,12 @@ func TestOpenState(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(pub, true, false)
+	for _, d := range []string{"wraps", "tmp", "uploads"} {
+		if err := os.Mkdir(filepath.Join(pub, d), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(pub, false, false)
 	for _, target := range []string{publicState, filepath.Join(publicState, "blobs")} {
 		root := stateDir(t)
 		check(root, true, true)
@@ -278,5 +284,94 @@ func TestModeFlags(t *testing.T) {
 	command(base)
 	if _, err := os.Stat(filepath.Join(dir, "wraps")); err != nil {
 		t.Fatal("omitted flags did not use the private service paths")
+	}
+}
+
+// Exercise the real restart path, with an upload whose file or claims
+// are temporarily offline. No missing directory can mean "zero records".
+func TestIncompleteState(t *testing.T) {
+	lg := log.New(io.Discard, "", 0)
+	for _, open := range []bool{false, true} {
+		root := stateDir(t)
+		start := func() (*Store, error) { return openStore(root, testLimits(), time.Now, lg, open) }
+		s, err := start()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := []byte("synthetic upload")
+		hash := hashOf(body)
+		_, key := newKey()
+		temp := s.path("tmp", "test")
+		if err := os.WriteFile(temp, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Commit(temp, hash, key, int64(len(body))); err != nil {
+			t.Fatal(err)
+		}
+		s.lock.Close()
+		for _, name := range []string{"uploads", "blobs", "wraps", "tmp"} {
+			path, away := s.path(name), filepath.Join(t.TempDir(), name)
+			if err := os.Rename(path, away); err != nil {
+				t.Fatal(err)
+			}
+			if bad, err := start(); err == nil {
+				bad.lock.Close()
+				t.Fatalf("started with missing %s (open=%t)", name, open)
+			}
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatal("replaced the missing directory")
+			}
+			if err := os.Rename(away, path); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s, err = start()
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, err := s.Open(hash)
+		if err != nil || f == nil {
+			t.Fatal("lost a surviving upload or claim")
+		}
+		b, err := io.ReadAll(f)
+		f.Close()
+		s.lock.Close()
+		if err != nil || string(b) != string(body) {
+			t.Fatal("changed live bytes")
+		}
+	}
+}
+
+func TestNestedLegacy(t *testing.T) {
+	lg := log.New(io.Discard, "", 0)
+	for _, top := range []string{"wraps", "uploads", "blobs", "tmp"} {
+		for _, sub := range []string{"child", "child/deeper"} {
+			root := stateDir(t)
+			s, err := openStore(root, testLimits(), time.Now, lg, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s.lock.Close()
+			dir := s.path(top, sub)
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			name := "lock"
+			if sub != "child" {
+				name = "keep"
+			}
+			for _, path := range []string{filepath.Join(dir, name), s.path("tmp", "before")} {
+				if err := os.WriteFile(path, nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if bad, err := openStore(root, testLimits(), time.Now, lg, false); err == nil {
+				bad.lock.Close()
+				t.Fatalf("accepted a nested state under %s", top)
+			}
+			if _, err := os.Stat(s.path("tmp", "before")); err != nil {
+				t.Fatal("swept before checking the entire layout")
+			}
+		}
 	}
 }

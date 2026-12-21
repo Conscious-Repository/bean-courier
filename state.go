@@ -61,68 +61,94 @@ func separateState(dir string) error {
 // disjoint data path guard against a mode change, even after a restart.
 // No sweep starts until the layout has been checked under this lock.
 func statePath(dir string, lock *os.File, open bool) (string, error) {
-	// Close the race with a parent claiming its root after our first check.
+	// A parent may have claimed its root after our initial check.
 	if err := separateState(dir); err != nil {
 		return "", err
 	}
-	inner := filepath.Join(dir, publicState)
 	info, err := lock.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		return "", fmt.Errorf("state lock must be a regular file")
-	}
-	if !open {
-		if _, err := os.Lstat(inner); !os.IsNotExist(err) || info.Size() != 0 {
-			return "", fmt.Errorf("this is not a private state folder")
-		}
-		// A previous private instance created all four directories.
-		// A partial layout could instead be a child that started first.
-		found := 0
-		for _, name := range stateDirs {
-			if _, err := os.Lstat(filepath.Join(dir, name)); !os.IsNotExist(err) {
-				found++
-			}
-		}
-		if found != 0 && found != len(stateDirs) {
-			return "", fmt.Errorf("incomplete private state, check the folder before starting")
-		}
-		return dir, nil
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return "", err
 	}
+	fresh := len(entries) == 1 && info.Size() == 0
+	inner := filepath.Join(dir, publicState)
+	if open {
+		if err := openLayout(dir, inner, entries, lock, fresh); err != nil {
+			return "", err
+		}
+		dir = inner
+	} else if _, err := os.Lstat(inner); !os.IsNotExist(err) || info.Size() != 0 {
+		return "", fmt.Errorf("this is not a private state folder")
+	}
+	// Missing uploads must never look like zero live uploads. Validate
+	// every managed directory before the first sweep can remove anything.
+	for _, d := range stateDirs {
+		path := filepath.Join(dir, d)
+		if fresh {
+			if err := os.Mkdir(path, 0700); err != nil {
+				return "", err
+			}
+		}
+		if fi, e := os.Lstat(path); e != nil || !fi.IsDir() {
+			return "", fmt.Errorf("expected a state directory for %s", d)
+		}
+		if err := checkTree(path, d == "wraps" || d == "uploads"); err != nil {
+			return "", err
+		}
+	}
+	return dir, nil
+}
+
+// Old versions could nest a store below another. Only wraps and uploads
+// have subdirectories, one level deep. Check before cleaning stray names.
+func checkTree(root string, subdirs bool) error {
+	return filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil || path == root {
+			return err
+		}
+		if entry.Name() == "lock" || (entry.IsDir() && (!subdirs || filepath.Dir(path) != root)) {
+			return fmt.Errorf("unexpected directory or lock in state, check for a nested store")
+		}
+		return nil
+	})
+}
+
+func openLayout(dir, inner string, entries []os.DirEntry, lock *os.File, fresh bool) error {
 	const marker = publicState + "\n"
-	if len(entries) == 1 && info.Size() == 0 {
-		if _, err = lock.WriteString(marker); err != nil {
-			return "", err
+	if fresh {
+		if _, err := lock.WriteString(marker); err != nil {
+			return err
 		}
-		if err = lock.Sync(); err != nil {
-			return "", err
+		if err := lock.Sync(); err != nil {
+			return err
 		}
-		if err = os.Mkdir(inner, 0700); err != nil {
-			return "", err
+		if err := os.Mkdir(inner, 0700); err != nil {
+			return err
 		}
 		syncDir(dir)
 	}
 	var b [len(marker)]byte
-	if info, err = lock.Stat(); err != nil || info.Size() != int64(len(marker)) {
-		return "", fmt.Errorf("open mode needs a fresh state folder")
+	if info, err := lock.Stat(); err != nil || info.Size() != int64(len(marker)) {
+		return fmt.Errorf("open mode needs a fresh state folder")
 	}
 	if _, err := lock.ReadAt(b[:], 0); err != nil || string(b[:]) != marker {
-		return "", fmt.Errorf("open mode needs a fresh state folder")
+		return fmt.Errorf("open mode needs a fresh state folder")
 	}
 	for _, e := range entries {
 		if e.Name() != "lock" && e.Name() != publicState {
-			return "", fmt.Errorf("open mode refuses mixed state")
+			return fmt.Errorf("open mode refuses mixed state")
 		}
 	}
 	if fi, err := os.Lstat(inner); err != nil || !fi.IsDir() || fi.Mode().Perm()&0077 != 0 {
-		return "", fmt.Errorf("invalid open state folder")
+		return fmt.Errorf("invalid open state folder")
 	}
 	if _, err := os.Lstat(filepath.Join(inner, "lock")); !os.IsNotExist(err) {
-		return "", fmt.Errorf("another store inside open state")
+		return fmt.Errorf("another store inside open state")
 	}
-	return inner, nil
+	return nil
 }
 
 func openStore(dir string, lim Limits, now func() time.Time, lg *log.Logger, open bool) (s *Store, err error) {
@@ -151,15 +177,6 @@ func openStore(dir string, lim Limits, now func() time.Time, lg *log.Logger, ope
 	dir, err = statePath(dir, lock, open)
 	if err != nil {
 		return nil, err
-	}
-	for _, d := range stateDirs {
-		path := filepath.Join(dir, d)
-		if e := os.Mkdir(path, 0700); e != nil && !os.IsExist(e) {
-			return nil, e
-		}
-		if fi, e := os.Lstat(path); e != nil || !fi.IsDir() {
-			return nil, fmt.Errorf("expected a state directory for %s", d)
-		}
 	}
 	s = &Store{dir: dir, lim: lim, now: now, log: lg, lock: lock}
 	if err = s.Sweep(true); err != nil {

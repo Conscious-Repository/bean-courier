@@ -48,7 +48,8 @@ bean-courier -open -listen 127.0.0.1:8081 -public wss://open.example \
 
 Use mode 0600 for both files and 0700 for state. Open mode takes explicit paths and refuses `-secret-file`.
 Start with an empty or absent state directory. Each mode holds a lock at the root.
-Choose a path without a regular file named `lock` in any parent. A partial private layout stops startup.
+Choose a path without a regular file named `lock` in any parent. A partial layout in either mode stops startup.
+On restart all four data directories must be present. A lock or an unexpected directory below them can indicate a nested service.
 Preserve the existing files and check the selected path and permissions before restarting.
 Open mode marks that lock and keeps its data under `open-v1/`. Keep the entire tree together.
 Never nest states, switch modes on an existing directory, link managed directories or point an older binary here.
@@ -134,7 +135,8 @@ Never publish the reader list or write line.
 > Anyone with a copy and permission can upload again. Deletion cannot recall copies.
 >
 > We hold notices, reader keys, file bytes, hashes, sizes, upload public keys and expiry times.
-> Bean clients seal packages and notices before sending them. The server cannot check whether other senders sealed what they submitted.
+> Bean seals a package. The delivery client seals the notice but can only check the supplied file's header before upload.
+> It cannot verify the whole payload or its recipient. The server cannot check whether a sender sealed the submitted bytes.
 > The service logs counts and errors. [State any additional logging, retention and network providers.]
 > Our TLS endpoint sees addresses, times, public keys, sizes, hashes, transmitted bytes and the write code.
 > It can link peers, reuse the code and forward a reader's AUTH to obtain notices.

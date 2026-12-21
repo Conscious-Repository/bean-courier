@@ -712,7 +712,8 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Use the same relay and store with an explicit open gate. Keep private startup, its addresses and its statement. Deploy neither change here.
    - Separate the processes and state trees. Refuse a new nonempty root or a mode conflict before sweeping. Existing private roots retain their lock file.
    - Check ancestors before creating the folder and again under lock. An interrupted start can leave just a lock above another service.
-   - Stop on partial private layouts and failed cleanup. Only omitted private options inherit service paths. An explicitly empty path stops startup.
+   - Check the full layout before sweeping either mode. A missing directory could otherwise cost every surviving upload.
+   - Refuse old nested stores. A running upload can remove its temporary file. Report other cleanup failures. Only omitted private options inherit service paths. An explicitly empty path stops startup.
    - An operator must choose named readers or all readers at startup. Named readers can be probed. An empty file suspends service to readers.
    - Anyone can submit a signed wrap for a hosted key. Check the exact relay and challenge for reads. Each reader sees only their own inbox.
    - A file hash lets anyone fetch the bytes. Keep the write code separate. Require a fresh sender choice, even with a plain key.

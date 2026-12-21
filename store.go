@@ -297,6 +297,18 @@ func (s *Store) Delete(hash, key string) (mine, any bool, err error) {
 	return true, true, nil
 }
 
+// A live upload can remove its own temp between ReadDir and Info.
+func (s *Store) pruneTemp(e os.DirEntry, start bool, now time.Time) error {
+	fi, err := e.Info()
+	if err == nil && (start || now.Sub(fi.ModTime()) > s.lim.TempAge) {
+		err = os.Remove(s.path("tmp", e.Name()))
+	}
+	if !start && os.IsNotExist(err) {
+		return nil
+	}
+	return err
+}
+
 // Sweep removes what is dead, and each name of another form (R8, B8). It
 // counts what stays. At the start it removes every temporary file.
 func (s *Store) Sweep(start bool) error {
@@ -308,14 +320,8 @@ func (s *Store) Sweep(start bool) error {
 		return err
 	}
 	for _, e := range ents {
-		fi, err := e.Info()
-		if err != nil {
+		if err := s.pruneTemp(e, start, now); err != nil {
 			return err
-		}
-		if start || now.Sub(fi.ModTime()) > s.lim.TempAge {
-			if err := os.Remove(s.path("tmp", e.Name())); err != nil {
-				return err
-			}
 		}
 	}
 	wraps, gone, err := s.prune("wraps", wrapName, now.Unix())
