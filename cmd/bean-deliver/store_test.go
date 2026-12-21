@@ -518,3 +518,99 @@ func TestStoreFileLength(t *testing.T) {
 		t.Fatal("checked an oversized file")
 	}
 }
+
+// A created blob still needs byte-for-byte read-back. Other 2xx codes
+// cannot tell a sender that this particular upload completed.
+func TestStoreCreated(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		wrong  bool
+	}{
+		{"created", 201, false},
+		{"different bytes", 201, true},
+		{"pending", 202, false},
+		{"no descriptor", 204, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			relay, s := newStandIn(t), publicStore(t)
+			p := sender(t, relay)
+			p.roots = rootsOf(relay, s)
+			file, hash := pkgFile(t, 5000)
+			s.hook["PUT"] = func(w http.ResponseWriter, r *http.Request) bool {
+				w.WriteHeader(tc.status)
+				return false // let the stand-in store the actual body
+			}
+			if tc.wrong {
+				s.hook["GET"] = func(w http.ResponseWriter, r *http.Request) bool {
+					w.Write(sealedLike(5000))
+					return true
+				}
+			}
+			wantExit, wantRelay := 1, 0
+			if tc.status == 201 && !tc.wrong {
+				wantExit, wantRelay = 0, 1
+			}
+			rc := p.run([]string{testPass}, "send", "-store", s.s.URL, "peer", file, madeUpShare())
+			if rc != wantExit || relay.logged("UPGRADE") != wantRelay ||
+				s.logged("GET "+hash) != 1 || s.logged("DELETE") != 0 || uploadsOf(p) == "" {
+				t.Fatal("unexpected publish, read-back or recovery state")
+			}
+		})
+	}
+}
+
+func TestStoreDeleteNoContent(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		second, get int
+	}{
+		{"single delete", 0, 404},
+		{"both acknowledged", 200, 404},
+		{"still available", 204, 200},
+		{"second created", 201, 404},
+		{"second pending", 202, 404},
+		{"second refused", 403, 404},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			relay, s := newStandIn(t), publicStore(t)
+			p := sender(t, relay)
+			p.roots = rootsOf(relay, s)
+			first := onRecord(t, p, goodHash, "store="+s.s.URL, time.Now())
+			var second string
+			if tc.second != 0 {
+				second = onRecord(t, p, goodHash, "store="+s.s.URL, time.Now())
+			}
+			before := uploadsOf(p)
+			s.hook["DELETE"] = func(w http.ResponseWriter, r *http.Request) bool {
+				if authKey(r) == first {
+					w.WriteHeader(204)
+				} else {
+					w.WriteHeader(tc.second)
+				}
+				return true
+			}
+			s.hook["GET"] = func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(tc.get); return true }
+			args := []string{"take-back", "-store", s.s.URL, goodHash}
+			mark := p.len()
+			if (tc.second == 0 || tc.second == 200) && tc.get == 404 {
+				p.must([]string{testPass}, args...)
+				if uploadsOf(p) != "" {
+					t.Fatal("keys kept after every delete and fresh 404")
+				}
+			} else {
+				p.refused("Deletion unconfirmed", []string{testPass}, args...)
+				if uploadsOf(p) != before {
+					t.Fatal("lost an upload key")
+				}
+			}
+			out := since(p, mark)
+			if !strings.Contains(out, "the host answered 204\n") || strings.Contains(out, "answered 200 to each") ||
+				s.logged("DELETE "+goodHash+" "+first) != 1 ||
+				(second != "" && s.logged("DELETE "+goodHash+" "+second) != 1) ||
+				s.logged("GET "+goodHash) != 1 {
+				t.Fatal("missing or inaccurate delete evidence")
+			}
+		})
+	}
+}

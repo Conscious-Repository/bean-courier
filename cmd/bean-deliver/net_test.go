@@ -255,3 +255,24 @@ func TestAddressForm(t *testing.T) {
 		t.Fatal("the host file was written")
 	}
 }
+
+// The private path keeps its original response rules.
+func TestPrivateStoreStatus(t *testing.T) {
+	s := newStandIn(t)
+	s.hook["PUT"] = func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(201); return true }
+	s.hook["DELETE"] = func(w http.ResponseWriter, r *http.Request) bool {
+		w.Header().Set("X-Reason", "unexpected reply")
+		w.WriteHeader(204)
+		return true
+	}
+	l := linkTo(s.s, s.roots())
+	key, _ := testKey()
+	b := []byte("private test")
+	h := hashOf(b)
+	if st, err := l.upload(context.Background(), b, h, key, time.Now(), ""); err == nil || st != 201 {
+		t.Fatal("private PUT accepted a public status")
+	}
+	if st, why := l.remove(context.Background(), h, key, time.Now()); st != 204 || why != "unexpected reply" {
+		t.Fatal("private DELETE accepted a public status")
+	}
+}

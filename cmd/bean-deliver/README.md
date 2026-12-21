@@ -209,7 +209,7 @@ awk 'NF == 6 && $6 ~ /^store=https:\/\// {print NR, $1, substr($6, 7)}' "$HOME/.
 
 Check the destination before you act. Never remove the prefix or turn a public upload into a private line.
 
-Only matching public lines get a request. The client drops them after every delete answers 200 and a later fetch answers 404.
+Only matching public lines get a request. The client drops them only after every delete answers 200 or 204 and a later fetch answers 404.
 Other answers keep the keys and report `Deletion unconfirmed`. Even a 404 after a failed delete can be stale.
 Some stores delete all copies on the first request. Later requests may then answer 404 and leave all keys on record.
 Keep those keys if you may need them again. Only the person can decide to remove such a line permanently.
@@ -749,7 +749,9 @@ The reader checks the downloaded bytes against the stated size and SHA-256. Bean
 A named store takes `PUT /upload`, serves an unsigned `GET /<sha256>` and takes `DELETE /<sha256>` at the origin root.
 The upload and delete use the authorization below. The signed `server` tag names only the host, even for a non-default port.
 The [open reference host](../../docs/OPEN-HOST.md#wire-examples) also requires `Bean-Write` on PUT. Omit it from every other request.
-A successful upload answers 200. The client reads back the file by hash and compares every byte before sending the notice.
+A public store can answer 201 for a new blob or 200 for a blob it holds.
+The client reads back the file by hash and compares every byte before sending the notice.
+A public delete can answer 200 or 204. See [BUD-02](https://github.com/hzrd149/blossom/blob/master/buds/02.md) and [BUD-12](https://github.com/hzrd149/blossom/blob/master/buds/12.md).
 It ignores any location in the upload response and follows no redirects. Read-back shows availability then. It cannot prove a right to delete.
 
 **The private host** takes `PUT /<secret>/upload`. A reader fetches `GET /<secret>/<sha256>` without authorization. A delete uses `DELETE /<secret>/<sha256>`.
