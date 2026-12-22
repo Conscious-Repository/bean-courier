@@ -745,3 +745,9 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - Reader AUTH, cards, private delivery and file formats stay unchanged. A relay acknowledgement cannot prove receipt.
    - In a synthetic test the receiving client checked a share and a signed reply. The local card fixture supplied both routes.
    - The trial still needs real participants, live card checks and evidence for each inbox's reader policy.
+
+42. **Use one mode per hostname (2026-12-22).** This clarifies 39.
+   - A trial paused an idle private service, ran a named-reader host on the same hostname and restored private service.
+   - [Keep the hostname](OPEN-HOST.md#choose-the-hostname) for a replacement. Keep separate processes, configuration, credentials and state.
+   - Use different hostnames when both services must run together. The signed `server` tag omits the port and path.
+   - This changes no wire format, client choice or default. The trial with two people remains open.

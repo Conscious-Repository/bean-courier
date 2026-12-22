@@ -1,9 +1,26 @@
 # Run an open reference host
 
 This source build offers two modes. The [private service](../README.md#make-the-secret) stays the default.
-Run a separate process on a different hostname, listener and state folder for open service.
+Run open service in its own process with its own listener, configuration and state folder.
 Opening a host changes who can submit notices and retrieve stored files.
 It gives nobody permission to change a pin, open a sealed package or publish cards here.
+
+## Choose the hostname
+
+If both services must stay available, give them different hostnames.
+The signed `server` tag names the hostname alone. Different ports or paths still share that name.
+
+If open service replaces private service, you can keep the hostname.
+Agree on the interruption first. Old private links will stop working.
+Stop new traffic, drain connections and check for outstanding notices, files and uploads.
+If anything remains or the check fails, resume private service and defer the switch.
+An empty store alone cannot tell you who still uses a link.
+
+Stop private service before routing that hostname to the new process. Keep its state and credentials apart for rollback.
+Start open service with fresh credentials and empty state. Never expose private files through the open store.
+Reject the old paths without logging or redirecting them. Publish the open statement before use.
+To go back, account for outstanding deliveries and stop open service before restoring the private route.
+Keep the two state folders separate even after shutdown.
 
 ## Set up
 
@@ -60,7 +77,7 @@ Expose only the TLS frontend. Forward the exact request target and support WebSo
 Turn off access logs, header and body capture, caching and request retries throughout the path.
 Allow the two upload headers through. Keep the backend private.
 Set connection, rate and bandwidth limits at the edge. The [program limits](../README.md#the-limits) alone cannot prevent overload.
-Keep the existing deployment scripts and secret path for private service.
+The existing deployment scripts and secret path are for private service only.
 
 ## Wire examples
 
