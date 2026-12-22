@@ -244,15 +244,16 @@ func TestB8Sweep(t *testing.T) {
 	sk, pk := newKey()
 	keep := random(10)
 	f.put(sk, keep)
-	x := hashOf(random(1))
+	blobOnly := hashOf([]byte("blob only"))
+	recordOnly := hashOf([]byte("record only"))
 	future := fmt.Sprint(f.clk.unix() + 3600)
 	write := func(p string) {
 		os.MkdirAll(filepath.Dir(filepath.Join(f.dir, p)), 0o700)
 		os.WriteFile(filepath.Join(f.dir, p), []byte("{}"), 0o600)
 	}
 	for _, p := range []string{
-		"blobs/" + x, // a file with no record
-		"uploads/" + hashOf(random(1)) + "/" + future + "-" + pk, // a record with no file
+		"blobs/" + blobOnly,
+		"uploads/" + recordOnly + "/" + future + "-" + pk,
 		"blobs/notahash", "uploads/notahash/x", "uploads/" + hashOf(keep) + "/junk",
 		"wraps/notakey/x", "wraps/" + pk + "/junk", "wraps/notakey/" + future + "-" + pk + ".json",
 		"uploads/notahash2/" + future + "-" + pk, // a folder of another form, with a record of the form "wraps/" + pk + "/" + future + "-xyz.json",
