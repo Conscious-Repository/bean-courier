@@ -368,6 +368,10 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		}
 		if label == "AUTH" && len(m) == 1 {
 			json.Unmarshal(m[0], &challenge)
+			// The delivery key signs no repaired or oversized text.
+			if len(challenge) > maxWords || strings.ContainsRune(challenge, utf8.RuneError) {
+				return nil, false, errNotOfForm
+			}
 		}
 		// Notices without a sign-in would be open to anyone who asks.
 		if l.a.secret == "" && (label == "EVENT" || label == "EOSE") {

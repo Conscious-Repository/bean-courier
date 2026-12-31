@@ -19,7 +19,8 @@ import (
 // built from it (scope 11.1).
 var (
 	hex64      = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	digits     = regexp.MustCompile(`^[0-9]{1,12}$`)
+	hex128     = regexp.MustCompile(`^[0-9a-f]{128}$`)
+	digits     = regexp.MustCompile(`^[1-9][0-9]{0,11}$`)
 	wrapName   = regexp.MustCompile(`^([0-9]{1,12})-([0-9a-f]{64})\.json$`)
 	recordName = regexp.MustCompile(`^([0-9]{1,12})-([0-9a-f]{64})$`)
 )

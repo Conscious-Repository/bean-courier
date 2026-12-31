@@ -4,7 +4,7 @@ You use a `bean-courier` host to exchange sealed `bean` packages and signed repl
 
 See [client setup and assistant rules](../cmd/bean-deliver/README.md).
 A [separate store](../cmd/bean-deliver/README.md#use-a-separate-store) can serve the sealed file. For separate public relays, see [signed inboxes](../cmd/bean-deliver/README.md#use-a-signed-inbox).
-With a current source build, you can also [review requests and block a sender](../cmd/bean-deliver/README.md#review-requests-and-block-a-sender) in each client folder.
+With `bean-deliver` v0.4.0 or later, you can also [review requests and block a sender](../cmd/bean-deliver/README.md#review-requests-and-block-a-sender) in each client folder.
 Each peer chooses the store for that run. Anyone with the origin and digest may fetch the file.
 
 ## Open service

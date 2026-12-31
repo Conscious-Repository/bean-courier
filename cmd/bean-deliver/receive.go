@@ -86,7 +86,7 @@ func (e *env) readInbox(inbox, store address, out string) error {
 	}
 	defer unlock()
 	// Before the prompt, and before the relay is dialed.
-	wrapLines, err := e.readLines(seenWraps, "Nothing was fetched")
+	wrapLines, err := e.readLines(seenWraps, "Nothing was "+e.verb)
 	if err != nil {
 		return err
 	}

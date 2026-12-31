@@ -758,3 +758,11 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The request shows the relay the reader's key a moment before AUTH shows the same key.
    - An answer without a challenge ends the run. Anyone could ask such an inbox for the same notices.
    - The private host and the sender's disposable AUTH do not change.
+
+44. **Fix what the audit before v0.4.0 found (2026-12-31).** Three reviewers read the code and attacked local builds of it. None found a leak, a bypass of a pin or a block, or a downgrade.
+   - An empty `-dir` meant the person's own folder. Now it is refused, as in bean and bean-packs.
+   - `take-back` gave the client's own words as words of a public store. Now only a private host's words are what "it said".
+   - The next step after `card find -out` left out `-dir` and printed any path. Now it names the folder, and prints only a path that is safe to copy.
+   - The host took a wrap that no client reads: a signature in upper case, an expiration with a leading zero, or a time before 1970. A stranger could make each `receive` exit 1 for a week. The host now refuses the three forms.
+   - The reader signs no challenge that is over 1 KiB or that did not come whole.
+   - Left for later: repeated flags that take the last value, a FIFO as a contact file, and a wrap of another tool on an outside relay. That last one makes `receive` exit 1, and stops no good package.

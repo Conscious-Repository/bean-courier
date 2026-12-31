@@ -100,8 +100,8 @@ func (c *conn) handle(msg string) {
 func (h *Host) takeWrap(e *nostr.Event) (bool, string) {
 	now := h.now().Unix()
 	skew := int64(h.lim.Skew.Seconds())
-	if !hex64.MatchString(e.ID) || !hex64.MatchString(e.PubKey) {
-		return false, "invalid: an id and a key are 64 hex digits in lower case"
+	if !hex64.MatchString(e.ID) || !hex64.MatchString(e.PubKey) || !hex128.MatchString(e.Sig) {
+		return false, "invalid: an id and a key are 64 hex digits, and a signature 128, in lower case"
 	}
 	if e.Kind != nostr.KindGiftWrap {
 		return false, "blocked: this relay takes kind 1059 only"
@@ -113,8 +113,8 @@ func (h *Host) takeWrap(e *nostr.Event) (bool, string) {
 	if exp <= now || exp > now+int64((h.lim.Keep+h.lim.Round).Seconds())+skew {
 		return false, "invalid: the expiration is past or too far ahead"
 	}
-	if int64(e.CreatedAt) > now+skew {
-		return false, "invalid: the time of the wrap is ahead of the clock of the host, check the clock of your machine"
+	if e.CreatedAt < 0 || int64(e.CreatedAt) > now+skew {
+		return false, "invalid: the time of the wrap is before 1970 or ahead of the clock of the host, check the clock of your machine"
 	}
 	if !e.CheckID() {
 		return false, "invalid: the id is not the hash of the event"
@@ -141,7 +141,7 @@ func wrapTags(tags nostr.Tags) (p string, exp int64, ok bool) {
 			return "", 0, false
 		case t[0] == "p" && p == "" && hex64.MatchString(t[1]):
 			p = t[1]
-		case t[0] == "expiration" && exp == 0 && digits.MatchString(t[1]) && atoi(t[1]) > 0:
+		case t[0] == "expiration" && exp == 0 && digits.MatchString(t[1]):
 			exp = atoi(t[1])
 		default:
 			return "", 0, false
