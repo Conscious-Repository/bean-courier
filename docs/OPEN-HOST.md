@@ -1,6 +1,6 @@
 # Run an open reference host
 
-This source build offers two modes. The [private service](../README.md#make-the-secret) stays the default.
+The host offers two modes. The [private service](../README.md#make-the-secret) stays the default.
 Run open service in its own process with its own listener, configuration and state folder.
 Opening a host changes who can submit notices and retrieve stored files.
 It gives nobody permission to change a pin, open a sealed package or publish cards here.

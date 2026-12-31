@@ -8,7 +8,7 @@ This repository holds two programs for the delivery of [bean](https://github.com
 The host defaults to **private mode**. The existing service and deployment instructions use that mode.
 A [separate open instance](docs/OPEN-HOST.md) can accept signed notices for hosted readers and serve files to anyone with the hash.
 Only the intended reader can request those notices after AUTH. Uploads need a [separate write grant](cmd/bean-deliver/README.md#write-to-an-open-host).
-The open host needs a source build and its [own public statement](docs/OPEN-HOST.md#public-statement-for-an-open-host).
+The open host needs its [own public statement](docs/OPEN-HOST.md#public-statement-for-an-open-host).
 
 In private mode one secret path segment protects both parts.
 
