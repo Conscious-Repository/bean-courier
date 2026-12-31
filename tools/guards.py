@@ -1197,7 +1197,7 @@ GUARDS += [
     ('O a full mailbox', 'TestOpenMailboxFull',
      [('store.go', ' || s.full(p) {', ' {')]),
     ('O an expired notice leaves its place', 'TestOpenMailboxRace',
-     [('open.go', 'if dated(wrapName, e.Name()) > now {', 'if true {')]),
+     [('open.go', 'if dated(wrapName, e.Name()) > now {', 'if dated(wrapName, e.Name()) > now-1000000 {')]),
     ('C inbox: only a public reader minds', 'TestEarlyNoticeElsewhere',
      [('cmd/bean-deliver/net.go', 'r.waitOK(auth.ID, l.a.secret == "")', 'r.waitOK(auth.ID, true)')]),
     ('C inbox: no probe after the challenge', 'TestRouteProbeOrder',
