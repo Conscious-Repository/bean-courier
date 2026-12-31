@@ -147,7 +147,7 @@ The client can create its usual lock file.
 
 - It checks the wrap, recipient, expiry, signed seal, matching author and notice. It skips seen wraps, pins and blocks.
 - Each row gives the sender's full delivery public key and a count of distinct wraps in that answer. Rows sort by key.
-- A sender can wrap one notice many times. A relay can omit or replay notices. At 1000 notices, more can wait.
+- A sender can wrap one notice many times. A relay can omit or replay notices. When more notices can wait, it says so.
 - A key proves no person's identity. For a contact, check the full key, identity words and address words independently with the person.
 - A request gives no permission to pin, fetch or reply. Follow the [contact steps](#one-time-setup-both-peers) separately.
 
