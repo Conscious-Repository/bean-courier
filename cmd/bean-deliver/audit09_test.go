@@ -93,7 +93,7 @@ func TestRouteProbeOrder(t *testing.T) {
 			time.Sleep(100 * time.Millisecond)
 			ok := []any{"OK", ev.ID, true, ""}
 			if early {
-				return [][]any{{"EVENT", probe, map[string]any{}}, ok}
+				return [][]any{{"EVENT", "any", map[string]any{}}, ok}
 			}
 			return [][]any{ok}
 		}
@@ -125,5 +125,20 @@ func TestTakeBackNoDial(t *testing.T) {
 	p.refused("nothing answered", []string{testPass}, "take-back", goodHash)
 	if strings.Contains(since(p, mark), "it said") {
 		t.Fatal("gave the client's words as words of the host")
+	}
+}
+
+// Only a reader at a public inbox minds a notice before the answer. A
+// private host is never called a public inbox.
+func TestEarlyNoticeElsewhere(t *testing.T) {
+	s := newStandIn(t)
+	p := sender(t, s)
+	s.authReply = func(ev nostr.Event) [][]any {
+		return [][]any{{"EVENT", probe, map[string]any{}}, {"OK", ev.ID, true, ""}}
+	}
+	mark := p.len()
+	p.must([]string{testPass}, "receive", "-out", t.TempDir())
+	if strings.Contains(since(p, mark), "public inbox") {
+		t.Fatal("a private host was called a public inbox")
 	}
 }

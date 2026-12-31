@@ -234,7 +234,8 @@ var errNotOfForm = errors.New("the relay sent a message that is not of its form"
 
 // waitOK reads until the OK for id, and gives its flag and words. A
 // challenge while waiting for the answer never triggers another signature.
-func (r *relay) waitOK(id string) (bool, string, error) {
+// A reader at a public inbox takes no notice before the sign-in counts.
+func (r *relay) waitOK(id string, reader bool) (bool, string, error) {
 	for {
 		label, m, err := r.next()
 		if err != nil {
@@ -244,8 +245,7 @@ func (r *relay) waitOK(id string) (bool, string, error) {
 		var why *string
 		var ok *bool
 		if label != "OK" || len(m) != 3 || json.Unmarshal(m[0], &got) != nil || got != id {
-			// A notice for the probe came before the sign-in counted.
-			if label == "EVENT" && len(m) > 0 && string(m[0]) == `"`+probe+`"` {
+			if reader && label == "EVENT" {
 				return false, "", errOpenInbox
 			}
 			continue
@@ -334,7 +334,7 @@ func (l *link) publish(ctx context.Context, w nostr.Event, disposable bool, now 
 	if err := r.send("EVENT", w); err != nil {
 		return errUnknown{err.Error()}
 	}
-	ok, why, err := r.waitOK(w.ID)
+	ok, why, err := r.waitOK(w.ID, false)
 	if err != nil {
 		return errUnknown{err.Error()}
 	}
@@ -403,7 +403,7 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 	if err := r.send("AUTH", auth); err != nil {
 		return nil, false, err
 	}
-	ok, why, err := r.waitOK(auth.ID)
+	ok, why, err := r.waitOK(auth.ID, l.a.secret == "")
 	if err != nil {
 		return nil, false, err
 	}

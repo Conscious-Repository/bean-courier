@@ -40,6 +40,7 @@ type Store struct {
 	now  func() time.Time
 	log  *log.Logger
 	lock *os.File // held while the program runs
+	each int      // the most wraps of one key, or 0 for no such cap
 
 	mu      sync.RWMutex
 	wraps   int   // wrap files
@@ -120,9 +121,9 @@ func (s *Store) AddWrap(p, id string, exp int64, raw []byte) (bool, string) {
 	if _, err := os.Stat(name); err == nil {
 		return true, "duplicate: the host holds this wrap"
 	}
-	if s.wraps >= s.lim.Wraps {
+	if s.wraps >= s.lim.Wraps || s.full(p) {
 		s.log.Printf("cap: wraps, %d held", s.wraps)
-		return false, "blocked: the host is full, try again later"
+		return false, "blocked: the host or that mailbox is full, try again later"
 	}
 	if err := s.put(name, raw); err != nil {
 		return false, "error: the host could not store the wrap"

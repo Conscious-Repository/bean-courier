@@ -773,3 +773,4 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A stranger can still fill one mailbox, all 10,000 notices or all 64 sockets. That delays delivery. It reads and changes nothing. The way out is another inbox on a new card.
    - A request with a limit of 0 reads no file.
    - The lap also found three faults in 43 and 44. The probe could go out after the challenge. A notice before the sign-in was passed over. A failed dial to a private host was given as its words. All three are fixed.
+   - A third lap broke the first form of the cap: senders at one moment passed it together. The count now runs under the lock of the store, and skips what has expired.
