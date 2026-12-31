@@ -774,3 +774,5 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A request with a limit of 0 reads no file.
    - The lap also found three faults in 43 and 44. The probe could go out after the challenge. A notice before the sign-in was passed over. A failed dial to a private host was given as its words. All three are fixed.
    - A third lap broke the first form of the cap: senders at one moment passed it together. The count now runs under the lock of the store, and skips what has expired.
+
+46. **The help says the order of flags (2026-12-31).** An audit before bean 0.9.0 found one wrong line in `bean-deliver help`. It said to put `-store` first, and the program then refused the command with exit 2. Nothing was sent. The help now gives the order for `send` and `receive`, and says that a card may state an inbox. No tag is needed for this alone.
