@@ -765,4 +765,4 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - The next step after `card find -out` left out `-dir` and printed any path. Now it names the folder, and prints only a path that is safe to copy.
    - The host took a wrap that no client reads: a signature in upper case, an expiration with a leading zero, or a time before 1970. A stranger could make each `receive` exit 1 for a week. The host now refuses the three forms.
    - The reader signs no challenge that is over 1 KiB or that did not come whole.
-   - Left for later: repeated flags that take the last value, a FIFO as a contact file, and a wrap of another tool on an outside relay. That last one makes `receive` exit 1, and stops no good package.
+   - Left for later: repeated flags that take the last value, and a FIFO as a contact file. Another tool's wrap on an outside relay makes `receive` exit 1. It stops no good package.
