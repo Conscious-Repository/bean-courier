@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,6 +47,7 @@ type standIn struct {
 	secret string // the segment that opens the gate: a test may set a new one
 
 	challenge []any                     // first frame, nil for the usual challenge, empty for none
+	reqs      atomic.Int32              // each REQ, before or after AUTH
 	late      string                    // what a REQ before AUTH gets: "AUTH", or the label of an answer without one
 	binaryAck bool                      // send the AUTH result as a binary frame
 	authReply func(nostr.Event) [][]any // replies on this socket, nil result closes it
@@ -268,6 +270,7 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 			}
 			put(append([]any{"OK", ev.ID}, ok...)...)
 		case "REQ":
+			si.reqs.Add(1)
 			json.Unmarshal(m[1], &sub)
 			if si.secret == "" && !authed {
 				si.note("ASK " + sub)

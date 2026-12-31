@@ -61,6 +61,22 @@ func openHost(public, state, writeFile, readersFile string, all bool, lim Limits
 	return newHost(public, "", state, lim, now, lg, p)
 }
 
+// closed says why an open host takes no wrap for a key. A mailbox holds at
+// most one answer, so a stranger who fills it hides nothing: the next
+// sender hears that it is full.
+func (h *Host) closed(key string) string {
+	if !h.open.hosts(key) {
+		return "blocked: this relay does not host that reader"
+	}
+	if h.open == nil {
+		return ""
+	}
+	if ents, _ := readDir(h.store.path("wraps", key)); len(ents) >= h.lim.Answer {
+		return "blocked: that mailbox is full, try again later"
+	}
+	return ""
+}
+
 func (p *openPolicy) hosts(key string) bool { return p == nil || p.all || p.readers[key] }
 
 // An open AUTH signs the literal root origin and the challenge of this

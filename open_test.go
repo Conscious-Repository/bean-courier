@@ -269,3 +269,29 @@ func TestOpenRestart(t *testing.T) {
 		t.Fatal("rotated grant refused")
 	}
 }
+
+// A stranger who fills a mailbox hides nothing: the next sender is told.
+// Another mailbox still takes notices.
+func TestOpenMailboxFull(t *testing.T) {
+	f := openFixture(t)
+	sk, key := newKey()
+	_, peer := newKey()
+	c, now := f.dial(), f.clk.unix()
+	for i := 0; i < f.h.lim.Answer; i++ {
+		if ok, why := c.publish(wrap(t, key, now+600, now+int64(i%300))); !ok {
+			t.Fatalf("notice %d: %s", i, why)
+		}
+	}
+	if ok, why := c.publish(wrap(t, key, now+600, now)); ok || !strings.Contains(why, "mailbox is full") {
+		t.Fatalf("a full mailbox: %v %s", ok, why)
+	}
+	if ok, why := c.publish(wrap(t, peer, now+600, now)); !ok {
+		t.Fatalf("another mailbox: %s", why)
+	}
+	if ok, why := c.authAs(sk, openURL); !ok {
+		t.Fatal(why)
+	}
+	if ms := c.ask("all", filterFor(key)); events(ms) != f.h.lim.Answer {
+		t.Fatalf("%d notices", events(ms))
+	}
+}

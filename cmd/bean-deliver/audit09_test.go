@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nbd-wtf/go-nostr"
 )
 
 // An empty -dir, as from a shell variable that is not set, never means the
@@ -77,5 +79,51 @@ func TestReaderChallengeForm(t *testing.T) {
 		if box.logged("AUTH ") != 0 {
 			t.Fatal("signed a challenge that is not of its form")
 		}
+	}
+}
+
+// The probe never follows a challenge, and a notice that comes before the
+// sign-in counts is a refusal, also after a challenge.
+func TestRouteProbeOrder(t *testing.T) {
+	quick := standard
+	quick.ask, quick.relay = 20*time.Millisecond, 5*time.Second
+	for _, early := range []bool{false, true} {
+		box := publicInbox(t)
+		box.authReply = func(ev nostr.Event) [][]any {
+			time.Sleep(100 * time.Millisecond)
+			ok := []any{"OK", ev.ID, true, ""}
+			if early {
+				return [][]any{{"EVENT", probe, map[string]any{}}, ok}
+			}
+			return [][]any{ok}
+		}
+		p := newPerson(t)
+		p.roots, p.wait = rootsOf(box), &quick
+		p.must([]string{testPass, testPass}, "init")
+		args := []string{"receive", "-inbox", inboxURL(box), "-out", t.TempDir()}
+		if early {
+			p.refused("without asking the reader to sign in", []string{testPass}, args...)
+			continue
+		}
+		p.must([]string{testPass}, args...)
+		box.mu.Lock()
+		last := string(box.req)
+		box.mu.Unlock()
+		if box.reqs.Load() != 1 || strings.Contains(last, `"probe"`) {
+			t.Fatal("a probe went out after the challenge")
+		}
+	}
+}
+
+// A host that nothing answers for said nothing.
+func TestTakeBackNoDial(t *testing.T) {
+	s := newStandIn(t)
+	p := sender(t, s)
+	onRecord(t, p, goodHash, s.s.URL, time.Now())
+	s.s.Close()
+	mark := p.len()
+	p.refused("nothing answered", []string{testPass}, "take-back", goodHash)
+	if strings.Contains(since(p, mark), "it said") {
+		t.Fatal("gave the client's words as words of the host")
 	}
 }

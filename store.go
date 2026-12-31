@@ -143,7 +143,7 @@ func (s *Store) Wraps(p string, since, until int64, limit int) ([]stored, error)
 	}
 	var got []stored
 	for _, e := range ents {
-		if dated(wrapName, e.Name()) <= now {
+		if dated(wrapName, e.Name()) <= now || limit == 0 {
 			continue
 		}
 		path := s.path("wraps", p, e.Name())

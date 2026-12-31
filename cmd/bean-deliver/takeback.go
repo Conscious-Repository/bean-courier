@@ -313,7 +313,7 @@ func cmdTakeBack(e *env, args []string) error {
 		if !l.deleteOK(st) {
 			deleted = false
 			// Only a private host's own words are words that it said.
-			if !public && st != 0 {
+			if !public && st > 0 {
 				why = said(why)
 			}
 			a += " (" + why + ")"

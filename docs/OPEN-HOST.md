@@ -160,6 +160,6 @@ Never publish the reader list or write line.
 > It can link peers, reuse the code and forward a reader's AUTH to obtain notices.
 >
 > Our limits are [publish the actual limits and any edge controls].
-> We offer no listing, mirror or live subscription. A busy mailbox can hide older notices beyond the answer limit.
+> We offer no listing, mirror or live subscription. A mailbox holds one full answer. Anyone can fill it, and it then refuses more until some expire.
 > Open callers can exhaust connections, traffic or notice capacity. Writers can fill the store.
 > A local block stops fetches by that client. It cannot stop traffic to the host.

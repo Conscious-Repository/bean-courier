@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -227,6 +228,8 @@ func (r *relay) readFrame(textOnly bool) (string, []json.RawMessage, error) {
 // probe names the one request that may go out before AUTH.
 const probe = "probe"
 
+var errOpenInbox = errors.New("the public inbox answered without asking the reader to sign in. Choose another inbox")
+
 var errNotOfForm = errors.New("the relay sent a message that is not of its form")
 
 // waitOK reads until the OK for id, and gives its flag and words. A
@@ -241,6 +244,10 @@ func (r *relay) waitOK(id string) (bool, string, error) {
 		var why *string
 		var ok *bool
 		if label != "OK" || len(m) != 3 || json.Unmarshal(m[0], &got) != nil || got != id {
+			// A notice for the probe came before the sign-in counted.
+			if label == "EVENT" && len(m) > 0 && string(m[0]) == `"`+probe+`"` {
+				return false, "", errOpenInbox
+			}
 			continue
 		}
 		// JSON null must not count as a refusal or an empty reason.
@@ -352,11 +359,17 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		return nil, false, err
 	}
 	defer r.close()
+	var gate sync.Mutex
+	asked := false // by the relay: after its challenge no probe goes out
 	if l.a.secret == "" {
 		// Some public relays challenge only after a request. Ask for one
 		// notice when the relay stays silent. Its answer is never used.
 		ask := time.AfterFunc(l.t.ask, func() {
-			r.send("REQ", probe, map[string]any{"kinds": []int{nostr.KindGiftWrap}, "#p": []string{pk}, "limit": 1})
+			gate.Lock()
+			defer gate.Unlock()
+			if !asked {
+				r.send("REQ", probe, map[string]any{"kinds": []int{nostr.KindGiftWrap}, "#p": []string{pk}, "limit": 1})
+			}
 		})
 		defer ask.Stop()
 	}
@@ -375,9 +388,12 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		}
 		// Notices without a sign-in would be open to anyone who asks.
 		if l.a.secret == "" && (label == "EVENT" || label == "EOSE") {
-			return nil, false, errors.New("the public inbox answered without asking the reader to sign in. Choose another inbox")
+			return nil, false, errOpenInbox
 		}
 	}
+	gate.Lock()
+	asked = true
+	gate.Unlock()
 	url := l.a.relay()
 	auth := nostr.Event{Kind: nostr.KindClientAuthentication, CreatedAt: nostr.Timestamp(now.Unix()),
 		Tags: nostr.Tags{{"relay", url}, {"challenge", challenge}}}

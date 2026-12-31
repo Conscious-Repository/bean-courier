@@ -126,8 +126,8 @@ func (h *Host) takeWrap(e *nostr.Event) (bool, string) {
 	if err != nil {
 		return false, "invalid: the event could not be written"
 	}
-	if !h.open.hosts(p) {
-		return false, "blocked: this relay does not host that reader"
+	if why := h.closed(p); why != "" {
+		return false, why
 	}
 	return h.store.AddWrap(p, e.ID, exp, raw)
 }
