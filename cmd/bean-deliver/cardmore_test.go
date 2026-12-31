@@ -71,7 +71,7 @@ func TestCardAuth(t *testing.T) {
 }
 
 // TestCardRelayFails: a CLOSED is no empty answer, 1001 events fail, a
-// message past 64 KiB ends the talk, and a relay that is silent is cut
+// message past 1 MiB ends the talk, and a relay that is silent is cut
 // at its time.
 func TestCardRelayFails(t *testing.T) {
 	sc := newStandCards(t)
@@ -100,7 +100,7 @@ func TestCardRelayFails(t *testing.T) {
 	}
 	sc.raw = nil
 	sc.big = true
-	bob.refused("the relay sent a message past 64 KiB", nil, "card", "find")
+	bob.refused("the relay sent a message past 1 MiB", nil, "card", "find")
 	sc.big = false
 	sc.silent = true
 	bob.wait = &timeouts{dial: time.Second, relay: 300 * time.Millisecond, idle: time.Second, blob: time.Second}

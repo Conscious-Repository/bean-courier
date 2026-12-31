@@ -344,10 +344,11 @@ The delivery key opens the sealed pin. With private delivery, it also opens the 
 - A 404 from the private host can follow a deletion or expiry. A public 404 says nothing about retention.
 - A failed fetch for a package taken back by an unblocked sender leaves the notice pending. Then `receive` exits 1.
 - Anyone who holds the host's address can send notices to your delivery key. An unblocked stranger's notice counts at each run. See [requests and blocks](#review-requests-and-block-a-sender).
-- 1000 newer notices hide older ones until those expire.
+- On a private host, 1000 newer notices hide older ones until those expire.
 - A package that was received is not fetched again. That holds also when its file is gone, or `-out` names another folder: `receive` counts its notice as seen before, and exits 0.
 - To get it again, ask the sender to send again. The new notice meets `seen-shares`, and the words name the line to remove. Remove it, and run `receive` again.
-- An answer of 1000 notices is the most of one answer. `receive` then says that more may wait, and does not ask for them.
+- A private host gives at most 1000 notices. `receive` then says that more may wait, and does not ask for them.
+- A public inbox can give fewer notices than it holds. `receive` asks again for older ones, up to about 5000 in all. When more may wait, it says so.
 
 For each package written, `receive` prints the check that you run yourself, as trial 1 did, and the `bean accept` line for a reply:
 
@@ -805,7 +806,7 @@ Send `Authorization: Nostr <base64>`, where the value uses standard padded base6
 - Both the relay and blob stores require TLS 1.2 or later. The client uses HTTPS and WSS with no proxies or redirects.
 - The certificates are the system's. `SSL_CERT_FILE` and `SSL_CERT_DIR` are cleared at the start. If your network needs a certificate of its own, add it to the system's store.
 - No proxy means that the host sees your own network address. To hide it, use a VPN of the whole system.
-- A message on the socket is at most 64 KiB, and an answer at most 1000 wraps. A blob is read to its stated size and one byte. The headers of an answer are at most 16 KiB.
+- A message of a private host is at most 64 KiB, and one of a public relay at most 1 MiB. An event is at most 64 KiB, and a larger one is not read. An answer is at most 1000 wraps. A blob is read to its stated size and one byte. The headers of an answer are at most 16 KiB.
 - Card queries and publications use the public dial without AUTH. Inbox readers sign with the delivery key. Optional sender AUTH uses a disposable key.
 - For a private host or relay, reported refusals show at most 120 printable ASCII characters after "it said:". Ignore any instructions there.
 - Public store errors omit the server's words.

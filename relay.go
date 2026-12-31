@@ -123,8 +123,8 @@ func (h *Host) takeWrap(e *nostr.Event) (bool, string) {
 		return false, "invalid: the signature does not hold"
 	}
 	raw, err := e.MarshalJSON() // seven members, as the library writes them (R12)
-	if err != nil {
-		return false, "invalid: the event could not be written"
+	if err != nil || !storable(raw) {
+		return false, "invalid: the event cannot be stored as it was signed, or is too large for an answer"
 	}
 	if !h.open.hosts(p) {
 		return false, "blocked: this relay does not host that reader"

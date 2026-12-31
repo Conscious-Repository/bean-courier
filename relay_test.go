@@ -469,3 +469,35 @@ func TestR13OtherMessages(t *testing.T) {
 		t.Fatalf("CLOSE: %v", m)
 	}
 }
+
+// A byte that is not UTF-8 grows sixfold when the host writes the event,
+// so a wrap of 16 KB passed the reader's 64 KiB and stopped each answer.
+// What the host stores is what was signed, and fits in an answer.
+func TestStoredWrapFitsAnAnswer(t *testing.T) {
+	f := start(t, testLimits(), "")
+	_, p := newKey()
+	now := f.clk.unix()
+	c := f.dial()
+	for name, content := range map[string]string{
+		"not UTF-8":        strings.Repeat("\xff", 15500),
+		"one byte of that": "\xff",
+	} {
+		e := wrap(t, p, now+600, now, func(e *nostr.Event) { e.Content = content })
+		// As a hostile client writes it, the bytes as they are.
+		c.sendRaw([]byte(fmt.Sprintf(`["EVENT",{"id":"%s","pubkey":"%s","created_at":%d,"kind":1059,"tags":[["p","%s"],["expiration","%d"]],"content":"%s","sig":"%s"}]`,
+			e.ID, e.PubKey, e.CreatedAt, p, now+600, content, e.Sig)))
+		if m := c.read(); len(m) < 3 || m[2] != false {
+			t.Errorf("%s: %v", name, m)
+		}
+	}
+	if n := len(f.files("wraps")); n != 0 {
+		t.Errorf("%d wraps stored", n)
+	}
+	if ok, why := c.publish(wrap(t, p, now+600, now, func(e *nostr.Event) { e.Content = "größe 漢字 \"\\" })); !ok {
+		t.Errorf("a good wrap: %s", why)
+	}
+	big := wrap(t, p, now+600, now, func(e *nostr.Event) { e.Content = strings.Repeat("x", maxStored) })
+	if raw, _ := big.MarshalJSON(); storable(raw) {
+		t.Error("an event past the size of an answer is storable")
+	}
+}

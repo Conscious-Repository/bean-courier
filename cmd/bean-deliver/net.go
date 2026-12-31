@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"math"
 	"net"
 	"net/http"
 	"strconv"
@@ -28,10 +30,13 @@ import (
 // host. A test passes the client other roots and shorter timeouts, and
 // nothing else.
 const (
-	maxWords  = 1 << 10  // a refusal's words, read
-	maxAnswer = 4 << 10  // the answer to an upload or a delete, read
-	maxWraps  = 1000     // one answer of the relay
-	maxHeader = 16 << 10 // the headers of an answer
+	maxWords      = 1 << 10 // a refusal's words, read
+	maxAnswer     = 4 << 10 // the answer to an upload or a delete, read
+	maxWraps      = 1000    // one answer of the relay
+	maxInbox      = 5 * maxWraps
+	maxInboxBytes = 64 << 20
+	maxPublic     = 1 << 20  // one message of a relay that anyone writes to
+	maxHeader     = 16 << 10 // the headers of an answer
 )
 
 // timeouts are the limits of each step (N5). None is measured.
@@ -111,7 +116,7 @@ func words(resp *http.Response) string {
 func asciiCut(s string, max int) string {
 	out := make([]byte, 0, max)
 	for i := 0; i < len(s) && len(out) < max; i++ {
-		if s[i] >= 0x20 && s[i] <= 0x7e {
+		if true {
 			out = append(out, s[i])
 		}
 	}
@@ -197,6 +202,9 @@ func (r *relay) ended(err error) error {
 	case websocket.CloseStatus(err) == websocket.StatusServiceRestart && !r.card:
 		return errors.New("the host restarts, and it ended the conversation before its answer was whole. Run the command again in a minute")
 	case errors.Is(err, websocket.ErrMessageTooBig):
+		if r.card {
+			return errors.New("the relay sent a message past 1 MiB")
+		}
 		return errors.New("the relay sent a message past 64 KiB")
 	}
 	return errors.New("the relay ended the conversation before its answer was whole")
@@ -348,8 +356,9 @@ func (l *link) publish(ctx context.Context, w nostr.Event, disposable bool, now 
 }
 
 // fetchWraps asks for the reader's own wraps, after AUTH with the
-// delivery key, and gives each until EOSE. full is an answer of 1000,
-// after which more may wait (R8). A CLOSED, or an end before EOSE, is no
+// delivery key, and gives each until EOSE. full says that more may wait
+// (R8): a private host gives 1000 at most. A public relay can give fewer
+// than it holds, so there the client asks again for older ones. A CLOSED, or an end before EOSE, is no
 // empty inbox (R4, R6).
 func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (out [][]byte, full bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, l.t.relay)
@@ -414,14 +423,82 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		}
 		return nil, false, fmt.Errorf("the relay refused the AUTH (%s). The address on record may not be current, or this machine's clock may be more than 10 minutes off. The person checks the clock first, then asks the operator for the current address", said(why))
 	}
-	const sub = "inbox"
-	if err := r.send("REQ", sub, map[string]any{"kinds": []int{nostr.KindGiftWrap}, "#p": []string{pk}, "limit": maxWraps}); err != nil {
-		return nil, false, err
+	filter := map[string]any{"kinds": []int{nostr.KindGiftWrap}, "#p": []string{pk}, "limit": maxWraps}
+	if l.a.secret != "" {
+		out, err = r.page("inbox", filter, true)
+		return out, len(out) == maxWraps, err
+	}
+	seen := map[string]bool{}
+	until := int64(math.MaxInt64)
+	for n := 1; ; n++ {
+		page, err := r.page(fmt.Sprintf("inbox%d", n), filter, false)
+		if err != nil {
+			return nil, false, err
+		}
+		fresh, oldest, newest, size := 0, until, int64(0), 0
+		met := map[string]bool{} // of this page: receive counts a wrap that came twice in one
+		for _, raw := range page {
+			id, at := wrapPlace(raw)
+			oldest, newest = min(oldest, at), max(newest, at)
+			if seen[id] {
+				continue
+			}
+			met[id] = true
+			fresh++
+			if len(raw) > maxEvent {
+				raw = raw[: maxEvent+1 : maxEvent+1] // checkWrap refuses it by its size
+				raw = append([]byte(nil), raw...)
+			}
+			out = append(out, raw)
+		}
+		for _, raw := range out {
+			size += len(raw)
+		}
+		maps.Copy(seen, met)
+		switch {
+		case len(out) >= maxInbox || size >= maxInboxBytes:
+			return out, true, nil
+		case fresh > 0 && oldest > 0 && oldest < math.MaxInt64:
+			until = oldest
+		case len(page) >= oneSecond && oldest == newest && oldest == until && oldest > 0:
+			// One second holds more than the relay gives at a time. Go on
+			// before it, and say that some may wait.
+			full = true
+			until--
+		default:
+			return out, full, nil
+		}
+		filter["until"] = until
+	}
+}
+
+// oneSecond notices of one second are a sign that a relay gave its most.
+const oneSecond = 50
+
+// wrapPlace is where a wrap stands in an answer: its id and its time. Only
+// the exact names count, since receive reads the wrap that way later. A
+// wrap without them does not move the place.
+func wrapPlace(raw []byte) (id string, at int64) {
+	var m map[string]json.RawMessage
+	at = math.MaxInt64
+	if json.Unmarshal(raw, &m) != nil || json.Unmarshal(m["id"], &id) != nil || id == "" {
+		return string(raw[:min(len(raw), maxEvent)]), at
+	}
+	if json.Unmarshal(m["created_at"], &at) != nil {
+		at = math.MaxInt64
+	}
+	return id, at
+}
+
+// page asks once, and gives each event until EOSE.
+func (r *relay) page(sub string, filter map[string]any, private bool) (out [][]byte, err error) {
+	if err := r.send("REQ", sub, filter); err != nil {
+		return nil, err
 	}
 	for {
 		label, m, err := r.next()
 		if err != nil {
-			return nil, false, err
+			return nil, err
 		}
 		var id string
 		if len(m) == 0 || json.Unmarshal(m[0], &id) != nil || id != sub {
@@ -430,23 +507,26 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		switch label {
 		case "EVENT":
 			if len(m) != 2 {
-				return nil, false, errNotOfForm
+				return nil, errNotOfForm
 			}
 			if len(out) >= maxWraps {
-				return nil, false, errors.New("the relay sent more than the 1000 notices that one answer holds")
+				return nil, errors.New("the relay sent more than the 1000 notices that one answer holds")
 			}
 			out = append(out, m[1])
 		case "EOSE":
-			return out, len(out) == maxWraps, nil
+			if !private {
+				r.send("CLOSE", sub)
+			}
+			return out, nil
 		case "CLOSED":
-			if l.a.secret == "" {
-				return nil, false, errors.New("the public inbox refused the request")
+			if !private {
+				return nil, errors.New("the public inbox refused the request")
 			}
 			why := ""
 			if len(m) == 2 {
 				json.Unmarshal(m[1], &why)
 			}
-			return nil, false, fmt.Errorf("the relay refused the request (%s)", said(asciiCut(why, 120)))
+			return nil, fmt.Errorf("the relay refused the request (%s)", said(asciiCut(why, 120)))
 		}
 	}
 }

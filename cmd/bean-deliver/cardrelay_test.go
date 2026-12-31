@@ -41,7 +41,7 @@ type standCards struct {
 	silent    bool              // answer nothing at all
 	upgrade   int               // refuse the upgrade with this code
 	body      string            // and this body
-	big       bool              // send one message past 64 KiB before the answer
+	big       bool              // send one message past 1 MiB before the answer
 	reqs      [][]byte          // each REQ as the client sent it
 	auths     int               // each AUTH that the client sent
 	conns     int
@@ -174,7 +174,7 @@ func (sc *standCards) serve(w http.ResponseWriter, r *http.Request) {
 				put("NOTICE", sc.notice)
 			}
 			if sc.big {
-				put("NOTICE", strings.Repeat("x", 70<<10))
+				put("NOTICE", strings.Repeat("x", maxPublic))
 			}
 			for _, m := range sc.raw {
 				ws.Write(ctx, websocket.MessageText, []byte(m))

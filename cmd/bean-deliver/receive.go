@@ -252,7 +252,7 @@ func (e *env) readInbox(inbox, store address, out string) error {
 		}
 		e.p.line("  A relay can hide notices. Blocks apply only to the chosen keys in this client folder.")
 		if full {
-			e.p.line("  The answer reached 1000 notices. More may wait.")
+			e.p.line("  The answer reached %d notices. More may wait.", len(raws))
 		}
 		return e.p.err
 	}
@@ -512,7 +512,11 @@ func (r *reading) end(total int, full bool) error {
 	e := r.e
 	e.p.line("receive: notices from the relay: %d. Packages received: %d. Seen before, and skipped: %d. In the folder already: %d.", total, r.got, r.skipped, r.already)
 	if full {
-		e.p.line("  The relay's answer holds 1000 notices, the most of one answer. More may wait, and this client does not ask for them.")
+		if total == maxWraps {
+			e.p.line("  The relay's answer holds 1000 notices, the most of one answer. More may wait, and this client does not ask for them.")
+		} else {
+			e.p.line("  More may wait at the relay than this client asks for. If a package is missing, use another inbox and a new card.")
+		}
 	}
 	n := 0
 	for _, c := range r.count {

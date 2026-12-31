@@ -47,6 +47,7 @@ type standIn struct {
 	secret string // the segment that opens the gate: a test may set a new one
 
 	challenge []any                     // first frame, nil for the usual challenge, empty for none
+	most      int                       // the most wraps of one answer, newest first; 0 gives all
 	reqs      atomic.Int32              // each REQ, before or after AUTH
 	late      string                    // what a REQ before AUTH gets: "AUTH", or the label of an answer without one
 	binaryAck bool                      // send the AUTH result as a binary frame
@@ -291,6 +292,9 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 			si.req = b
 			ws := append([]json.RawMessage{}, si.wraps...)
 			si.mu.Unlock()
+			if si.most > 0 {
+				ws = newest(ws, m[2], si.most)
+			}
 			for _, w := range ws {
 				put("EVENT", sub, w)
 			}
