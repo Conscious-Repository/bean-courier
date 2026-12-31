@@ -40,6 +40,7 @@ A synthetic exchange checked the share and reply through outside services. The t
 One mailbox of an open host holds one full answer, so a flood cannot hide a notice behind it.
 
 **Released on 2026-12-31.** `cmd/bean-deliver/v0.4.0` holds decisions 36 to 38, 40, 41, 43 and 44. Decisions 39, 42 and 45 are in the host.
+`cmd/bean-deliver/v0.4.1` holds the client's part of decision 47: a large event on a public relay, and older notices. The host's part needs a restart.
 A synthetic exchange ran on this client with a third-party card relay, inbox and store. It used no server of this project.
 
 **Next for 0.9.** Bean 0.9 is the one build that is left, after the checks in bean's roadmap.
