@@ -326,7 +326,7 @@ The rules for an assistant with cards, with either kind of key:
 What to know:
 - A lock file in the folder stops two mutating runs at once, so uploads is not raced.
 - Each upload records the private host or the public store.
-  The order of flags on send is: -write, -disposable-auth, -inbox, -store. On receive it is: -inbox, -store.
+  The order of flags on send is: -write, -disposable-auth, -inbox, -store. On receive it is: -inbox, -store, -out.
   A public store is an HTTPS origin with no path. Anyone with its address and the digest may fetch the sealed bytes.
   Without -store, take-back sends a delete only for a line that names the host on record.
   With -store it targets only that public root, even if it shares the private host's name.
