@@ -17,6 +17,18 @@ import sys
 # (name, test, [(file, old, new), ...]). A test whose name ends in
 # "Linux" runs on Linux only, and elsewhere its guard is skipped.
 GUARDS = [
+    ("P stored as signed", "TestStoredWrapFitsAnAnswer",
+     [("host.go", " && json.Unmarshal(raw, &e) == nil && e.CheckID()", " && json.Unmarshal(raw, &e) == nil")]),
+    ("P fits an answer", "TestStoredWrapFitsAnAnswer",
+     [("host.go", "len(raw) <= maxStored && ", "")]),
+    ("P ask for older notices", "TestInboxPages",
+     [("cmd/bean-deliver/net.go", "			until = oldest\n", "			return out, full, nil\n")]),
+    ("P a full second", "TestInboxPages",
+     [("cmd/bean-deliver/net.go", "len(page) >= oneSecond && ", "false && ")]),
+    ("P a bound on the inbox", "TestInboxPages",
+     [("cmd/bean-deliver/net.go", "len(out) >= maxInbox || ", "")]),
+    ("P a large event is passed over", "TestInboxBigWrap",
+     [("cmd/bean-deliver/cardnet.go", "ws.SetReadLimit(maxPublic)", "ws.SetReadLimit(maxEvent)")]),
     ("O explicit reader choice", "TestOpenConfiguration",
      [("open.go", " || all == (readersFile != \"\")", "")]),
     ("O no key lookalike in origin", "TestOpenConfiguration",
