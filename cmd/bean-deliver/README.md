@@ -67,13 +67,15 @@ See [decision 30](../../docs/DECISIONS.md) for what this check can tell you.
 
 ## Use a signed inbox
 
-Both peers need this source build for routes. The tagged v0.3.0 client cannot read version 1 cards or notices.
+Both peers need `bean-deliver` v0.4.0 or later for routes. The v0.3.0 client cannot read version 1 cards or notices.
 You can skip the private host step. Keep the [call and pin](#one-time-setup-both-peers) and bean's separate address check.
 
 Choose where to look for cards, where you receive notices and where you upload sealed packages separately.
 Set up [card relays](#peer-cards) that both peers can query. Discovery sends no filter for a contact key.
-Use a public inbox that challenges readers on connection. By default a sender submits kind 1059 without AUTH.
-The reader must get a positive AUTH reply before asking for notices. A relay that challenges only after a request will time out.
+Use a public inbox that asks each reader to sign in. By default a sender submits kind 1059 without AUTH.
+The reader must get a positive AUTH reply before it takes any notice. Some relays challenge only after a request.
+So after three silent seconds the client asks for one notice, by the reader's delivery key. It never uses that answer.
+An inbox that never asks, or that gives a notice before the sign-in, is refused. Anyone could ask it the same.
 
 **The reader publishes a route.** Anyone can link the key, address and inbox, copy them and try to send notices.
 Publishing always needs the person's confirmation. Use only public origins on the command line, never a private path.
@@ -131,7 +133,7 @@ Keep the upload key. No acknowledgment proves receipt, access controls or deleti
 
 ## Review requests and block a sender
 
-This needs a source build with [build 4](../../docs/plans/2026-12-17-requests-and-blocks.md).
+This needs `bean-deliver` v0.4.0 or later, with [build 4](../../docs/plans/2026-12-17-requests-and-blocks.md).
 Upgrade **every reader** first. Older clients ignore blocks. Use a private terminal. Choose one inbox for each query.
 
 ```sh
@@ -174,7 +176,7 @@ If the AUTH warning cannot be printed, `requests` stops before contacting the re
 
 ## Use a separate store
 
-Both peers need a build with `-store`. The v0.3.0 tag predates this option.
+Both peers need `bean-deliver` v0.4.0 or later. The v0.3.0 tag predates this option.
 Use the [local build instructions](#install) on the same revision at both ends.
 These examples keep the private relay. Only the sealed file moves to the other store.
 
@@ -239,7 +241,7 @@ Leave the `store=` prefix intact. Use a compatible client to take back a public 
 
 ## Write to an open host
 
-Use a source build with `send -write` for the [open reference host](../../docs/OPEN-HOST.md).
+Use `send -write` for the [open reference host](../../docs/OPEN-HOST.md).
 The sender chooses a store they can write to. The other person needs no write line to read.
 Choose the recipient's inbox separately. With a private relay, omit `-inbox` and keep `-store`.
 
@@ -547,7 +549,7 @@ You write this file in the client's folder with an editor. No relay is built int
 - Check the delivery key digits, address words and identity words on the call. Then run `card find -out`. Move the old pin outside `contacts/` and run `contact add`. Keep the old pin private in case you need to put it back.
   The pin may hold your only copy of those words. After that, `card find` says "the same address". Check each permission separately with `bean permit show`.
   A hybrid permission can still seal to its own address. Hybrid bean refuses to seal under a classical permission. It stays in force until you stop it. Earlier builds can still use it.
-  To change a permission, follow [step 8 of Bean's upgrade guide](https://github.com/Conscious-Repository/bean/blob/main/UPGRADING.md#0813-in-preparation).
+  To change a permission, follow [step 8 of Bean's upgrade guide](https://github.com/Conscious-Repository/bean/blob/main/UPGRADING.md#0813-2026-12-15).
 - It never says that a card does not exist. A relay can give fewer events than it has, or an old card.
 - So it works on a relay with few cards, such as a group's. On a large or a flooded relay, a card can be missing.
 - A relay that fails gives nothing, and the exit is 1. The exit is 0 when each relay answered, whatever the lines say. The lines are the result.

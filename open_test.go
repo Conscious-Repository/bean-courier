@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -10,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -267,5 +270,67 @@ func TestOpenRestart(t *testing.T) {
 	refused(t, f.do("GET", "/"+hash, "", nil), 404)
 	if got := f.do("PUT", "/upload", auth, body, "Bean-Write", rotated); got.StatusCode != 200 {
 		t.Fatal("rotated grant refused")
+	}
+}
+
+// A stranger who fills a mailbox hides nothing: the next sender is told.
+// Another mailbox still takes notices.
+func TestOpenMailboxFull(t *testing.T) {
+	f := openFixture(t)
+	sk, key := newKey()
+	_, peer := newKey()
+	c, now := f.dial(), f.clk.unix()
+	var last nostr.Event
+	for i := 0; i < f.h.lim.Answer; i++ {
+		last = wrap(t, key, now+600, now+int64(i%300))
+		if ok, why := c.publish(last); !ok {
+			t.Fatalf("notice %d: %s", i, why)
+		}
+	}
+	if ok, why := c.publish(wrap(t, key, now+600, now)); ok || !strings.Contains(why, "mailbox is full") {
+		t.Fatalf("a full mailbox: %v %s", ok, why)
+	}
+	if ok, why := c.publish(last); !ok || !strings.Contains(why, "duplicate") {
+		t.Fatalf("a duplicate in a full mailbox: %v %s", ok, why)
+	}
+	if ok, why := c.publish(wrap(t, peer, now+600, now)); !ok {
+		t.Fatalf("another mailbox: %s", why)
+	}
+	if ok, why := c.authAs(sk, openURL); !ok {
+		t.Fatal(why)
+	}
+	if ms := c.ask("all", filterFor(key)); events(ms) != f.h.lim.Answer {
+		t.Fatalf("%d notices", events(ms))
+	}
+}
+
+// Many senders at once do not pass the cap together. A notice that has
+// expired leaves its place before the sweep.
+func TestOpenMailboxRace(t *testing.T) {
+	f := openFixture(t)
+	_, key := newKey()
+	now, most := f.clk.unix(), f.h.lim.Answer
+	add := func(i int, exp int64) bool {
+		ok, _ := f.h.store.AddWrap(key, fmt.Sprintf("%064x", i), exp, []byte("{}"))
+		return ok
+	}
+	var took atomic.Int32
+	var wg sync.WaitGroup
+	for i := 0; i < most+40; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if add(i, now+5) {
+				took.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if int(took.Load()) != most {
+		t.Fatalf("took %d of at most %d", took.Load(), most)
+	}
+	f.clk.add(6 * time.Second)
+	if !add(most+50, now+600) {
+		t.Fatal("expired notices still fill the mailbox")
 	}
 }

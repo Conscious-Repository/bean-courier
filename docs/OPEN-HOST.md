@@ -1,6 +1,6 @@
 # Run an open reference host
 
-This source build offers two modes. The [private service](../README.md#make-the-secret) stays the default.
+The host offers two modes. The [private service](../README.md#make-the-secret) stays the default.
 Run open service in its own process with its own listener, configuration and state folder.
 Opening a host changes who can submit notices and retrieve stored files.
 It gives nobody permission to change a pin, open a sealed package or publish cards here.
@@ -160,6 +160,6 @@ Never publish the reader list or write line.
 > It can link peers, reuse the code and forward a reader's AUTH to obtain notices.
 >
 > Our limits are [publish the actual limits and any edge controls].
-> We offer no listing, mirror or live subscription. A busy mailbox can hide older notices beyond the answer limit.
+> We offer no listing, mirror or live subscription. A mailbox holds one full answer. Anyone can fill it, and it then refuses more until some expire.
 > Open callers can exhaust connections, traffic or notice capacity. Writers can fill the store.
 > A local block stops fetches by that client. It cannot stop traffic to the host.

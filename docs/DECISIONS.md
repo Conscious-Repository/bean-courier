@@ -751,3 +751,26 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - [Keep the hostname](OPEN-HOST.md#choose-the-hostname) for a replacement. Keep separate processes, configuration, credentials and state.
    - Use different hostnames when both services must run together. The signed `server` tag omits the port and path.
    - This changes no wire format, client choice or default. The trial with two people remains open.
+
+43. **A reader may use an inbox that challenges late (2026-12-31).** This changes 37 in one point.
+   - Of six public relays checked, one sent a challenge on connection. So a reader had few inboxes to choose from.
+   - After three silent seconds on a public inbox, the client asks for one notice by the reader's key. Then it signs the challenge as before.
+   - The request shows the relay the reader's key a moment before AUTH shows the same key.
+   - An answer without a challenge ends the run, and so does a notice that comes before the sign-in. Anyone could ask such an inbox for the same notices.
+   - The private host and the sender's disposable AUTH do not change.
+
+44. **Fix what the audit before v0.4.0 found (2026-12-31).** Three reviewers read the code and attacked local builds of it. None found a leak, a bypass of a pin or a block, or a downgrade.
+   - An empty `-dir` meant the person's own folder. Now it is refused, as in bean and bean-packs.
+   - `take-back` gave the client's own words as words of a public store. Now only a private host's words are what "it said".
+   - The next step after `card find -out` left out `-dir` and printed any path. Now it names the folder, and prints only a path that is safe to copy.
+   - The host took a wrap that no client reads: a signature in upper case, an expiration with a leading zero, or a time before 1970. A stranger could make each `receive` exit 1 for a week. The host now refuses the three forms.
+   - The reader signs no challenge that is over 1 KiB or that did not come whole.
+   - Left for later: repeated flags that take the last value, and a FIFO as a contact file. Another tool's wrap on an outside relay makes `receive` exit 1. It stops no good package.
+
+45. **One mailbox on an open host holds one answer (2026-12-31).** A second lap of the audit looked at a host that serves every key.
+   - A stranger could send 1000 notices dated five minutes ahead. They came first in each answer, and hid each good notice for two days with no word to anyone.
+   - Now an open host refuses a notice for a mailbox that holds 1000. The sender hears that it is full, and still has the file. A private host does not change.
+   - A stranger can still fill one mailbox, all 10,000 notices or all 64 sockets. That delays delivery. It reads and changes nothing. The way out is another inbox on a new card.
+   - A request with a limit of 0 reads no file.
+   - The lap also found three faults in 43 and 44. The probe could go out after the challenge. A notice before the sign-in was passed over. A failed dial to a private host was given as its words. All three are fixed.
+   - A third lap broke the first form of the cap: senders at one moment passed it together. The count now runs under the lock of the store, and skips what has expired.

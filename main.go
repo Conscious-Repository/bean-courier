@@ -88,14 +88,14 @@ func configFile(secretFile string, max int64) ([]byte, error) {
 	// of credentials, a group may read.
 	fi, err := os.Stat(secretFile)
 	if err != nil {
-		return nil, fmt.Errorf("the secret file is not there: %s", secretFile)
+		return nil, fmt.Errorf("the configuration file is not there: %s", secretFile)
 	}
 	mask := fs.FileMode(0o077)
 	if d := os.Getenv("CREDENTIALS_DIRECTORY"); d != "" && filepath.Dir(secretFile) == filepath.Clean(d) {
 		mask = 0o007
 	}
 	if fi.Mode().Perm()&mask != 0 {
-		return nil, fmt.Errorf("others can read the secret file: chmod 600 it")
+		return nil, fmt.Errorf("others can read the configuration file: chmod 600 %s", secretFile)
 	}
 	if !fi.Mode().IsRegular() {
 		return nil, fmt.Errorf("expected a regular configuration file")

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -37,11 +38,12 @@ const (
 type timeouts struct {
 	dial  time.Duration // to connect, and for TLS
 	relay time.Duration // the whole conversation with the relay
+	ask   time.Duration // before a silent public inbox gets a request
 	idle  time.Duration // an upload or a fetch with no progress, and a header
 	blob  time.Duration // an upload or a fetch in all
 }
 
-var standard = timeouts{dial: 10 * time.Second, relay: 2 * time.Minute, idle: 30 * time.Second, blob: 30 * time.Minute}
+var standard = timeouts{dial: 10 * time.Second, relay: 2 * time.Minute, ask: 3 * time.Second, idle: 30 * time.Second, blob: 30 * time.Minute}
 
 // newClient is the one transport: https only (N1), no proxy (N2), no
 // redirect (N3), and a timeout on each step (N5).
@@ -223,11 +225,17 @@ func (r *relay) readFrame(textOnly bool) (string, []json.RawMessage, error) {
 	return label, m[1:], nil
 }
 
+// probe names the one request that may go out before AUTH.
+const probe = "probe"
+
+var errOpenInbox = errors.New("the public inbox answered without asking the reader to sign in. Choose another inbox")
+
 var errNotOfForm = errors.New("the relay sent a message that is not of its form")
 
 // waitOK reads until the OK for id, and gives its flag and words. A
 // challenge while waiting for the answer never triggers another signature.
-func (r *relay) waitOK(id string) (bool, string, error) {
+// A reader at a public inbox takes no notice before the sign-in counts.
+func (r *relay) waitOK(id string, reader bool) (bool, string, error) {
 	for {
 		label, m, err := r.next()
 		if err != nil {
@@ -237,6 +245,9 @@ func (r *relay) waitOK(id string) (bool, string, error) {
 		var why *string
 		var ok *bool
 		if label != "OK" || len(m) != 3 || json.Unmarshal(m[0], &got) != nil || got != id {
+			if reader && label == "EVENT" {
+				return false, "", errOpenInbox
+			}
 			continue
 		}
 		// JSON null must not count as a refusal or an empty reason.
@@ -323,7 +334,7 @@ func (l *link) publish(ctx context.Context, w nostr.Event, disposable bool, now 
 	if err := r.send("EVENT", w); err != nil {
 		return errUnknown{err.Error()}
 	}
-	ok, why, err := r.waitOK(w.ID)
+	ok, why, err := r.waitOK(w.ID, false)
 	if err != nil {
 		return errUnknown{err.Error()}
 	}
@@ -348,6 +359,20 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		return nil, false, err
 	}
 	defer r.close()
+	var gate sync.Mutex
+	asked := false // by the relay: after its challenge no probe goes out
+	if l.a.secret == "" {
+		// Some public relays challenge only after a request. Ask for one
+		// notice when the relay stays silent. Its answer is never used.
+		ask := time.AfterFunc(l.t.ask, func() {
+			gate.Lock()
+			defer gate.Unlock()
+			if !asked {
+				r.send("REQ", probe, map[string]any{"kinds": []int{nostr.KindGiftWrap}, "#p": []string{pk}, "limit": 1})
+			}
+		})
+		defer ask.Stop()
+	}
 	var challenge string
 	for challenge == "" {
 		label, m, err := r.next()
@@ -356,8 +381,19 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 		}
 		if label == "AUTH" && len(m) == 1 {
 			json.Unmarshal(m[0], &challenge)
+			// The delivery key signs no repaired or oversized text.
+			if len(challenge) > maxWords || strings.ContainsRune(challenge, utf8.RuneError) {
+				return nil, false, errNotOfForm
+			}
+		}
+		// Notices without a sign-in would be open to anyone who asks.
+		if l.a.secret == "" && (label == "EVENT" || label == "EOSE") {
+			return nil, false, errOpenInbox
 		}
 	}
+	gate.Lock()
+	asked = true
+	gate.Unlock()
 	url := l.a.relay()
 	auth := nostr.Event{Kind: nostr.KindClientAuthentication, CreatedAt: nostr.Timestamp(now.Unix()),
 		Tags: nostr.Tags{{"relay", url}, {"challenge", challenge}}}
@@ -367,7 +403,7 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 	if err := r.send("AUTH", auth); err != nil {
 		return nil, false, err
 	}
-	ok, why, err := r.waitOK(auth.ID)
+	ok, why, err := r.waitOK(auth.ID, l.a.secret == "")
 	if err != nil {
 		return nil, false, err
 	}

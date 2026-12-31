@@ -58,7 +58,28 @@ func openHost(public, state, writeFile, readersFile string, all bool, lim Limits
 			lines = rest
 		}
 	}
-	return newHost(public, "", state, lim, now, lg, p)
+	h, err := newHost(public, "", state, lim, now, lg, p)
+	if err == nil {
+		h.store.each = lim.Answer
+	}
+	return h, err
+}
+
+// full says that a mailbox of an open host holds one whole answer. So a
+// stranger who fills it hides nothing: the next sender hears of it. The
+// caller holds the lock.
+func (s *Store) full(key string) bool {
+	if s.each == 0 {
+		return false
+	}
+	ents, err := readDir(s.path("wraps", key))
+	live, now := 0, s.now().Unix()
+	for _, e := range ents {
+		if dated(wrapName, e.Name()) > now {
+			live++
+		}
+	}
+	return err != nil || live >= s.each
 }
 
 func (p *openPolicy) hosts(key string) bool { return p == nil || p.all || p.readers[key] }

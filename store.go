@@ -19,7 +19,8 @@ import (
 // built from it (scope 11.1).
 var (
 	hex64      = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	digits     = regexp.MustCompile(`^[0-9]{1,12}$`)
+	hex128     = regexp.MustCompile(`^[0-9a-f]{128}$`)
+	digits     = regexp.MustCompile(`^[1-9][0-9]{0,11}$`)
 	wrapName   = regexp.MustCompile(`^([0-9]{1,12})-([0-9a-f]{64})\.json$`)
 	recordName = regexp.MustCompile(`^([0-9]{1,12})-([0-9a-f]{64})$`)
 )
@@ -39,6 +40,7 @@ type Store struct {
 	now  func() time.Time
 	log  *log.Logger
 	lock *os.File // held while the program runs
+	each int      // the most wraps of one key, or 0 for no such cap
 
 	mu      sync.RWMutex
 	wraps   int   // wrap files
@@ -119,9 +121,9 @@ func (s *Store) AddWrap(p, id string, exp int64, raw []byte) (bool, string) {
 	if _, err := os.Stat(name); err == nil {
 		return true, "duplicate: the host holds this wrap"
 	}
-	if s.wraps >= s.lim.Wraps {
+	if s.wraps >= s.lim.Wraps || s.full(p) {
 		s.log.Printf("cap: wraps, %d held", s.wraps)
-		return false, "blocked: the host is full, try again later"
+		return false, "blocked: the host or that mailbox is full, try again later"
 	}
 	if err := s.put(name, raw); err != nil {
 		return false, "error: the host could not store the wrap"
@@ -142,7 +144,7 @@ func (s *Store) Wraps(p string, since, until int64, limit int) ([]stored, error)
 	}
 	var got []stored
 	for _, e := range ents {
-		if dated(wrapName, e.Name()) <= now {
+		if dated(wrapName, e.Name()) <= now || limit == 0 {
 			continue
 		}
 		path := s.path("wraps", p, e.Name())

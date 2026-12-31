@@ -339,6 +339,16 @@ func (e *env) writeOut(out, digits, own string, pins []clearPin, h heard, unsure
 			e.p.line("  That key is pinned as %s. contact add refuses it until you move %s outside contacts/.", p.name, e.path(contactsDir, p.name))
 		}
 	}
-	e.p.line("  The next step: bean-deliver contact add <name> %s, with the identity words heard in the call.", out)
+	next := "bean-deliver contact add <name> <that file>"
+	if outForm.MatchString(out) {
+		next = "bean-deliver contact add <name> " + out
+	}
+	if e.named && outForm.MatchString(e.dir) {
+		next = strings.Replace(next, "bean-deliver", "bean-deliver -dir "+e.dir, 1)
+	}
+	e.p.line("  The next step: %s, with the identity words heard in the call.", next)
+	if e.named && !outForm.MatchString(e.dir) {
+		e.p.line("  The person puts -dir and the client's folder before contact, as they named it for this command.")
+	}
 	return nil
 }

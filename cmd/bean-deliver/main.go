@@ -97,7 +97,12 @@ func run(e *env, args []string) int {
 		e.p.line(usage)
 		return 2
 	}
-	e.dir, e.named = *dir, *dir != ""
+	fs.Visit(func(f *flag.Flag) { e.named = e.named || f.Name == "dir" })
+	if e.named && *dir == "" {
+		e.p.line("%s: -dir names no folder. Name one, or leave -dir out for ~/.bean-deliver", fs.Arg(0))
+		return 2
+	}
+	e.dir = *dir
 	if e.dir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {

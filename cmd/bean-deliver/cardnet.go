@@ -131,7 +131,7 @@ func (c cardLink) put(ctx context.Context, url string, ev nostr.Event) (int, str
 	if err := r.send("EVENT", ev); err != nil {
 		return putUnknown, err.Error()
 	}
-	ok, why, err := r.waitOK(ev.ID)
+	ok, why, err := r.waitOK(ev.ID, false)
 	switch {
 	case err != nil:
 		return putUnknown, err.Error()

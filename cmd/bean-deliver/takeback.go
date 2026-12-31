@@ -312,7 +312,11 @@ func cmdTakeBack(e *env, args []string) error {
 		a := fmt.Sprintf("the delete with the key of line %d of uploads, at %s, to %s, a share or reply whose id starts %s: the host answered %s", u.n, stamp(time.Unix(u.at, 0)), u.name, u.share[7:19], answered(st))
 		if !l.deleteOK(st) {
 			deleted = false
-			a += " (" + said(why) + ")"
+			// Only a private host's own words are words that it said.
+			if !public && st > 0 {
+				why = said(why)
+			}
+			a += " (" + why + ")"
 		}
 		answers = append(answers, a)
 	}

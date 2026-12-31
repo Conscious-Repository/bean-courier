@@ -111,7 +111,9 @@ func TestR1Event(t *testing.T) {
 	dots.ID = "../../x"
 	upper := nostr.Event{Kind: 1059, CreatedAt: nostr.Timestamp(now), Tags: nostr.Tags{{"p", p}, {"expiration", fmt.Sprint(exp)}}}
 	signUpper(t, &upper)
-	bad := []nostr.Event{other, dots, upper}
+	sig := wrap(t, p, exp, now)
+	sig.Sig = strings.ToUpper(sig.Sig)
+	bad := []nostr.Event{other, dots, upper, sig}
 	for _, k := range []int{1, 5, 13, 22242} {
 		bad = append(bad, wrap(t, p, exp, now, func(e *nostr.Event) { e.Kind = k }))
 	}
@@ -141,6 +143,7 @@ func TestR2Tags(t *testing.T) {
 		{{"p", p}, {"p", q}},
 		{{"p", strings.ToUpper(p)}, {"expiration", exp}},
 		{{"p", p}, {"expiration", "+" + exp}},
+		{{"p", p}, {"expiration", "0" + exp}},
 		{{"p", p}, {"expiration", exp}, {"expiration", exp}},
 		{{"expiration", "0"}, {"expiration", exp}, {"p", p}},
 		{{"expiration", "00"}, {"p", p}, {"expiration", exp}},
@@ -177,7 +180,7 @@ func TestR4CreatedAt(t *testing.T) {
 	c := f.dial()
 	_, p := newKey()
 	now, exp := f.clk.unix(), f.clk.unix()+3600
-	for at, want := range map[int64]bool{now - 2*86400: true, now - 400*86400: true, now + 300: true, now + 301: false, now + 3600: false} {
+	for at, want := range map[int64]bool{now - 2*86400: true, now - 400*86400: true, 0: true, -1: false, now + 300: true, now + 301: false, now + 3600: false} {
 		if ok, why := c.publish(wrap(t, p, exp, at)); ok != want {
 			t.Errorf("created at now%+d: %v %s", at-now, ok, why)
 		}

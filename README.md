@@ -8,7 +8,7 @@ This repository holds two programs for the delivery of [bean](https://github.com
 The host defaults to **private mode**. The existing service and deployment instructions use that mode.
 A [separate open instance](docs/OPEN-HOST.md) can accept signed notices for hosted readers and serve files to anyone with the hash.
 Only the intended reader can request those notices after AUTH. Uploads need a [separate write grant](cmd/bean-deliver/README.md#write-to-an-open-host).
-The open host needs a source build and its [own public statement](docs/OPEN-HOST.md#public-statement-for-an-open-host).
+The open host needs its [own public statement](docs/OPEN-HOST.md#public-statement-for-an-open-host).
 
 In private mode one secret path segment protects both parts.
 
@@ -27,9 +27,9 @@ Requests outside the private path get 403. The state is plain files in one folde
 The client `bean-deliver` v0.3.0 takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
 The host and the card format stay the same. For hybrid addresses, check the [client version](cmd/bean-deliver/README.md#quick-start-two-peers) before you exchange contacts.
 
-Both peers need a newer source build for a [separate store](cmd/bean-deliver/README.md#use-a-separate-store) or a [signed inbox](cmd/bean-deliver/README.md#use-a-signed-inbox).
+Both peers need `bean-deliver` v0.4.0 or later for a [separate store](cmd/bean-deliver/README.md#use-a-separate-store) or a [signed inbox](cmd/bean-deliver/README.md#use-a-signed-inbox).
 With signed inboxes each peer can receive on a different public relay. Neither needs the private host.
-Readers can also [review requests and block a sender](cmd/bean-deliver/README.md#review-requests-and-block-a-sender) with a newer source build.
+Readers can also [review requests and block a sender](cmd/bean-deliver/README.md#review-requests-and-block-a-sender) with v0.4.0 or later.
 Each block applies to incoming notices in one client folder. Older clients ignore it.
 
 Install `bean-deliver`. It needs Go 1.25 or later. Its tag `v0.1.1` builds with that Go. A later tag asks for Go 1.27.5, which Go downloads:
