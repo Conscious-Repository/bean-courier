@@ -45,6 +45,8 @@ If you already pinned someone as `peer`, change `-label=peer` in the printed com
 
 ### Send and receive a share
 
+These commands use the private host that you saved. With no private host, add `-inbox` and `-store` to `send` and `receive`, as in [Use a signed inbox](#use-a-signed-inbox).
+
 1. **Sender creates the sealed package:** `bean share -for <peer's age1 address> -out share.bean <record ids>`. Note the printed `share record sha256:...` id.
 2. **Sender delivers it:** `bean-deliver send <name> share.bean <share id>`. Send `<share id>` to your peer out of band (for example, in chat or a call).
 3. **Recipient fetches it:** make a folder, then run `bean-deliver receive -out <folder>`.
