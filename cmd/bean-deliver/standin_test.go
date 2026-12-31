@@ -46,6 +46,7 @@ type standIn struct {
 	secret string // the segment that opens the gate: a test may set a new one
 
 	challenge []any                     // first frame, nil for the usual challenge, empty for none
+	late      string                    // what a REQ before AUTH gets: "AUTH", or the label of an answer without one
 	binaryAck bool                      // send the AUTH result as a binary frame
 	authReply func(nostr.Event) [][]any // replies on this socket, nil result closes it
 }
@@ -210,7 +211,7 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 	if challenge == nil {
 		challenge = []any{"AUTH", "a made-up challenge"}
 	}
-	if len(challenge) > 0 {
+	if len(challenge) > 0 && si.late == "" {
 		put(challenge...)
 	}
 	authed := false
@@ -267,10 +268,22 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 			}
 			put(append([]any{"OK", ev.ID}, ok...)...)
 		case "REQ":
-			if si.secret == "" && !authed {
-				si.t.Error("read without AUTH")
-			}
 			json.Unmarshal(m[1], &sub)
+			if si.secret == "" && !authed {
+				si.note("ASK " + sub)
+				switch si.late {
+				case "":
+					si.t.Error("read without AUTH")
+				case "AUTH":
+					put(challenge...)
+					put("CLOSED", sub, "auth-required: sign in")
+				case "EVENT":
+					put("EVENT", sub, json.RawMessage(`{}`))
+				default:
+					put(si.late, sub)
+				}
+				continue
+			}
 			si.mu.Lock()
 			si.req = b
 			ws := append([]json.RawMessage{}, si.wraps...)

@@ -72,8 +72,10 @@ You can skip the private host step. Keep the [call and pin](#one-time-setup-both
 
 Choose where to look for cards, where you receive notices and where you upload sealed packages separately.
 Set up [card relays](#peer-cards) that both peers can query. Discovery sends no filter for a contact key.
-Use a public inbox that challenges readers on connection. By default a sender submits kind 1059 without AUTH.
-The reader must get a positive AUTH reply before asking for notices. A relay that challenges only after a request will time out.
+Use a public inbox that asks each reader to sign in. By default a sender submits kind 1059 without AUTH.
+The reader must get a positive AUTH reply before it takes any notice. Some relays challenge only after a request.
+So after three silent seconds the client asks for one notice, by the reader's delivery key. It never uses that answer.
+An inbox that answers without a sign-in is refused, since anyone could ask it the same.
 
 **The reader publishes a route.** Anyone can link the key, address and inbox, copy them and try to send notices.
 Publishing always needs the person's confirmation. Use only public origins on the command line, never a private path.

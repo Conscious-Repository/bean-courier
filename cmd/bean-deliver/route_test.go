@@ -401,3 +401,37 @@ func TestRouteDenied(t *testing.T) {
 		})
 	}
 }
+
+// A public inbox may challenge only after a request. The client then asks
+// once, signs in, and reads. It refuses an inbox that needs no sign-in.
+func TestRouteLateChallenge(t *testing.T) {
+	quick := standard
+	quick.ask, quick.relay = 10*time.Millisecond, 5*time.Second
+	for _, late := range []string{"AUTH", "EVENT", "EOSE"} {
+		t.Run(late, func(t *testing.T) {
+			box, s := publicInbox(t), publicStore(t)
+			box.late = late
+			p := newPerson(t)
+			p.at(today)
+			p.roots, p.wait = rootsOf(box, s), &quick
+			p.must([]string{testPass, testPass}, "init")
+			key, from := testKey()
+			holdNotice(t, box, key, p.pub(), notice{sha256: goodHash, size: 4321, share: madeUpShare(), store: s.s.URL})
+			mark := p.len()
+			if late == "AUTH" {
+				p.must([]string{testPass}, "requests", "-inbox", inboxURL(box))
+				if !strings.Contains(since(p, mark), from) || box.logged("AUTH "+p.pub()) != 1 {
+					t.Fatal("no sign-in, or no notice after it")
+				}
+			} else {
+				p.refused("without asking the reader to sign in", []string{testPass}, "receive", "-inbox", inboxURL(box), "-out", t.TempDir())
+				if box.logged("AUTH ") != 0 {
+					t.Fatal("signed in to an inbox that did not ask")
+				}
+			}
+			if box.logged("ASK "+probe) != 1 {
+				t.Fatal("expected one request before AUTH")
+			}
+		})
+	}
+}

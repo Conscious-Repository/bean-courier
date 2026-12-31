@@ -751,3 +751,10 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - [Keep the hostname](OPEN-HOST.md#choose-the-hostname) for a replacement. Keep separate processes, configuration, credentials and state.
    - Use different hostnames when both services must run together. The signed `server` tag omits the port and path.
    - This changes no wire format, client choice or default. The trial with two people remains open.
+
+43. **A reader may use an inbox that challenges late (2026-12-31).** This changes 37 in one point.
+   - Of six public relays checked, one sent a challenge on connection. So a reader had few inboxes to choose from.
+   - After three silent seconds on a public inbox, the client asks for one notice by the reader's key. Then it signs the challenge as before.
+   - The request shows the relay the reader's key a moment before AUTH shows the same key.
+   - An answer without a challenge ends the run. Anyone could ask such an inbox for the same notices.
+   - The private host and the sender's disposable AUTH do not change.
