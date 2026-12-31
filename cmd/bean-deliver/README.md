@@ -24,9 +24,8 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$(go env GOPATH)/bin/bean-d
 
 ## Quick start (two peers)
 
-This build takes classical and hybrid addresses and packages. The tag `cmd/bean-deliver/v0.2.0` takes only classical contacts and sends only classical packages.
-Its `receive` can still fetch a hybrid package if it can read all its pins. It cannot open the package.
-For hybrid delivery, both peers need [bean 0.8.13](https://github.com/Conscious-Repository/bean/releases/tag/v0.8.13) and `bean-deliver` v0.3.0 or later. The host needs no change.
+Both peers need [bean](https://github.com/Conscious-Repository/bean#install) and this client, each at its newest release. Each peer also needs a `bean` log: [make one](https://github.com/Conscious-Repository/bean/blob/main/docs/ONBOARDING.md) first.
+New addresses are hybrid. They need bean 0.8.13 or later and `bean-deliver` v0.3.0 or later. Older classical addresses still work.
 
 Run every command that asks for a passphrase, write line, courier address, or identity words **yourself** in a terminal that no AI assistant reads.
 
@@ -34,9 +33,9 @@ For separate receiving relays, see [Use a signed inbox](#use-a-signed-inbox). Th
 
 ### One-time setup (both peers)
 
-1. **Make your `bean` reader key** (if you do not have one yet): `bean address -out ~/keys/bean.key`. Write down the `age1...` address and the eight address words.
+1. **Make your `bean` reader key** (if you do not have one yet): `mkdir -m 700 -p ~/keys`, then `bean address -out ~/keys/bean.key`. Copy the `age1...` address, which is long. Write down the eight address words.
 2. **Initialize `bean-deliver`:** `bean-deliver init` and choose a passphrase.
-3. **Save your courier host:** `bean-deliver host`, paste the `wss://` or `https://` address from the operator at the hidden prompt, then enter your passphrase.
+3. **Save your courier host,** only if an operator gave you a private one. Run `bean-deliver host`, paste the `wss://` or `https://` address from the operator at the hidden prompt, then enter your passphrase.
 4. **Export your contact file:** `bean-deliver me -address <your age1 address> -out me.contact`.
 5. **Exchange contact files and verify by voice:** Send `me.contact` to your peer in any message. In a voice call, read each other your eight `bean` identity words (`bean whoami`) and eight address words. Also compare the first 16 digits of your delivery key.
 6. **Pin your peer:** `bean-deliver contact add <name> <peer.contact>`, then type the eight identity words you heard in the call.
@@ -48,7 +47,7 @@ If you already pinned someone as `peer`, change `-label=peer` in the printed com
 
 1. **Sender creates the sealed package:** `bean share -for <peer's age1 address> -out share.bean <record ids>`. Note the printed `share record sha256:...` id.
 2. **Sender delivers it:** `bean-deliver send <name> share.bean <share id>`. Send `<share id>` to your peer out of band (for example, in chat or a call).
-3. **Recipient fetches it:** `bean-deliver receive -out <folder>`.
+3. **Recipient fetches it:** make a folder, then run `bean-deliver receive -out <folder>`.
 4. **Recipient verifies it yourself:** Run the printed `bean check-bundle` command with your key file and `<share id>` from the sender. Treat the file as untrusted bytes until `bean` prints `bundle ok`.
 
 ### Send and accept a reply
@@ -117,6 +116,7 @@ The client never signs a second challenge or resends automatically. After public
 **The reader fetches selectively.** Both commands authenticate to the inbox, linking your key, network address and timing.
 The first shows store claims from pinned senders. It downloads no packages and exits 1 for pending claims.
 After choosing the store independently, allow that exact origin for every unblocked pinned sender in this run.
+Make the `inbox` folder first.
 
 ```sh
 bean-deliver receive -inbox wss://bob.example -out inbox
@@ -177,7 +177,6 @@ If the AUTH warning cannot be printed, `requests` stops before contacting the re
 ## Use a separate store
 
 Both peers need `bean-deliver` v0.4.0 or later. The v0.3.0 tag predates this option.
-Use the [local build instructions](#install) on the same revision at both ends.
 These examples keep the private relay. Only the sealed file moves to the other store.
 
 Choose a store whose operator permits these uploads. Each side chooses the exact origin independently for one run.
@@ -395,9 +394,9 @@ The following rules cover the private host. Each delete uses its recorded upload
 
 ### A line of an earlier build
 
-A build before v0.1.2 wrote lines of five fields, with no host. After a change of host, its `take-back` could ask the new host, and get a 404. It then dropped the key of an upload that the old host still served. This build mends that with the record of the host. It sends no delete for a line of five fields, and never drops one.
+A build before v0.1.2 wrote lines of five fields, with no host. After a change of host, its `take-back` could ask the new host, and get a 404. It then dropped the key of an upload that the old host still served. Builds from v0.1.2 mend that with the record of the host. They send no delete for a line of five fields, and never drop one.
 
-- **Before you install v0.1.2, take back what you want back,** with the build that you have and the right host on record.
+- **Before you replace a build older than v0.1.2, take back what you want back,** with that build and the right host on record.
 - After it, you have three ways for a line of five fields. Keep a copy of `uploads` first, and run no command of the client during an edit.
 - **One: add the host to the end of the line, after one space.** Then run `take-back` again.
 - Write the host as the first line of its `host` file is: `https://` and a name, with no path. `list` shows a host with `/…` at its end, and that end is no part of the text.
@@ -814,7 +813,7 @@ Send `Authorization: Nostr <base64>`, where the value uses standard padded base6
 
 ## Check the code
 
-At the root of the repository, `make check` runs this folder's vet and its tests under the race detector. It checks that its `go.mod` is tidy, and runs `govulncheck` if it is installed. It also holds go-nostr and `coder/websocket` at one version in both `go.mod` files.
+At the root of the repository, `make check` runs this folder's vet and its tests under the race detector. It checks that its `go.mod` is tidy, and runs `govulncheck` if it is installed. It also holds go-nostr and `coder/websocket` at one version in all three `go.mod` files.
 
 `make guards` takes each guard of the host and of this client out once, and runs the test that must then fail. `make cross` runs trial 1's script against this client, through the host, on loopback. It needs `nak` and bean beside this repository, so CI does not run it.
 

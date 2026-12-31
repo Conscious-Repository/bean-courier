@@ -101,7 +101,7 @@ Send `["AUTH",<signed-event>]`. Wait for a positive OK and request only this rea
 ```
 
 One filter may include `since`, `until` and `limit`. The relay ends a successful answer with EOSE.
-A CLOSED response leaves the answer incomplete. A full answer can hide older pending notices.
+A CLOSED response leaves the answer incomplete. A mailbox holds one full answer. When it is full, the host refuses new notices.
 Choose a separate relay for signed cards. This relay stores no cards or pack announcements.
 
 **Store.** Choose a fresh upload key for each send. Retain it for deletion.

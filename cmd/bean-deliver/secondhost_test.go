@@ -351,7 +351,7 @@ func TestUploadsHost(t *testing.T) {
 			"  The person who knows where line 1 was sent adds that host to the end of the line, after one space.\n" +
 			"  A host is written as the first line of its host file is: https:// and a name. It has no path, and no /… at its end.\n" +
 			"  The host on record now may not be that host: the host of a folder can change. Then they run take-back again.\n" +
-			"  Or the build before this one, v0.1.1, takes it back, with that host on record.\n" +
+			"  Or the earlier build v0.1.1 takes it back, with that host on record.\n" +
 			"  Or the person removes line 1 by hand. Its key is then lost. Before its 7 days are over, nothing then takes that upload back.\n" +
 			"  The person runs no command of the client during an edit of uploads. After each edit they run take-back again: the numbers of the lines change.\n" +
 			"  An assistant does not make that edit, does not say which host to write, and does not run another build.\n"

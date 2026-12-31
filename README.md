@@ -142,7 +142,7 @@ For each release, on a machine with this repository:
 COURIER_HOST=<the server, as ssh names it> COURIER_HTTPS=https://delivery.example.org deploy/release.sh <commit>
 ```
 
-That machine needs Nix with flakes on, `sha256sum`, and ssh to the server with a key or an agent. Nix must build for the server's system, `x86_64-linux` unless `COURIER_SYSTEM` says otherwise. A Mac needs a Linux builder for that. The server needs sudo with no password, `curl` and `sha256sum`. The script checks each of these first. Its header names its other settings.
+That machine needs `git`, Nix with flakes on, `sha256sum`, and ssh to the server with a key or an agent. Nix must build for the server's system, `x86_64-linux` unless `COURIER_SYSTEM` says otherwise. A Mac needs a Linux builder for that. The server needs sudo with no password, `curl`, `sha256sum`, `systemctl` and `ss`. The script checks each of these first. Its header names its other settings.
 
 - It builds the commit with Nix, stages the program, and checks its hash on the server.
 - Only then does it switch the drop-in, restart the service, and check for 403 at the loopback and at the public address.

@@ -10,7 +10,7 @@ The open paths of this repository are in bean's roadmap: `docs/ROADMAP.md` of `C
 
 The loopback trial also used a second signer and a separate Blossom mirror. The public run used one publisher. The reader tag `cmd/bean-packs/v0.2.0` includes both `browse` and `find -keep`. It changes no delivery client or host.
 
-**Changing addresses (decision 34).** A card never moves a pin. Check standing permissions in bean separately. Both peers need [bean 0.8.13](https://github.com/Conscious-Repository/bean/releases/tag/v0.8.13) and `bean-deliver` v0.3.0 or later to send hybrid packages.
+**Changing addresses (decision 34).** A card never moves a pin. Check standing permissions in bean separately. Both peers need bean 0.8.13 or later and `bean-deliver` v0.3.0 or later to send hybrid packages.
 
 **Test a hybrid exchange (decision 35).** Run `make cross BEAN=/absolute/path/to/bean` with a hybrid build of bean. See the [test requirements](../README.md#check-the-code). Two test peers use a host on loopback. They exchange a sealed share and reply. The first peer checks the reply offline and stops before accepting it.
 
@@ -43,5 +43,5 @@ One mailbox of an open host holds one full answer, so a flood cannot hide a noti
 `cmd/bean-deliver/v0.4.1` holds the client's part of decision 47: a large event on a public relay, and older notices. The host's part needs a restart.
 A synthetic exchange ran on this client with a third-party card relay, inbox and store. It used no server of this project.
 
-**Next for 0.9.** Bean 0.9 is the one build that is left, after the checks in bean's roadmap.
+**Bean 0.9.** Its checks are in [bean's roadmap](https://github.com/Conscious-Repository/bean/blob/main/docs/ROADMAP.md).
 Keep the check by voice until a separate design covers pins by key alone.
