@@ -45,22 +45,25 @@ func junk(t *testing.T, to, content string, at int64) json.RawMessage {
 // client says that more may wait.
 func TestInboxPages(t *testing.T) {
 	for name, tc := range map[string]struct {
+		mode  string
+		most  int
 		junk  int
 		step  int64 // seconds between two of them
 		found bool
 		more  bool
 	}{
-		"under two pages":              {130, 1, true, false},
-		"under a page of one second":   {60, 0, true, true},
-		"no junk":                      {0, 1, true, false},
-		"under more than is asked for": {maxInbox + 2*maxWraps, 1, false, true},
+		"under two pages":              {"", 60, 130, 1, true, false},
+		"under a page of one second":   {"", 60, 60, 0, true, true},
+		"a small page of one second":   {"", 20, 25, 0, true, true},
+		"no junk":                      {"", 60, 0, 1, true, false},
+		"under more than is asked for": {"", maxWraps, maxInbox + 2*maxWraps, 1, false, true},
+		"a relay without until":        {"no until", 60, 130, 1, false, true},
+		"a relay that then refuses":    {"one request", 60, 3, 1, true, true},
+		"a relay that then closes":     {"closes", 60, 3, 1, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			box, s := publicInbox(t), publicStore(t)
-			box.most = 60
-			if tc.junk > maxInbox {
-				box.most = maxWraps
-			}
+			box.most, box.mode = tc.most, tc.mode
 			p := newPerson(t)
 			p.at(today)
 			p.roots = rootsOf(box, s)
@@ -108,5 +111,17 @@ func TestCardFindPassesABigEvent(t *testing.T) {
 	bob.must(nil, "card", "find")
 	if !strings.Contains(since(bob, mark), sameLine) {
 		t.Fatal(since(bob, mark))
+	}
+}
+
+// The bytes of a large event go as it comes, so that an answer of them
+// does not fill the memory, and its place in the answer stays.
+func TestTooLarge(t *testing.T) {
+	raw := junk(t, strings.Repeat("a", 64), strings.Repeat("x", 900<<10), 1234)
+	id, at := wrapPlace(raw)
+	cut := tooLarge(raw)
+	cid, cat := wrapPlace(cut)
+	if len(cut) <= maxEvent || len(cut) > maxEvent+512 || cid != id || cat != at || at != 1234 {
+		t.Fatal(len(cut), cid, cat)
 	}
 }

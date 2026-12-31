@@ -47,6 +47,7 @@ type standIn struct {
 	secret string // the segment that opens the gate: a test may set a new one
 
 	challenge []any                     // first frame, nil for the usual challenge, empty for none
+	mode      string                    // a fault of a public relay, for page_test.go
 	most      int                       // the most wraps of one answer, newest first; 0 gives all
 	reqs      atomic.Int32              // each REQ, before or after AUTH
 	late      string                    // what a REQ before AUTH gets: "AUTH", or the label of an answer without one
@@ -292,13 +293,24 @@ func (si *standIn) relay(w http.ResponseWriter, r *http.Request) {
 			si.req = b
 			ws := append([]json.RawMessage{}, si.wraps...)
 			si.mu.Unlock()
+			f := m[2]
+			if si.mode == "no until" {
+				f = []byte("{}")
+			}
+			if si.mode == "one request" && sub != "inbox1" {
+				put("CLOSED", sub, "rate-limited: slow down")
+				continue
+			}
 			if si.most > 0 {
-				ws = newest(ws, m[2], si.most)
+				ws = newest(ws, f, si.most)
 			}
 			for _, w := range ws {
 				put("EVENT", sub, w)
 			}
 			put("EOSE", sub)
+			if si.mode == "closes" {
+				return
+			}
 		}
 	}
 }

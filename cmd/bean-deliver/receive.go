@@ -273,7 +273,7 @@ func (e *env) readInbox(inbox, store address, out string) error {
 	for _, t := range todos {
 		r.take(ctx, t.from, t.o, t.p)
 	}
-	return r.end(len(raws), full)
+	return r.end(len(raws), full, a.secret == "")
 }
 
 // outForm is trial 1's rule for the name of the out folder (R1).
@@ -508,11 +508,11 @@ var classWords = []struct {
 }
 
 // end prints the count of each class (R30), and gives the exit.
-func (r *reading) end(total int, full bool) error {
+func (r *reading) end(total int, full, public bool) error {
 	e := r.e
 	e.p.line("receive: notices from the relay: %d. Packages received: %d. Seen before, and skipped: %d. In the folder already: %d.", total, r.got, r.skipped, r.already)
 	if full {
-		if total == maxWraps {
+		if !public {
 			e.p.line("  The relay's answer holds 1000 notices, the most of one answer. More may wait, and this client does not ask for them.")
 		} else {
 			e.p.line("  More may wait at the relay than this client asks for. If a package is missing, use another inbox and a new card.")

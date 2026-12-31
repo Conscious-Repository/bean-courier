@@ -116,7 +116,7 @@ func words(resp *http.Response) string {
 func asciiCut(s string, max int) string {
 	out := make([]byte, 0, max)
 	for i := 0; i < len(s) && len(out) < max; i++ {
-		if true {
+		if s[i] >= 0x20 && s[i] <= 0x7e {
 			out = append(out, s[i])
 		}
 	}
@@ -430,11 +430,16 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 	}
 	seen := map[string]bool{}
 	until := int64(math.MaxInt64)
+	most := 2 // the largest answer so far
 	for n := 1; ; n++ {
 		page, err := r.page(fmt.Sprintf("inbox%d", n), filter, false)
+		if err != nil && n > 1 {
+			return out, true, nil // the relay gave an answer, and no older one
+		}
 		if err != nil {
 			return nil, false, err
 		}
+		most = max(most, len(page))
 		fresh, oldest, newest, size := 0, until, int64(0), 0
 		met := map[string]bool{} // of this page: receive counts a wrap that came twice in one
 		for _, raw := range page {
@@ -445,10 +450,6 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 			}
 			met[id] = true
 			fresh++
-			if len(raw) > maxEvent {
-				raw = raw[: maxEvent+1 : maxEvent+1] // checkWrap refuses it by its size
-				raw = append([]byte(nil), raw...)
-			}
 			out = append(out, raw)
 		}
 		for _, raw := range out {
@@ -460,20 +461,18 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 			return out, true, nil
 		case fresh > 0 && oldest > 0 && oldest < math.MaxInt64:
 			until = oldest
-		case len(page) >= oneSecond && oldest == newest && oldest == until && oldest > 0:
-			// One second holds more than the relay gives at a time. Go on
+		case len(page) >= most && oldest == newest && oldest == until && oldest > 0:
+			// One second may hold more than the relay gives at a time. Go on
 			// before it, and say that some may wait.
 			full = true
 			until--
 		default:
-			return out, full, nil
+			// A relay that passes over until gives its newest again.
+			return out, full || newest > until, nil
 		}
 		filter["until"] = until
 	}
 }
-
-// oneSecond notices of one second are a sign that a relay gave its most.
-const oneSecond = 50
 
 // wrapPlace is where a wrap stands in an answer: its id and its time. Only
 // the exact names count, since receive reads the wrap that way later. A
@@ -488,6 +487,17 @@ func wrapPlace(raw []byte) (id string, at int64) {
 		at = math.MaxInt64
 	}
 	return id, at
+}
+
+// tooLarge keeps the place of an event past 64 KiB, and just enough bytes
+// for checkWrap to refuse it by its size.
+func tooLarge(raw []byte) []byte {
+	id, at := wrapPlace(raw)
+	b, err := json.Marshal(map[string]any{"id": id[:min(len(id), 64)], "created_at": at, "content": strings.Repeat("x", maxEvent)})
+	if err != nil {
+		return []byte("null")
+	}
+	return b
 }
 
 // page asks once, and gives each event until EOSE.
@@ -511,6 +521,9 @@ func (r *relay) page(sub string, filter map[string]any, private bool) (out [][]b
 			}
 			if len(out) >= maxWraps {
 				return nil, errors.New("the relay sent more than the 1000 notices that one answer holds")
+			}
+			if !private && len(m[1]) > maxEvent {
+				m[1] = tooLarge(m[1])
 			}
 			out = append(out, m[1])
 		case "EOSE":
