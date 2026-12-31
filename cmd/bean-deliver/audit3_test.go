@@ -79,7 +79,7 @@ func TestBeforeThePrompt(t *testing.T) {
 			p.edit(contactsDir+"/peer", func(s string) string { return strings.Replace(s, " "+vectorAddr+"\n", " npub1madeup\n", 1) })
 		}, map[string]string{"send": "send: the pin %s/contacts/peer does not read as two lines"}},
 		{"no host", func(p *person) { os.Remove(p.dir + "/" + hostFile) }, map[string]string{
-			"take-back": "take-back: there is no host on record in %s. The person runs bean-deliver host at their own terminal. Nothing was taken back\n",
+			"take-back": "take-back: there is no host on record in %s. The person runs bean-deliver host at their own terminal. Nothing was taken back. With no private host, use -inbox and -store: bean-deliver help has them\n",
 		}},
 	}
 	for _, c := range cases {

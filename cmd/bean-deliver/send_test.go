@@ -74,7 +74,7 @@ func TestSendRefusesWhatIsNotSealed(t *testing.T) {
 	}
 	// A good package with no host on record: the words, before any prompt.
 	asked := len(p.asked)
-	p.refused("there is no host on record in "+p.dir+". The person runs bean-deliver host at their own terminal. Nothing was sent", nil, "send", "peer", good, share)
+	p.refused("there is no host on record in "+p.dir+". The person runs bean-deliver host at their own terminal. Nothing was sent. With no private host, use -inbox and -store: bean-deliver help has them", nil, "send", "peer", good, share)
 	if len(p.asked) != asked {
 		t.Fatal("the client asked for the passphrase with no host on record")
 	}

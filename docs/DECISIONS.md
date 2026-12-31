@@ -774,3 +774,13 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - A request with a limit of 0 reads no file.
    - The lap also found three faults in 43 and 44. The probe could go out after the challenge. A notice before the sign-in was passed over. A failed dial to a private host was given as its words. All three are fixed.
    - A third lap broke the first form of the cap: senders at one moment passed it together. The count now runs under the lock of the store, and skips what has expired.
+
+46. **The help says the order of flags (2026-12-31).** An audit before bean 0.9.0 found one wrong line in `bean-deliver help`. It said to put `-store` first, and the program then refused the command with exit 2. Nothing was sent. The help now gives the order for `send` and `receive`, and says that a card may state an inbox. No tag is needed for this alone. Entry 47 changes the program, and needs one.
+
+47. **One stranger cannot stop an inbox, and no notice waits unseen (2026-12-31).** A reviewer read the delivery side as the author of Nostr would. This corrects a line of 44.
+   - **A wrap that grows.** The host wrote each byte that is not UTF-8 as six. A stranger's wrap of 16 KB then passed the reader's 64 KiB. Each `receive` stopped until it expired, and the sender still heard "OK". The host now refuses a wrap that it would not store as it was signed, or that would not fit in an answer.
+   - **A large wrap elsewhere.** An outside relay can hold an event past 64 KiB. The client now passes over that one event, and reads the rest. A message can be 1 MiB there. A private host keeps its 64 KiB.
+   - **Pages.** NIP-01 lets a relay give fewer events than were asked for, and many give 300 or 500. An older notice then stayed there with no word. The client now asks for older ones, up to about 5000. When more may wait, or the relay fails after its first answer, it says so and reads what came.
+   - **Left as it is.** BUD-11 now asks for base64url with no padding in the header of an upload, and BUD-02 for a 201. The client sends the older form, which the stores of the trial take. A strict store would refuse with an error, and nothing would be lost.
+
+48. **The host builds with Go 1.27.5 (2026-12-31).** Entry 23 left the flake at Go 1.27.4, since no branch of nixpkgs had 1.27.5. Now nixos-unstable has it, so `flake.lock` moves. A host that is built with Nix gets the two fixes of the standard library with its next release.

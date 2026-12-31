@@ -12,8 +12,8 @@ import (
 
 // The dial of a card relay (3.4). It is apart from dialRelay, which dials
 // the host's secret address, and it never reads the host file. It keeps
-// the client's rules: the one transport of newClient, 64 KiB for a
-// message, 1000 events in an answer, and the client's time for a talk.
+// the client's rules: the one transport of newClient, 1 MiB for a
+// message, 64 KiB for an event, 1000 events in an answer, and the client's time for a talk.
 // It answers no AUTH. It prints no text of a relay for find. publish
 // shows a relay's words of an OK, after "it said:", as for a notice.
 
@@ -41,7 +41,7 @@ func (c cardLink) dial(ctx context.Context, url string) (*relay, error) {
 		resp.Body.Close()
 		return nil, fmt.Errorf("the relay refused the connection with the code %d", resp.StatusCode)
 	}
-	ws.SetReadLimit(maxEvent)
+	ws.SetReadLimit(maxPublic)
 	return &relay{ws: ws, ctx: ctx, card: true}, nil
 }
 
@@ -99,6 +99,9 @@ func (c cardLink) ask(ctx context.Context, url string, until int64) ([]json.RawM
 			}
 			if len(out) >= maxWraps {
 				return nil, errors.New("the relay sent more than the 1000 events that the request allowed")
+			}
+			if len(m[1]) > maxEvent {
+				m[1] = json.RawMessage("null") // no card, but it counts to 1000
 			}
 			out = append(out, m[1])
 		case "EOSE":

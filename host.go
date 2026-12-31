@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/nbd-wtf/go-nostr"
 )
 
 // Limits holds each limit and timeout, so that a test can use short ones.
@@ -247,4 +249,17 @@ func (h *Host) track(c *websocket.Conn, on bool) bool {
 		delete(h.conns, c)
 	}
 	return !h.closing
+}
+
+// maxStored is the largest event that fits in one message of a client, 64
+// KiB with the frame of the answer around it.
+const maxStored = 64<<10 - 512
+
+// storable reports whether the bytes that the library wrote are the event
+// that was signed, and fit in an answer. The library writes a byte that is
+// not UTF-8 as six. One such wrap of 16 KB would stop each answer that
+// holds it.
+func storable(raw []byte) bool {
+	var e nostr.Event
+	return len(raw) <= maxStored && json.Unmarshal(raw, &e) == nil && e.CheckID()
 }

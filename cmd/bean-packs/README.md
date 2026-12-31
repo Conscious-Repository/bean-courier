@@ -51,7 +51,7 @@ Exit codes: 0 done, 1 failed or refused, 2 an error of use.
 
 You can look for publishers before you choose one. You need no key, host, pack or personal log.
 
-Use a public Nostr relay that serves kind 1063 without authentication. This tool prints the whole address. Never enter a private delivery address. The relay in the reference courier serves private deliveries only.
+Use a public Nostr relay that serves kind 1063 without authentication. This tool prints the whole address. Never enter a private delivery address. The relay in the reference courier serves deliveries only, and no pack announcements.
 
 1. **Pick a relay.** Make a separate folder for a trial. Write a plain file named `choices` there, with just the relay line. This address is an example.
 

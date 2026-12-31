@@ -85,7 +85,7 @@ func writeNew(path string, b []byte) error {
 // needHost checks that a host is on record, before any prompt.
 func (e *env) needHost(verb string) error {
 	if _, err := os.Lstat(e.path(hostFile)); err != nil {
-		return fmt.Errorf("there is no host on record in %s. The person runs bean-deliver host at their own terminal. Nothing was %s", e.dir, verb)
+		return fmt.Errorf("there is no host on record in %s. The person runs bean-deliver host at their own terminal. Nothing was %s. With no private host, use -inbox and -store: bean-deliver help has them", e.dir, verb)
 	}
 	// Its form, before any prompt. The sealed line opens only with the
 	// key, after the passphrase.

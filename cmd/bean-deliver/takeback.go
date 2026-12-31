@@ -213,7 +213,7 @@ func (e *env) stays(there, none []upload, public bool) []string {
 			"The person who knows where "+ref+" was sent adds that host to the end of the line, after one space.",
 			"A host is written as the first line of its host file is: https:// and a name. It has no path, and no /… at its end.",
 			"The host on record now may not be that host: the host of a folder can change. Then they run take-back again.",
-			"Or the build before this one, v0.1.1, takes it back, with that host on record.",
+			"Or the earlier build v0.1.1 takes it back, with that host on record.",
 			"Or the person removes "+ref+" by hand. Its key is then lost. Before its 7 days are over, nothing then takes that upload back.",
 		)
 	}

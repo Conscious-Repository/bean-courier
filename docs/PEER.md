@@ -37,7 +37,7 @@ Check the operator's statement before sending anything. Anyone with the file has
 
 ## Peer cards
 
-- `bean-deliver card publish` puts your delivery key and one reader address on relays that you chose. It is optional, and public for good.
+- `bean-deliver card publish` puts your delivery key and one reader address on relays that you chose. With `-inbox` it adds one public inbox. It is optional, and public for good.
 - A card says that your key is used with bean. On the relay of a group for one condition, it can point at you.
 - A card never replaces the call. A new peer still hears your identity words and address words, and 16 digits of your key.
 - A changed address on a card is a claim until your peer says it is theirs. bean seals to no address without its eight words.

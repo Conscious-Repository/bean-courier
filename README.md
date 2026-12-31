@@ -1,9 +1,10 @@
 # bean-courier
 
-This repository holds two programs for the delivery of [bean](https://github.com/Conscious-Repository/bean) packages between two people:
+This repository holds the programs that move [bean](https://github.com/Conscious-Repository/bean) packages between two people, and one that finds public packs:
 
 - `bean-courier` is the host. An operator runs it, and no peer installs it. This README is about it.
 - `bean-deliver` is the client. Each peer installs it. See [For peers](#for-peers-bean-deliver).
+- `bean-packs` finds and fetches public reference packs. It has its [own README](cmd/bean-packs/README.md).
 
 The host defaults to **private mode**. The existing service and deployment instructions use that mode.
 A [separate open instance](docs/OPEN-HOST.md) can accept signed notices for hosted readers and serve files to anyone with the hash.
@@ -22,17 +23,13 @@ Requests outside the private path get 403. The state is plain files in one folde
 
 ## For peers (`bean-deliver`)
 
-`bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers through any `bean-courier` host.
+`bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers. They can use public Nostr relays and Blossom stores that they choose, or a `bean-courier` host.
 
-The client `bean-deliver` v0.3.0 takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
-The host and the card format stay the same. For hybrid addresses, check the [client version](cmd/bean-deliver/README.md#quick-start-two-peers) before you exchange contacts.
+- Each peer can receive on a [signed inbox](cmd/bean-deliver/README.md#use-a-signed-inbox), and a sender can use a [separate store](cmd/bean-deliver/README.md#use-a-separate-store). Neither needs a private host.
+- A reader can [review requests and block a sender](cmd/bean-deliver/README.md#review-requests-and-block-a-sender). A block applies in one client folder.
+- It takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
 
-Both peers need `bean-deliver` v0.4.0 or later for a [separate store](cmd/bean-deliver/README.md#use-a-separate-store) or a [signed inbox](cmd/bean-deliver/README.md#use-a-signed-inbox).
-With signed inboxes each peer can receive on a different public relay. Neither needs the private host.
-Readers can also [review requests and block a sender](cmd/bean-deliver/README.md#review-requests-and-block-a-sender) with v0.4.0 or later.
-Each block applies to incoming notices in one client folder. Older clients ignore it.
-
-Install `bean-deliver`. It needs Go 1.25 or later. Its tag `v0.1.1` builds with that Go. A later tag asks for Go 1.27.5, which Go downloads:
+Both peers need v0.4.1 or later. Install it with Go 1.21 or later, which downloads Go 1.27.5 for the build:
 
 ```bash
 go install github.com/Conscious-Repository/bean-courier/cmd/bean-deliver@latest
@@ -47,6 +44,7 @@ Then follow [cmd/bean-deliver/README.md](cmd/bean-deliver/README.md) for setup, 
 - A blob of at most 64 MiB, under the SHA-256 of its bytes. Any key with write access may upload. Only a key that uploaded it may delete it.
 - Each key's upload of a blob lives 7 days, rounded up to the hour, fetched or not. A second upload by the same key changes nothing. The blob dies with the last upload on record.
 - A wrap dies at its expiration.
+- A wrap is stored as it was signed, or refused.
 - No list, no mirror, no media, no count, no live subscription.
 
 ## The limits
@@ -87,7 +85,7 @@ shasum -a 256 bean-courier
 
 The same commit, Go and system build the same bytes. That was seen twice on one machine, and not across machines.
 
-With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4. `go.mod` names 1.27.5, which mends two faults of 1.27.4. No branch of nixpkgs that the flake can pin has 1.27.5 yet: see [DECISIONS 23](docs/DECISIONS.md). Two machines built the same bytes from commit 989a741: metis and a runner of GitHub. CI builds twice, and prints the hash in its log.
+With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.5, the toolchain of `go.mod`. Two machines built the same bytes from commit 989a741: metis and a runner of GitHub. CI builds twice, and prints the hash in its log.
 
 ## Make the secret
 
@@ -144,7 +142,7 @@ For each release, on a machine with this repository:
 COURIER_HOST=<the server, as ssh names it> COURIER_HTTPS=https://delivery.example.org deploy/release.sh <commit>
 ```
 
-That machine needs Nix with flakes on, `sha256sum`, and ssh to the server with a key or an agent. Nix must build for the server's system, `x86_64-linux` unless `COURIER_SYSTEM` says otherwise. A Mac needs a Linux builder for that. The server needs sudo with no password, `curl` and `sha256sum`. The script checks each of these first. Its header names its other settings.
+That machine needs `git`, Nix with flakes on, `sha256sum`, and ssh to the server with a key or an agent. Nix must build for the server's system, `x86_64-linux` unless `COURIER_SYSTEM` says otherwise. A Mac needs a Linux builder for that. The server needs sudo with no password, `curl`, `sha256sum`, `systemctl` and `ss`. The script checks each of these first. Its header names its other settings.
 
 - It builds the commit with Nix, stages the program, and checks its hash on the server.
 - Only then does it switch the drop-in, restart the service, and check for 403 at the loopback and at the public address.
@@ -264,7 +262,7 @@ make guards
 make nak
 ```
 
-`make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for the client in `cmd/bean-deliver`, a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
+`make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for `cmd/bean-deliver` and `cmd/bean-packs`, each a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
 
 Use `make cross` with the same tools and path to test delivery with the first trial. Add `BEAN=/absolute/path/to/bean` for a hybrid share and reply with synthetic records. The hybrid test covers private delivery, separate stores, signed inboxes and an open reference host on loopback.
 A separate test uses `nak` to sign the open relay and store events.

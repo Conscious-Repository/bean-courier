@@ -296,7 +296,7 @@ The steps for one package:
 - The reader runs bean-deliver receive -out <folder>, then the printed bean check-bundle (or bean accept for a reply).
 
 Peer cards (card publish and card find):
-- A card is a signed event of the delivery key that states one reader address. A person publishes it on relays of their choice.
+- A card is a signed event of the delivery key that states one reader address, and may state one public inbox. A person publishes it on relays of their choice.
 - card-relays names those relays. The person writes it with an editor, one relay on each line:
   one relay's address alone: wss://, a name in lower case, an optional port, and an optional path.
   A line that starts with # is a note. It too is refused for nsec1, a tab, or a byte that is not ASCII.
@@ -325,7 +325,8 @@ The rules for an assistant with cards, with either kind of key:
 
 What to know:
 - A lock file in the folder stops two mutating runs at once, so uploads is not raced.
-- Each upload records the private host or the public store. Put -store first unless -inbox comes before it.
+- Each upload records the private host or the public store.
+  The order of flags on send is: -write, -disposable-auth, -inbox, -store. On receive it is: -inbox, -store, -out.
   A public store is an HTTPS origin with no path. Anyone with its address and the digest may fetch the sealed bytes.
   Without -store, take-back sends a delete only for a line that names the host on record.
   With -store it targets only that public root, even if it shares the private host's name.
