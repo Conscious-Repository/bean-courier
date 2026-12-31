@@ -23,17 +23,13 @@ Requests outside the private path get 403. The state is plain files in one folde
 
 ## For peers (`bean-deliver`)
 
-`bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers through any `bean-courier` host.
+`bean-deliver` is the delivery client for [bean](https://github.com/Conscious-Repository/bean). It moves sealed packages and signed replies between two peers. They can use public Nostr relays and Blossom stores that they choose, or a `bean-courier` host.
 
-The client `bean-deliver` v0.3.0 takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
-The host and the card format stay the same. For hybrid addresses, check the [client version](cmd/bean-deliver/README.md#quick-start-two-peers) before you exchange contacts.
+- Each peer can receive on a [signed inbox](cmd/bean-deliver/README.md#use-a-signed-inbox), and a sender can use a [separate store](cmd/bean-deliver/README.md#use-a-separate-store). Neither needs a private host.
+- A reader can [review requests and block a sender](cmd/bean-deliver/README.md#review-requests-and-block-a-sender). A block applies in one client folder.
+- It takes classical and hybrid reader addresses. A hybrid pin stops a classical package before upload.
 
-Both peers need `bean-deliver` v0.4.0 or later for a [separate store](cmd/bean-deliver/README.md#use-a-separate-store) or a [signed inbox](cmd/bean-deliver/README.md#use-a-signed-inbox).
-With signed inboxes each peer can receive on a different public relay. Neither needs the private host.
-Readers can also [review requests and block a sender](cmd/bean-deliver/README.md#review-requests-and-block-a-sender) with v0.4.0 or later.
-Each block applies to incoming notices in one client folder. Older clients ignore it.
-
-Install `bean-deliver`. It needs Go 1.25 or later. Its tag `v0.1.1` builds with that Go. A later tag asks for Go 1.27.5, which Go downloads:
+Both peers need v0.4.1 or later. Install it with Go 1.21 or later, which downloads Go 1.27.5 for the build:
 
 ```bash
 go install github.com/Conscious-Repository/bean-courier/cmd/bean-deliver@latest
@@ -48,6 +44,7 @@ Then follow [cmd/bean-deliver/README.md](cmd/bean-deliver/README.md) for setup, 
 - A blob of at most 64 MiB, under the SHA-256 of its bytes. Any key with write access may upload. Only a key that uploaded it may delete it.
 - Each key's upload of a blob lives 7 days, rounded up to the hour, fetched or not. A second upload by the same key changes nothing. The blob dies with the last upload on record.
 - A wrap dies at its expiration.
+- A wrap is stored as it was signed, or refused.
 - No list, no mirror, no media, no count, no live subscription.
 
 ## The limits
@@ -88,7 +85,7 @@ shasum -a 256 bean-courier
 
 The same commit, Go and system build the same bytes. That was seen twice on one machine, and not across machines.
 
-With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.4. `go.mod` names 1.27.5, which mends two faults of 1.27.4. No branch of nixpkgs that the flake can pin has 1.27.5 yet: see [DECISIONS 23](docs/DECISIONS.md). Two machines built the same bytes from commit 989a741: metis and a runner of GitHub. CI builds twice, and prints the hash in its log.
+With Nix, `nix build` builds the program that a release puts live. `flake.lock` pins nixpkgs, and so its Go, 1.27.5, the toolchain of `go.mod`. Two machines built the same bytes from commit 989a741: metis and a runner of GitHub. CI builds twice, and prints the hash in its log.
 
 ## Make the secret
 
