@@ -186,7 +186,7 @@ func TestBrowseLargeMessage(t *testing.T) {
 // stays.
 func TestBrowseBigEvent(t *testing.T) {
 	r := newReader(t)
-	big := newSigner(t).sign(t, announceKind, strings.Repeat("a", maxEvent), nostr.Tags{{"t", mark}})
+	big := newSigner(t).announce(t, strings.Repeat("a", 64), strings.Repeat("a", maxEvent)) // valid but for its size
 	r.relay.hold("", raw(t, big), []byte(exampleEvent))
 	out, code := r.run("browse")
 	exitIs(t, code, 0, out)
