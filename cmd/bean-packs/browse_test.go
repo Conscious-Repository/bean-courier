@@ -174,12 +174,24 @@ func TestBrowseLargeMessage(t *testing.T) {
 	r := newReader(t)
 	other := newRelay(t)
 	r.choices("relay "+r.relay.url(), "relay "+other.url())
-	r.relay.hold("", []byte(exampleEvent), []byte(`{"title":"`+strings.Repeat("a", maxEvent)+`"}`))
+	r.relay.hold("", []byte(exampleEvent), []byte(`{"title":"`+strings.Repeat("a", maxPublic)+`"}`))
 	other.hold("", []byte(exampleEvent))
 	out, code := r.run("browse")
 	exitIs(t, code, 1, out)
-	has(t, out, "past 64 KiB", "  seen on "+other.url(), "1 candidate. 1 relay answered.")
+	has(t, out, "past 1 MiB", "  seen on "+other.url(), "1 candidate. 1 relay answered.")
 	hasNot(t, out, "  seen on "+r.relay.url())
+}
+
+// One event past 64 KiB is left out, and the rest of the relay's answer
+// stays.
+func TestBrowseBigEvent(t *testing.T) {
+	r := newReader(t)
+	big := newSigner(t).sign(t, announceKind, strings.Repeat("a", maxEvent), nostr.Tags{{"t", mark}})
+	r.relay.hold("", raw(t, big), []byte(exampleEvent))
+	out, code := r.run("browse")
+	exitIs(t, code, 0, out)
+	has(t, out, exampleKey, "gave 2 events", "1 malformed", "1 candidate. 1 relay answered.")
+	hasNot(t, out, big.PubKey)
 }
 
 func TestBrowseTitles(t *testing.T) {

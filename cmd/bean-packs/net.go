@@ -22,7 +22,8 @@ import (
 const (
 	maxWords  = 1 << 10  // a host's words, read
 	maxHeader = 16 << 10 // the headers of an answer
-	maxEvent  = 64 << 10 // one message on the socket, and one line of a file
+	maxEvent  = 64 << 10 // one event, and one line of a file
+	maxPublic = 1 << 20  // one message of a relay that anyone writes to
 	maxAnswer = 1000     // the events of one request
 	maxPack   = 64 << 20 // one pack, as bean's pack.MaxBytes
 )
@@ -136,7 +137,7 @@ func (l *link) dialRelay(ctx context.Context, url string) (*relay, error) {
 		defer resp.Body.Close()
 		return nil, fmt.Errorf("it answered %d at the upgrade, and %s", resp.StatusCode, words(resp))
 	}
-	ws.SetReadLimit(maxEvent)
+	ws.SetReadLimit(maxPublic)
 	return &relay{ws: ws, ctx: ctx, cancel: cancel}, nil
 }
 
@@ -162,7 +163,7 @@ func (r *relay) ended(err error) error {
 	case r.ctx.Err() != nil:
 		return errors.New("it did not answer in time")
 	case errors.Is(err, websocket.ErrMessageTooBig):
-		return errors.New("it sent a message past 64 KiB")
+		return errors.New("it sent a message past 1 MiB")
 	}
 	return errors.New("it ended the talk before its answer was whole")
 }
@@ -266,6 +267,9 @@ func (r *relay) read(sub string) ([]json.RawMessage, error) {
 			}
 			if len(out) >= maxAnswer {
 				return nil, errors.New("it sent more than the 1000 events that the request allowed")
+			}
+			if len(m[1]) > maxEvent {
+				m[1] = json.RawMessage("null") // no announcement, but it counts to 1000
 			}
 			out = append(out, m[1])
 		case "EOSE":

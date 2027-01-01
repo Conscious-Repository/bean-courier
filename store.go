@@ -164,7 +164,7 @@ func (s *Store) Wraps(p string, since, until int64, limit int) ([]stored, error)
 		if got[i].at != got[j].at {
 			return got[i].at > got[j].at
 		}
-		return got[i].path < got[j].path
+		return got[i].path[len(got[i].path)-69:] < got[j].path[len(got[j].path)-69:] // the id and ".json" (NIP-01)
 	})
 	return got[:min(limit, len(got))], nil
 }

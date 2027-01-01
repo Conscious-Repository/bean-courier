@@ -35,6 +35,7 @@ const (
 	maxWraps      = 1000    // one answer of the relay
 	maxInbox      = 5 * maxWraps
 	maxInboxBytes = 64 << 20
+	leastPage     = 20       // a shorter answer is not taken for a relay's limit by its length
 	maxPublic     = 1 << 20  // one message of a relay that anyone writes to
 	maxHeader     = 16 << 10 // the headers of an answer
 )
@@ -430,7 +431,8 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 	}
 	seen := map[string]bool{}
 	until := int64(math.MaxInt64)
-	most := 2 // the largest answer so far
+	most := 2       // the largest answer so far
+	before := false // the client went on before a whole second
 	for n := 1; ; n++ {
 		page, err := r.page(fmt.Sprintf("inbox%d", n), filter, false)
 		if err != nil && n > 1 {
@@ -456,15 +458,22 @@ func (l *link) fetchWraps(ctx context.Context, sk, pk string, now time.Time) (ou
 			size += len(raw)
 		}
 		maps.Copy(seen, met)
+		// Older ones that the relay left out of an answer show its limit.
+		full = full || before && fresh > 0
 		switch {
 		case len(out) >= maxInbox || size >= maxInboxBytes:
 			return out, true, nil
-		case fresh > 0 && oldest > 0 && oldest < math.MaxInt64:
+		case fresh > 0 && oldest >= 0 && oldest < math.MaxInt64:
 			until = oldest
-		case len(page) >= most && oldest == newest && oldest == until && oldest > 0:
+		case len(page) >= most && oldest == newest && oldest == until:
 			// One second may hold more than the relay gives at a time. Go on
-			// before it, and say that some may wait.
-			full = true
+			// before it. A long answer may be the relay's limit, so some may
+			// wait.
+			full = full || len(page) >= leastPage
+			if until == 0 {
+				return out, full, nil
+			}
+			before = true
 			until--
 		default:
 			// A relay that passes over until gives its newest again.
@@ -489,11 +498,11 @@ func wrapPlace(raw []byte) (id string, at int64) {
 	return id, at
 }
 
-// tooLarge keeps the place of an event past 64 KiB, and just enough bytes
-// for checkWrap to refuse it by its size.
+// tooLarge keeps only the place of an event past 64 KiB. checkWrap refuses
+// what is left, since it is no whole event.
 func tooLarge(raw []byte) []byte {
 	id, at := wrapPlace(raw)
-	b, err := json.Marshal(map[string]any{"id": id[:min(len(id), 64)], "created_at": at, "content": strings.Repeat("x", maxEvent)})
+	b, err := json.Marshal(map[string]any{"id": id[:min(len(id), 64)], "created_at": at})
 	if err != nil {
 		return []byte("null")
 	}
