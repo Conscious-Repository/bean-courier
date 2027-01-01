@@ -68,7 +68,7 @@ nak:
 	tools/nak.sh
 
 guards:
-	$(PY) -I tools/guards.py
+	$(PY) -I tools/guards.py $(PART)
 
 # The cross test with trial 1 (DECISIONS 18). It is not in CI: it needs
 # nak, and bean beside this repository, or BEAN_RUN. Set BEAN to the
@@ -82,7 +82,7 @@ cross:
 # this release of bean into a scratch folder, and runs the test there.
 # The test takes BEAN_DIR out of bean's environment, and gives bean a
 # scratch -dir. The name moves to 0.9 at that release.
-BEAN_RELEASE = v0.8.9
+BEAN_RELEASE = v0.9.0
 accept:
 	@d=$$(mktemp -d) && trap 'rm -rf "$$d"' EXIT && \
 	GOBIN=$$d go install github.com/Conscious-Repository/bean/cmd/bean@$(BEAN_RELEASE) && \

@@ -784,3 +784,5 @@ Each choice where the scope was silent, and each decision of the owner, numbered
    - **Left as it is.** BUD-11 now asks for base64url with no padding in the header of an upload, and BUD-02 for a 201. The client sends the older form, which the stores of the trial take. A strict store would refuse with an error, and nothing would be lost.
 
 48. **The host builds with Go 1.27.5 (2026-12-31).** Entry 23 left the flake at Go 1.27.4, since no branch of nixpkgs had 1.27.5. Now nixos-unstable has it, so `flake.lock` moves. A host that is built with Nix gets the two fixes of the standard library with its next release.
+
+49. **The guards run in six parts, and `accept` runs on bean 0.9.0 (2026-12-31).** CI took out the guards one by one on one machine. That came to 29 minutes of its 30, and four runs of today were stopped. Now six machines take a part each. `make guards` alone still runs them all. `make accept` moves from bean 0.8.9 to the release of today.

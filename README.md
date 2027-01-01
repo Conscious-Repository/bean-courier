@@ -262,7 +262,7 @@ make guards
 make nak
 ```
 
-`make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for `cmd/bean-deliver` and `cmd/bean-packs`, each a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
+`make check` runs gofmt, a check that `go.mod` is tidy, vet, the tests under the race detector, and the check of the prose. It runs the same steps for `cmd/bean-deliver` and `cmd/bean-packs`, each a Go module of its own. `make guards` takes each guard out once and sees its test fail. `make guards PART=1/6` runs the first of six parts. `make nak` needs `nak`, `curl`, Go and Python 3. It finds bean beside this folder, or at `BEAN_RUN`, the path of bean's `examples/delivery/run.sh`.
 
 Use `make cross` with the same tools and path to test delivery with the first trial. Add `BEAN=/absolute/path/to/bean` for a hybrid share and reply with synthetic records. The hybrid test covers private delivery, separate stores, signed inboxes and an open reference host on loopback.
 A separate test uses `nak` to sign the open relay and store events.
