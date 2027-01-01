@@ -13,10 +13,10 @@ The design is bean's scope of public pack discovery (bean DECISIONS 369). The bu
 `go.mod` asks for Go 1.27.5. Go 1.21 or later downloads it for the build. With `GOTOOLCHAIN=local`, an older Go stops. The earlier tag `v0.1.0` asks for Go 1.25, and builds with your own Go.
 
 ```bash
-go install github.com/Conscious-Repository/bean-courier/cmd/bean-packs@v0.2.0
+go install github.com/Conscious-Repository/bean-courier/cmd/bean-packs@v0.2.1
 ```
 
-To build the same source yourself, start at the root of a checkout of `cmd/bean-packs/v0.2.0`.
+To build the same source yourself, start at the root of a checkout of `cmd/bean-packs/v0.2.1`.
 
 ```bash
 cd cmd/bean-packs

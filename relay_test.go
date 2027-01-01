@@ -333,7 +333,7 @@ func TestR7Tie(t *testing.T) {
 	sk, pk := newKey()
 	w := f.dial()
 	now := f.clk.unix()
-	a, b := wrap(t, pk, now+3600, now), wrap(t, pk, now+3600, now)
+	a, b := wrap(t, pk, now+3600, now), wrap(t, pk, now+7200, now)
 	for a.ID < b.ID { // the one that expires first has the higher id
 		a = wrap(t, pk, now+3600, now)
 		b = wrap(t, pk, now+7200, now)

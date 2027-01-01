@@ -43,5 +43,7 @@ One mailbox of an open host holds one full answer, so a flood cannot hide a noti
 `cmd/bean-deliver/v0.4.1` holds the client's part of decision 47: a large event on a public relay, and older notices. The host's part needs a restart.
 A synthetic exchange ran on this client with a third-party card relay, inbox and store. It used no server of this project.
 
+**Released on 2027-01-01.** `cmd/bean-deliver/v0.4.2` and `cmd/bean-packs/v0.2.1` hold the clients' parts of decision 50. The order of notices is in the host. No peer has to update for it.
+
 **Bean 0.9.** Its checks are in [bean's roadmap](https://github.com/Conscious-Repository/bean/blob/main/docs/ROADMAP.md).
 Keep the check by voice until a separate design covers pins by key alone.
