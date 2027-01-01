@@ -73,7 +73,7 @@ It applies the same checks as `find` to any key. Each candidate gives the signin
 
 Each event appears once, with each relay that supplied it in this run. Two relays can repeat one claim. Two keys that name the same file still give two claims. Neither a signature nor a relay proves who owns a key or how sound a pack is.
 
-One publisher can fill all 1000 places. A relay can return fewer, omit an event or repeat an old one. Check each relay's counts and warnings. A message over 64 KiB, including its relay wrapper, fails that relay. A failed relay contributes no candidates, even if it sent some events. Any such failure gives exit 1.
+One publisher can fill all 1000 places. A relay can return fewer, omit an event or repeat an old one. Check each relay's counts and warnings. An event over 64 KiB is left out and counted as malformed. A message over 1 MiB fails that relay. A failed relay contributes no candidates, even if it sent some events. Any such failure gives exit 1.
 
 `browse` saves nothing, follows no links and fetches no packs.
 
@@ -134,7 +134,7 @@ An announcement is a signed Nostr event of kind 1063. It has exactly one `x` tag
 - A relay that sends more than 1000 events for one request fails. With exactly 1000, more may wait there, and `find` says so.
 - `find -file <path>` reads a file of events, one on each line, with the same checks. It dials nothing. A publisher can serve such a file beside its packs.
 
-`find` holds what a relay sends until the relay's answer is whole: at most 1000 messages of 64 KiB for each recorded key. A relay or a host can always leave an announcement out. The tool cannot show that it saw every one, or the latest. It shows no date, and reads no word that takes an announcement back: one that its publisher withdrew still shows.
+`find` holds what a relay sends until the relay's answer is whole: at most 1000 events of 64 KiB for each recorded key. A relay or a host can always leave an announcement out. The tool cannot show that it saw every one, or the latest. It shows no date, and reads no word that takes an announcement back: one that its publisher withdrew still shows.
 
 ## Keep a signed announcement
 

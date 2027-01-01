@@ -55,6 +55,7 @@ func TestInboxPages(t *testing.T) {
 		"under two pages":              {"", 60, 130, 1, true, false},
 		"under a page of one second":   {"", 60, 60, 0, true, true},
 		"a small page of one second":   {"", 20, 25, 0, true, true},
+		"a tiny page of one second":    {"", 5, 8, 0, true, true},
 		"no junk":                      {"", 60, 0, 1, true, false},
 		"under more than is asked for": {"", maxWraps, maxInbox + 2*maxWraps, 1, false, true},
 		"a relay without until":        {"no until", 60, 130, 1, false, true},
@@ -77,6 +78,37 @@ func TestInboxPages(t *testing.T) {
 			p.must([]string{testPass}, "requests", "-inbox", inboxURL(box))
 			out := since(p, mark)
 			if strings.Contains(out, from) != tc.found || strings.Contains(out, "More may wait") != tc.more {
+				t.Fatalf("after %d requests:\n%s", box.reqs.Load(), out)
+			}
+		})
+	}
+}
+
+// The client says that more may wait where the relay may hold more, and
+// not for a few notices of one second.
+func TestInboxPageLimit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		most, held int
+		at         int64
+		more       bool
+	}{
+		"two of one second":         {500, 2, today.Unix(), false},
+		"a whole page at time zero": {60, 70, 0, true},
+		"two at time zero":          {500, 2, 0, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			box, s := publicInbox(t), publicStore(t)
+			box.most = tc.most
+			p := newPerson(t)
+			p.at(today)
+			p.roots = rootsOf(box, s)
+			p.must([]string{testPass, testPass}, "init")
+			for range tc.held {
+				box.wraps = append(box.wraps, junk(t, p.pub(), "x", tc.at))
+			}
+			mark := p.len()
+			p.must([]string{testPass}, "requests", "-inbox", inboxURL(box))
+			if out := since(p, mark); strings.Contains(out, "More may wait") != tc.more {
 				t.Fatalf("after %d requests:\n%s", box.reqs.Load(), out)
 			}
 		})
@@ -114,14 +146,14 @@ func TestCardFindPassesABigEvent(t *testing.T) {
 	}
 }
 
-// The bytes of a large event go as it comes, so that an answer of them
-// does not fill the memory, and its place in the answer stays.
+// The bytes of a large event go as it comes, so that many of them do not
+// use up the room for the inbox. Its place in the answer stays.
 func TestTooLarge(t *testing.T) {
 	raw := junk(t, strings.Repeat("a", 64), strings.Repeat("x", 900<<10), 1234)
 	id, at := wrapPlace(raw)
 	cut := tooLarge(raw)
 	cid, cat := wrapPlace(cut)
-	if len(cut) <= maxEvent || len(cut) > maxEvent+512 || cid != id || cat != at || at != 1234 {
+	if len(cut) > 200 || cid != id || cat != at || at != 1234 {
 		t.Fatal(len(cut), cid, cat)
 	}
 }

@@ -150,14 +150,14 @@ func TestRelayTooMany(t *testing.T) {
 	}
 }
 
-// TestRelayBigMessage: a message past 64 KiB ends the talk.
+// TestRelayBigMessage: a message past 1 MiB ends the talk.
 func TestRelayBigMessage(t *testing.T) {
 	out := relayFails(t, func(ctx context.Context, c *websocket.Conn, sub string) bool {
-		sendRaw(ctx, c, sub, json.RawMessage(`{"pad":"`+strings.Repeat("a", maxEvent)+`"}`))
+		sendRaw(ctx, c, sub, json.RawMessage(`{"pad":"`+strings.Repeat("a", maxPublic)+`"}`))
 		send(ctx, c, "EOSE", sub)
 		return true
 	})
-	has(t, out, "it sent a message past 64 KiB")
+	has(t, out, "it sent a message past 1 MiB")
 }
 
 // TestRelayStall: a relay that sends a part and then nothing is cut at

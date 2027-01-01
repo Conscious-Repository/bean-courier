@@ -326,6 +326,28 @@ func TestR7Answer(t *testing.T) {
 	}
 }
 
+// R7: of two wraps of one second, the lower id comes first, whatever their
+// expirations (NIP-01).
+func TestR7Tie(t *testing.T) {
+	f := start(t, testLimits(), "")
+	sk, pk := newKey()
+	w := f.dial()
+	now := f.clk.unix()
+	a, b := wrap(t, pk, now+3600, now), wrap(t, pk, now+3600, now)
+	for a.ID < b.ID { // the one that expires first has the higher id
+		a = wrap(t, pk, now+3600, now)
+		b = wrap(t, pk, now+7200, now)
+	}
+	w.publish(a)
+	w.publish(b)
+	c := f.dial()
+	c.authAs(sk, f.relay)
+	m := c.ask("a", filterFor(pk))
+	if events(m) != 2 || m[0][2].(map[string]any)["id"] != b.ID {
+		t.Fatalf("the answer: %v", m)
+	}
+}
+
 // R8: no wrap is served after its expiration; the sweep removes it and
 // its folder.
 func TestR8Expired(t *testing.T) {

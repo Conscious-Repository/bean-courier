@@ -786,3 +786,9 @@ Each choice where the scope was silent, and each decision of the owner, numbered
 48. **The host builds with Go 1.27.5 (2026-12-31).** Entry 23 left the flake at Go 1.27.4, since no branch of nixpkgs had 1.27.5. Now nixos-unstable has it, so `flake.lock` moves. A host that is built with Nix gets the two fixes of the standard library with its next release.
 
 49. **The guards run in six parts, and `accept` runs on bean 0.9.0 (2026-12-31).** CI took out the guards one by one on one machine. That came to 29 minutes of its 30, and four runs of today were stopped. Now six machines take a part each. `make guards` alone still runs them all. `make accept` moves from bean 0.8.9 to the release of today.
+
+50. **Four small faults at the relays (2026-12-31).** A second reviewer read the delivery side as the author of Nostr would. Nothing was lost by any of them.
+   - **"More may wait" only where it may.** Two notices of one second, with nothing older, gave that warning. A full answer at time zero gave none. The client now warns for a repeated answer of 20 or more, or when older notices show that the relay had left some out. A relay that gives fewer than 20 at a time, all of one second and with nothing older, still gets no warning.
+   - **A large event keeps no bytes.** The client kept 64 KiB for each event that it passed over. About 1000 of them then used up the room for the inbox. Now it keeps the place alone.
+   - **The lower id first.** NIP-01 orders events of one second by id. The host ordered them by expiration.
+   - **One large event no longer hides a relay's packs.** `bean-packs` stopped at a message past 64 KiB, and so lost the whole answer. As in 47, it now passes over that one event, and a message can be 1 MiB.
