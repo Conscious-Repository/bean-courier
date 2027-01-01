@@ -11,6 +11,7 @@ that hangs holds its guard only for an entry named in HANGS.
 """
 import os
 import platform
+import re
 import subprocess
 import sys
 
@@ -1433,9 +1434,16 @@ def run(test, where=".", tags=()):
 
 
 def main(argv):
-    want = set(argv[1:])
+    guards, want = GUARDS, set(argv[1:])
+    for w in argv[1:]:
+        if re.fullmatch(r"\d+/\d+", w):  # 2/6 is the second of six parts
+            part, parts = map(int, w.split("/"))
+            if not 1 <= part <= parts:
+                sys.exit("guards: no part " + w)
+            guards = GUARDS[part - 1::parts]
+            want.remove(w)
     bad = 0
-    for name, test, edits in GUARDS:
+    for name, test, edits in guards:
         if want and not any(w in name for w in want):
             continue
         if test.endswith("Linux") and platform.system() != "Linux":
